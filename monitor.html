@@ -137,13 +137,8 @@
   .flw .cp b{display:block;white-space:nowrap;font-size:min(3.4vh,1.7vw);font-weight:900;font-variant-numeric:tabular-nums}
   .flw .cp .al{overflow:visible;padding-right:.9vw;background:#fff;color:#020617;border:2px solid #64748b;border-bottom-width:.6vh}.flw .cp .al span{color:#475569}
   .flw .frs{flex:1;display:grid;gap:.9vh;min-height:0}
-  .flw .fr{display:grid;grid-template-columns:5.2vw 9vw minmax(0,1fr) auto;align-items:center;gap:1vw;border-bottom:1px solid #e2e8f0;min-height:0}
+  .flw .fr{display:grid;grid-template-columns:5.2vw 9vw minmax(0,1fr);align-items:center;gap:1vw;border-bottom:1px solid #e2e8f0;min-height:0}
   .flw .fn{font-size:min(4.4vh,2.3vw);font-weight:900}
-  .flw .fr.hot .fn{color:#dc2626}
-  .flw .tg{display:flex;flex-direction:column;align-items:flex-end;gap:.4vh;min-width:0}
-  .flw .tg em{font-style:normal;background:#dc2626;color:#fff;border-radius:.8vh;padding:.2vh .6vw;font-size:min(2.3vh,1.15vw);font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .flw .tg em.ps{background:#7f1d1d}
-  .flw .cp .nx{background:#fef2f2;box-shadow:0 0 0 3px #dc2626 inset}.flw .cp .nx span{color:#dc2626}
   .flw .ft2{text-align:right;line-height:1.05}.flw .ft2 b{display:block;font-size:min(4.8vh,2.5vw);font-weight:900;font-variant-numeric:tabular-nums}
   .flw .ft2 small{font-size:min(1.7vh,.85vw);font-weight:800;color:#64748b}
   .flw .fb{height:62%;display:flex;border-radius:.8vh;overflow:hidden;background:#f1f5f9}
@@ -416,14 +411,12 @@
     fl.forEach((x) => { x.t = x.v.reduce((a, b) => a + b, 0); });
     const mx = Math.max(1, ...fl.map((x) => x.t)), all = fl.reduce((s, x) => s + x.t, 0);
     const age = ORD.at ? (Date.now() - ORD.at) / 60000 : null;
-    // 直近の CPT（締切前でいちばん早く、まだ残っているもの）と Passed は、残っているフロアを赤で知らせる（数が少なくて棒では見えないため）
-    const tot = (j) => fl.reduce((s, f) => s + f.v[j], 0);
-    const jn = L.findIndex((x, j) => !x.late && tot(j) > 0);
-    const tags = (f) => L.map((x, j) => (x.late && f.v[j] ? `<em class="ps">${x.label} ${nf(f.v[j])}</em>` : '')).join('') + (jn >= 0 && f.v[jn] ? `<em>${L[jn].label} 残 ${nf(f.v[jn])}</em>` : '');
-    let h = `<div class="cp" style="grid-template-columns:repeat(${L.length},minmax(0,1fr)) auto">${L.map((x, j) => `<div${j === jn ? ' class="nx"' : ''} style="--c:${x.c}"><span>${x.label}</span><b>${nf(fl.reduce((s, f) => s + f.v[L.indexOf(x)], 0))}</b></div>`).join('')}<div class="al"><span>合計</span><b>${nf(all)}</b></div></div>`;
+    // 直近の CPT（締切前でいちばん早く、まだ残っているもの）は、各フロアの棒のその部分の左端に赤い線を付ける（数が少なくても見えるように）
+    const jn = L.findIndex((x, j) => !x.late && fl.some((f) => f.v[j] > 0));
+    let h = `<div class="cp" style="grid-template-columns:repeat(${L.length},minmax(0,1fr)) auto">${L.map((x) => `<div style="--c:${x.c}"><span>${x.label}</span><b>${nf(fl.reduce((s, f) => s + f.v[L.indexOf(x)], 0))}</b></div>`).join('')}<div class="al"><span>合計</span><b>${nf(all)}</b></div></div>`;
     if (age == null || age > 10) h += `<div class="stl">C4 からの更新が止まっています${ORD.at ? `（最終 ${hm(ORD.at)}）` : ''}</div>`;
-    h += `<div class="frs" style="grid-template-rows:repeat(${fl.length},1fr)">${fl.map((x) => { const tg = tags(x); return `<div class="fr${tg ? ' hot' : ''}"><span class="fn">${x.f}</span><span class="ft2"><b>${nf(x.t)}</b><small>Air ${nf(x.air)}</small></span>
-      <div class="fb" style="width:${Math.max(x.t ? 2 : 0, x.t / mx * 100).toFixed(1)}%">${x.v.map((v, j) => v ? `<i style="width:${(v / x.t * 100).toFixed(2)}%;background:${L[j].c}">${v / mx > 0.07 ? nf(v) : ''}</i>` : '').join('')}</div><span class="tg">${tg}</span></div>`; }).join('')}</div>`;
+    h += `<div class="frs" style="grid-template-rows:repeat(${fl.length},1fr)">${fl.map((x) => `<div class="fr"><span class="fn">${x.f}</span><span class="ft2"><b>${nf(x.t)}</b><small>Air ${nf(x.air)}</small></span>
+      <div class="fb" style="width:${Math.max(x.t ? 2 : 0, x.t / mx * 100).toFixed(1)}%">${x.v.map((v, j) => v ? `<i style="width:${(v / x.t * 100).toFixed(2)}%;background:${L[j].c}${j === jn ? ';min-width:.7vw;box-shadow:inset .45vw 0 0 #dc2626' : ''}">${v / mx > 0.07 ? nf(v) : ''}</i>` : '').join('')}</div></div>`).join('')}</div>`;
     return h;
   }
   async function loadOrders() {
