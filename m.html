@@ -43,6 +43,10 @@ body[data-v="ind"] header{background:#334155;}
 .navbtn{flex:none;white-space:nowrap;} .h1 .sub{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .h1 .sub{font-size:12.5px;opacity:.92;font-variant-numeric:tabular-nums;}
 .h1 .sp{margin-left:auto;}
+.h1 .rfb{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);color:#fff;font-size:20px;font-weight:900;line-height:1;padding:0;margin-right:4px;display:inline-flex;align-items:center;justify-content:center;}
+.h1 .rfb:active{background:rgba(255,255,255,.3);}
+.h1 .rfb.spin{animation:rfspin .8s linear infinite;}
+@keyframes rfspin{to{transform:rotate(360deg);}}
 .h1 .dot{width:9px;height:9px;border-radius:50%;background:#ff8a8a;flex:none;}
 .h1 .dot.on{background:#8ce99a;}
 .h1 .dot.mst{margin-left:6px;} .h1 .dot.mst.on{background:#4aa3ff;}
@@ -526,6 +530,7 @@ body[data-v="prog"] header{background:#0f766e;}
   <div class="h1">
     <button class="navbtn" id="navBtn"><span id="navName">ドック状況</span><span class="cr">▼</span></button>
     <span class="sub" id="sub">—</span><span class="hsw" id="hsw" hidden></span><span class="sp"></span>
+    <button type="button" class="rfb" id="rfb" title="更新" aria-label="更新">↻</button>
     <span class="dot" id="dot"></span><span class="dot mst" id="dotM"></span>
   </div>
   <div class="sw" id="sw" hidden></div>
@@ -1326,7 +1331,7 @@ function ocRender() {
   const hl = at ? `<div class="oc-hl">${ocMd(at)} ${ocHm(at)} 時点の記録${d && (d.cpts || []).some(c => c.pp < 0) ? "（Pack は記録なし）" : ""}</div>` : "";
   const stale = d && !at && (!d.syncAt || Date.now() - d.syncAt > 30 * 60000);
   const w = stale ? `<div class="oc-w">${d.syncAt ? "Rodeo からの更新が止まっています（最終 " + ocHm(d.syncAt) + "）" : "Rodeo からのデータがまだありません"}</div>` : "";
-  el.innerHTML = `<div class="oc${at ? " hist" : ""}"><div class="oc-h"><span style="font-size:11.5px;font-weight:800;color:var(--sub)">${at ? "過去の記録" : "Rodeo・2分ごと"}</span>${nav}${back}${hl}${w}</div>${lg}${body}</div>`;
+  el.innerHTML = `<div class="oc${at ? " hist" : ""}"><div class="oc-h"><span style="font-size:11px;font-weight:800;color:var(--sub);white-space:nowrap">${at ? "過去" : "2分ごと"}</span>${nav}${back}${hl}${w}</div>${lg}${body}</div>`;
 }
 function renderOrder() {
   odLoadUph();
@@ -1574,6 +1579,12 @@ function renderProg() {
 
 /* ---------- まとめて描画（表示中のものだけ） ---------- */
 let rafId = null;
+// 右上の更新ボタン：CPT別 残数を見ているときはその場で読み直し、それ以外はページを読み直す（表示中の画面・タブはそのまま）
+document.getElementById("rfb").onclick = async () => {
+  const b = document.getElementById("rfb");
+  if (document.body.dataset.v === "order" && OC.tab === "cpt") { b.classList.add("spin"); await ocLoad(); setTimeout(() => b.classList.remove("spin"), 300); }
+  else { b.classList.add("spin"); location.reload(); }
+};
 function render() {
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(() => {
