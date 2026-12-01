@@ -592,6 +592,9 @@ body[data-v="prog"] header{background:#0f766e;}
 .pk-sum span{display:block;font-weight:900;color:var(--fc);font-size:13px;} .pk-sum b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums;} .pk-sum small{display:block;font-size:9.5px;color:var(--sub);}
 .pk-sum em{display:block;font-style:normal;font-size:9.5px;color:#475569;white-space:nowrap;overflow:hidden;}
 .pk-sum em.i{color:#0369a1;} .pk-sum em.d{color:#92400e;}
+.pk-sum em.np{color:#1d4ed8;margin-top:2px;border-top:1px dashed #e2e8f0;padding-top:2px;} .pk-sum em.np b{font-size:12px;color:#0f172a;}
+.pk-np{display:flex;align-items:baseline;gap:6px;padding:4px 9px;border-bottom:1px dashed var(--line);font-size:12px;color:#1d4ed8;font-weight:800;}
+.pk-np b{font-size:16px;color:var(--ink);} .pk-np span{margin-left:auto;font-weight:700;color:var(--sub);font-size:11px;} .pk-np i{font-style:normal;} .pk-np i.un{color:#dc2626;font-weight:800;}
 </style>
 </head>
 <body data-v="dock">
@@ -2247,7 +2250,7 @@ function pkDetail(f, z, C, cols) {
 
 /* ---- Pack待ち（Pick済み・未Pack のトート） ---- */
 // 読むのは、Pick状況・Pack待ちを開いている間だけ（ほかの画面ではデータを読まない）
-const PKS = { order: "pick,pack", pickLive: "pick", pickElig: "pick", rodeoTotes: "pack" }, pkOnNow = {};
+const PKS = { order: "pick,pack", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack" }, pkOnNow = {};
 function pkSubs() {
   if (!PK.ready) return;
   const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes" };
@@ -2278,12 +2281,16 @@ function renderPack() {
     `<div class="pk-find"><input id="pkFind" type="search" placeholder="ASIN・FN SKU・JAN をスキャン" value="${esc(PK.find)}" onkeydown="if(event.key==='Enter'){event.preventDefault();pkFind(this.value)}"><button onclick="pkFind(document.getElementById('pkFind').value)">探す</button></div>` +
     pkFindHtml() +
     `<div class="o-top"><span>合計 <b>${pkNf(tot)}</b>注文・トート <b>${totT}</b></span><span>Rodeo ${PK.totes.at ? hhmm(PK.totes.at) : "—"}</span></div>`;
+  // 未ピック（Pick状況と同じ数。選んでいる CPT で）
+  const PF = PK.order && PK.live ? pkBuild(cols) : null;
   // フロアごとの仕掛りのトート枚数（ひと目で分かるように上にまとめる。押すとそのフロアへ）
   h += `<div class="pk-sum">${PKF.map(f => { const L0 = [...by[f].values()], n = L0.reduce((s2, o) => s2 + o.n, 0), pi = L0.filter(o => o.st === "I").length;
-    return `<div class="${L0.length ? "" : "z"}" style="--fc:${PKC[f]}" onclick="const e=document.getElementById('pf-${f}');if(e)e.scrollIntoView({behavior:'smooth'})"><span>${f}</span><b>${L0.length}</b><small>トート</small><em>${pkNf(n)}注文</em><em class="d">Pack待ち ${L0.length - pi}</em><em class="i">Pick中 ${pi}</em></div>`; }).join("")}</div>`;
+    return `<div class="${L0.length ? "" : "z"}" style="--fc:${PKC[f]}" onclick="const e=document.getElementById('pf-${f}');if(e)e.scrollIntoView({behavior:'smooth'})"><span>${f}</span><b>${L0.length}</b><small>トート</small><em>${pkNf(n)}注文</em><em class="d">Pack待ち ${L0.length - pi}</em><em class="i">Pick中 ${pi}</em>${PF ? `<em class="np">未ピック <b>${pkNf(PF[f].od)}</b></em>` : ""}</div>`; }).join("")}</div>`;
   const hl = new Set((PK.fRes && PK.fRes.list || []).map(x => x.id));
   PKF.forEach(f => { const L0 = [...by[f].values()].sort((a, b) => ((a.st === "I") - (b.st === "I")) || b.n - a.n), n = L0.reduce((s, o) => s + o.n, 0);
+    const X = PF && PF[f];
     h += `<div class="pk-fl" id="pf-${f}" style="--fc:${PKC[f]}"><div class="pk-fh"><b>${f}</b><span>トート <em>${L0.length}</em></span><span>${pkNf(n)}注文</span></div>` +
+      (X ? `<div class="pk-np">未ピック <b>${pkNf(X.od)}</b><span>付与 ${pkNf(X.as)}・<i class="${X.un ? "un" : ""}">未付与 ${pkNf(X.un)}</i>・${X.n}人</span></div>` : "") +
       (L0.length ? L0.map((o, i) => `<div class="pk-t${hl.has(o.id) ? " hit" : ""}" id="t-${esc(o.id)}"><span class="no">${i + 1}</span><div class="m"><code>${esc(o.id)}</code><div><span class="st ${o.st === "I" ? "i" : "d"}">${o.st === "I" ? "Pick中" : "Pack待ち"}</span>${cpt(o.id)}</div></div><b>${pkNf(o.n)}</b><span class="dw">${esc(String(o.dw).replace(/\s.*$/, "") || "")}</span></div>`).join("")
         : `<div class="pk-none">0注文・トート0</div>`) + `</div>`; });
   el.innerHTML = h + `<div class="ft">Pack中（今 Pack している人）は PC 版の Pack待ち画面で確認できます。</div>`;
