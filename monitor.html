@@ -198,7 +198,7 @@
   const upto = (D) => (!D.dataTo ? 0 : D.hours.reduce((s, _, i) => s + Math.max(0, Math.min(1, (D.dataTo - T(D, i)) / H)), 0));
   const planTo = (a, h) => (a || []).reduce((s, v, i) => s + v * Math.max(0, Math.min(1, h - i)), 0);
   const left = (D, u) => (D.plan.work || D.hours.map(() => 1)).reduce((s, w, i) => s + w * Math.max(0, Math.min(1, i + 1 - u)), 0);
-  const arc = (cx, cy, r, a0, a1) => { const p = (a) => [cx + r * Math.sin(a * 2 * Math.PI), cy - r * Math.cos(a * 2 * Math.PI)]; const [x0, y0] = p(a0), [x1, y1] = p(Math.min(a1, 0.9999)); return `M${x0},${y0} A${r},${r} 0 ${a1 - a0 > 0.5 ? 1 : 0} 1 ${x1},${y1}`; };
+  const arc = (cx, cy, r, a0, a1) => { const p = (a) => [cx + r * Math.sin(a * 2 * Math.PI), cy - r * Math.cos(a * 2 * Math.PI)]; a1 = Math.min(a1, 0.9999, a0 + 0.999); /* 1周を超える弧は描けない（円の中心がずれて上に飛び出す）ので1周未満に抑える */ const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0},${y0} A${r},${r} 0 ${a1 - a0 > 0.5 ? 1 : 0} 1 ${x1},${y1}`; };
   function ring(G, done, fc, pr, stc) {
     // 外側の輪＝1つ目の工程、内側の輪＝2つ目の工程。黒い目盛り＝今の時点の計画
     const R = [158, 116], W = 38;
