@@ -523,6 +523,75 @@ body[data-v="prog"] header{background:#0f766e;}
 .pg-ctl select{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23697a8c'/%3E%3C/svg%3E") no-repeat right 10px center;padding-right:22px;}
 .pg-ctl .bk{height:34px;}
 @media (min-width:700px) and (min-height:600px){ .pg-ctl{grid-template-columns:repeat(4,1fr);} }
+
+/* --- Pick状況・Pack待ち --- */
+.pk-chips{display:flex;gap:4px;overflow-x:auto;padding:8px 0 6px;scrollbar-width:none;}
+.pk-chips::-webkit-scrollbar{display:none;}
+.pk-chips button{flex:none;border:1px solid #cbd5e1;background:#fff;border-radius:99px;padding:4px 10px;font:inherit;font-size:12.5px;font-weight:800;color:#334155;}
+.pk-chips button small{font-size:9.5px;margin-right:2px;opacity:.75;}
+.pk-chips button.past{color:#dc2626;} .pk-chips button.on{background:#f59e0b;border-color:#f59e0b;color:#0f172a;}
+.pk-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:6px;}
+.pk-kpi div{background:#fff;border:1px solid var(--line);border-radius:9px;padding:5px 7px;}
+.pk-kpi span{display:block;font-size:10.5px;color:var(--sub);} .pk-kpi b{font-size:19px;font-variant-numeric:tabular-nums;} .pk-kpi small{font-size:11px;}
+.pk-fl{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;overflow:hidden;}
+.pk-fh{display:flex;align-items:baseline;gap:8px;padding:5px 9px;background:color-mix(in srgb,var(--fc) 22%,#fff);font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums;}
+.pk-fh b{font-size:17px;color:var(--fc);margin-right:2px;} .pk-fh em{font-style:normal;font-weight:800;font-size:14px;color:var(--ink);} .pk-fh .un{color:#dc2626;font-weight:800;}
+.pk-none{font-size:11px;color:var(--sub);padding:6px 10px;}
+.pk-z{padding:6px 9px;border-top:1px solid var(--line);}
+.pk-z.op{background:#f8fafc;}
+.pk-z .r1{display:flex;align-items:center;gap:7px;}
+.pk-z .zl{font-weight:900;font-size:15px;width:16px;} .pk-z .zn{font-weight:900;font-size:17px;min-width:28px;text-align:right;font-variant-numeric:tabular-nums;} .pk-z .zn.z{color:#cbd5e1;}
+.pk-z .bar,.pk-pd .bar{flex:1;height:7px;border-radius:4px;background:#fecaca;overflow:hidden;} .pk-z .bar i,.pk-pd .bar i{display:block;height:100%;background:#93c5fd;}
+.pk-pd .bar{background:#e2e8f0;} .pk-pd .bar i{background:#1d4ed8;}
+.pk-z .gl{font-size:11px;color:var(--sub);white-space:nowrap;} .pk-z .gl em{font-style:normal;color:#dc2626;font-weight:800;}
+.pk-z .r2{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0 23px;}
+.pk-z .no{font-size:11px;color:#dc2626;font-weight:800;}
+.pk-p{display:inline-flex;align-items:center;gap:5px;background:var(--pc);color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:800;}
+.pk-p small{font-size:10px;background:rgba(255,255,255,.28);border-radius:4px;padding:0 4px;}
+.pk-p.away{background:#fff;color:var(--pc);box-shadow:inset 0 0 0 1.5px var(--pc);} .pk-p.away small{background:#f1f5f9;}
+.pk-p.stop{opacity:.55;}
+.pk-rsv{font-size:11.5px;font-weight:800;color:#6d28d9;background:#ede9fe;box-shadow:inset 0 0 0 1.5px #8b5cf6;border-radius:6px;padding:2px 7px;}
+.pk-d{margin:6px 0 2px 23px;display:flex;flex-direction:column;gap:5px;}
+.pk-ar{font-size:11px;color:var(--sub);}
+.pk-pd{background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;}
+.pk-pd.res{background:#f5f3ff;border-color:#c4b5fd;}
+.pk-pd .n1{display:flex;align-items:baseline;gap:6px;} .pk-pd .n1 small{color:var(--sub);} .pk-pd .n1 span{margin-left:auto;color:var(--sub);font-size:11px;}
+.pk-pd .n2{display:flex;align-items:center;gap:8px;margin:2px 0;} .pk-pd .big{font-size:20px;font-weight:900;color:#1d4ed8;} .pk-pd .big small{font-size:12px;color:var(--sub);}
+.pk-pd .n3{font-size:11.5px;color:#475569;margin-top:1px;} .pk-pd .n3 code{background:#f1f5f9;border-radius:4px;padding:0 4px;font-size:11px;}
+.pk-pd .n3.me{color:#92400e;} .pk-pd .n3.me code{background:#fef3c7;}
+.pk-find{display:flex;gap:5px;margin:0 0 6px;} .pk-find input{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 9px;border:1.5px solid #94a3b8;border-radius:8px;}
+.pk-find button{border:none;background:#0f172a;color:#fff;font:inherit;font-weight:800;border-radius:8px;padding:0 12px;}
+.pk-fr{display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:9px;padding:6px 8px;margin-bottom:6px;font-size:12px;}
+.pk-fr a{display:inline-flex;gap:5px;align-items:baseline;background:#fff;border:1.5px solid #f59e0b;border-radius:7px;padding:2px 7px;font-family:ui-monospace,Menlo,monospace;font-weight:800;color:var(--ink);}
+.pk-fr a em{font-style:normal;background:#0f172a;color:#fff;border-radius:4px;padding:0 5px;font-size:11px;} .pk-fr a small{color:var(--sub);font-size:10.5px;}
+.pk-fr .w{color:#b45309;font-weight:800;} .pk-fr .ok{color:#15803d;font-weight:800;margin-left:auto;} .pk-fr button{border:none;background:none;font-size:16px;color:#92400e;}
+.pk-t{display:flex;align-items:center;gap:7px;padding:5px 9px;border-top:1px solid var(--line);}
+.pk-t.hit{background:#fffbeb;box-shadow:inset 4px 0 0 #f59e0b;}
+.pk-t .no{font-size:10.5px;color:#94a3b8;width:16px;text-align:right;} .pk-t .m{flex:1;min-width:0;} .pk-t .m > div{display:flex;align-items:center;gap:4px;margin-top:1px;} .pk-t code{font-weight:800;color:#1d4ed8;font-size:13px;}
+.pk-t .st{font-size:10.5px;font-weight:800;border-radius:4px;padding:0 5px;margin-right:5px;} .pk-t .st.i{background:#e0f2fe;color:#0369a1;} .pk-t .st.d{background:#fef3c7;color:#92400e;}
+.pk-t em{font-style:normal;font-size:11px;color:#475569;} .pk-t em.red{color:#dc2626;font-weight:800;}
+.pk-t > b{font-size:16px;font-variant-numeric:tabular-nums;} .pk-t .dw{font-size:11px;background:#dcfce7;color:#166534;border-radius:5px;padding:1px 6px;font-weight:800;}
+
+.pk-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:4px;}
+.pk-c{background:#f1f5f9;border-radius:7px;padding:3px 4px 4px;min-height:56px;display:flex;flex-direction:column;gap:2px;min-width:0;}
+.pk-c.has{background:#fef9c3;} .pk-c.op{box-shadow:inset 0 0 0 2px #1d4ed8;}
+.pk-c .t{display:flex;justify-content:space-between;align-items:baseline;} .pk-c .t span{font-weight:900;font-size:12px;} .pk-c .t b{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;} .pk-c .t b.z{color:#cbd5e1;}
+.pk-c.od .t b{color:#c2410c;}
+.pk-c .bar{height:5px;border-radius:3px;background:#fecaca;overflow:hidden;} .pk-c .bar i{display:block;height:100%;background:#93c5fd;} .pk-c .sp{visibility:hidden;}
+.pk-c .gl{font-size:9.5px;color:var(--sub);white-space:nowrap;overflow:hidden;line-height:13px;height:13px;} .pk-c .gl em{font-style:normal;color:#dc2626;font-weight:800;}
+.pk-c .pp{display:flex;flex-direction:column;gap:2px;}
+.pk-c .pk-p{display:flex;justify-content:space-between;padding:1px 4px;font-size:10.5px;gap:2px;border-radius:5px;min-width:0;}
+.pk-c .pk-p i{font-style:normal;overflow:hidden;white-space:nowrap;text-overflow:clip;min-width:0;} .pk-c .pk-p small{font-size:8.5px;padding:0 2px;}
+.pk-c .no{font-size:10px;color:#dc2626;font-weight:800;} .pk-c .more{font-size:9.5px;color:var(--sub);}
+.pk-c .pk-rsv{font-size:10px;padding:1px 4px;text-align:center;}
+.pk-dh{font-weight:800;font-size:12px;margin:2px 9px 0;color:var(--fc);}
+.pk-fl .pk-d{margin:4px 9px 8px;}
+.pk-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:7px;}
+.pk-sum > div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 2px;text-align:center;min-width:0;}
+.pk-sum > div.z{opacity:.5;}
+.pk-sum span{display:block;font-weight:900;color:var(--fc);font-size:13px;} .pk-sum b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums;} .pk-sum small{display:block;font-size:9.5px;color:var(--sub);}
+.pk-sum em{display:block;font-style:normal;font-size:9.5px;color:#475569;white-space:nowrap;overflow:hidden;}
+.pk-sum em.i{color:#0369a1;} .pk-sum em.d{color:#92400e;}
 </style>
 </head>
 <body data-v="dock">
@@ -580,6 +649,19 @@ body[data-v="prog"] header{background:#0f766e;}
 </div>
 
 <!-- ⑧ 進捗（間接打刻管理の進捗・閲覧専用） -->
+<!-- ⑨ Pick状況・Pack待ち（配置ダッシュボードと同じデータ・閲覧専用） -->
+<div class="view" id="v-pick" hidden>
+  <div class="wrap">
+    <div id="pkv"><div class="empty">読み込み中…</div></div>
+    <div class="ft">閲覧専用です。Rodeo（30秒ごと）と Picking Console（1分ごと）のデータです。ゾーンを押すと、付与されている人の Pick の進み・順番が出ます。</div>
+  </div>
+</div>
+<div class="view" id="v-pack" hidden>
+  <div class="wrap">
+    <div id="pcv"><div class="empty">読み込み中…</div></div>
+  </div>
+</div>
+
 <div class="view" id="v-prog" hidden>
   <div class="wrap">
     <div id="prog"><div class="empty">読み込み中…</div></div>
@@ -723,6 +805,8 @@ const VIEWS = [
   { id: "plan", name: "着車プラン" },
   { id: "haichi", name: "配置" },
   { id: "order", name: "オーダー" },
+  { id: "pick", name: "Pick状況" },
+  { id: "pack", name: "Pack待ち" },
   { id: "prog", name: "進捗" },
   { id: "att", name: "出勤者" },
   { id: "punch", name: "打刻監視" },
@@ -744,6 +828,7 @@ function setView(v) {
   pmActivate(v === "punch");
   indActivate(v === "ind");
   OC.on = v === "order"; ocTab();
+  pkTotesOn(v === "pack");
   render();
 }
 function closeMenu() { document.getElementById("navMenu").hidden = true; document.getElementById("navMask").hidden = true; }
@@ -1597,6 +1682,8 @@ function render() {
     else if (view === "ind") renderInd();
     else if (view === "order") renderOrder();
     else if (view === "prog") renderProg();
+    else if (view === "pick") renderPick();
+    else if (view === "pack") renderPack();
     else renderHaichi();
   });
 }
@@ -2019,6 +2106,221 @@ window.addEventListener("message", e => {
   if (view === "ind") renderInd();
 });
 
+
+/* ==========================================================
+   ⑨ Pick状況・Pack待ち（配置ダッシュボードの「直近CPTのピック状況」「Pack待ち」のスマホ版・閲覧専用）
+   読むデータ（配置ダッシュボードと同じ Firebase）
+     rodeoOrder … Rodeo の Pick Area 別・CPT別の残り（マスタPCの sheetsync が送る）
+     pickLive   … Picking Console のピッカー・スキャナー内の指示・Pick の進み・順番（Picking Console Sync）
+     pickElig   … FC Eligibility の予約（FC Eligibility 氏名表示 v1.1）
+     rodeoTotes … Pack待ちのトート（Pack待ちの画面を開いているときだけ読む）
+   名前は無線管理システム（出勤者）のエイリアスから引く
+   ========================================================== */
+const PKZ = ["R", "Q", "N", "M", "L", "J", "H", "G", "F", "E", "C", "A", "B", "K"], PKF = ["6F", "5F", "4F", "3F", "2F"];
+const PKC = { "6F": "#7c3aed", "5F": "#2563eb", "4F": "#16a34a", "3F": "#b45309", "2F": "#0e7490" };
+const PK = { order: null, live: null, elig: null, totes: null, sel: ["next"], psel: ["all"], open: {}, nm: {}, nmAt: 0, find: "", fRes: null, fBusy: false, totesOn: false };
+const pkNf = n => (Number(n) || 0).toLocaleString("ja-JP");
+const pkMin = t => Math.floor((Number(t) || 0) / 60000);
+const pkKey = v => { const m = String(v || "").match(/p(\d+)\s*-\s*([a-z])/i); return m ? ("p" + m[1] + "-" + m[2]).toLowerCase() : ""; };
+const pkArr = v => Array.isArray(v) ? v : v ? Object.values(v) : [];
+
+// 名前（無線管理システムの出勤者）：ログイン → 氏名・会社
+function pkLoadNames() {
+  if (Date.now() - PK.nmAt < 180000) return; PK.nmAt = Date.now();
+  fetch(RADIO_URL + "/api/mobile/attendees", { cache: "no-store" }).then(r => r.json()).then(j => {
+    const m = {}, al = j.aliases || {}, emp = j.emp || {};
+    (j.list || []).forEach(x => { const b = String(x.key || "").trim().toUpperCase(), a = String(al[b] || "").trim().toLowerCase();
+      if (a && !(m[a] && !x.returnTime)) m[a] = { n: String(x.inputName || x.accountName || (emp[b] || {}).name || "").trim(), co: x.company || "" }; });
+    Object.keys(al).forEach(b => { const a = String(al[b] || "").trim().toLowerCase(); if (a && !m[a] && emp[b] && emp[b].name) m[a] = { n: emp[b].name, co: "" }; });
+    PK.nm = m; if (view === "pick" || view === "pack") render();
+  }).catch(() => { PK.nmAt = 0; });
+}
+function pkName(u) { const x = PK.nm[String(u || "").toLowerCase()]; if (x && x.n) return x.n; const p = PK.live && PK.live.pickers && PK.live.pickers[u]; return p && p.n ? String(p.n).split(",")[0] : u; }
+const pkSei = n => { const t = String(n || "").trim(), m = t.split(/[\s　]+/); if (m.length > 1 && m[0]) return m[0]; return t.length > 4 ? t.slice(0, 3) : t; };
+const pkCol = u => { let h = 0; for (const c of String(u)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360},55%,${38 + (h >> 9) % 12}%)`; };
+
+// Rodeo の見出しから CPT の列：{i, t(ms), passed, future}
+function pkCols() {
+  const H = (PK.order && PK.order.header) || [], now = Date.now(), out = [];
+  H.forEach((h, i) => { const s = String(h);
+    if (/Passed/i.test(s)) out.push({ i, t: 0, passed: true });
+    else if (/Future/i.test(s)) out.push({ i, t: Infinity, future: true });
+    else { const m = s.match(/(\d{4})\/(\d+)\/(\d+)\s+(\d+):(\d+)/); if (m) { const t = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime(); out.push({ i, t, passed: t < now }); } } });
+  return out;
+}
+// 選んでいる CPT（"next"＝これからの一番近い CPT、"all"＝全CPT、"p"＝過ぎた分、数字＝その時刻）
+function pkSelCols(sel) {
+  const C = pkCols().filter(c => !c.future), up = C.filter(c => !c.passed && c.t);
+  if (sel.includes("all")) return C;
+  const want = sel.flatMap(k => k === "next" ? (up[0] ? [String(up[0].t)] : []) : [k]);
+  return C.filter(c => (c.passed && want.includes("p")) || want.includes(String(c.t)));
+}
+function pkChips(sel, fn) {
+  const C = pkCols().filter(c => !c.future), up = C.filter(c => !c.passed && c.t), hasP = C.some(c => c.passed);
+  const eff = sel.includes("next") && up[0] ? [String(up[0].t)] : sel, today = new Date().toDateString();
+  return `<div class="pk-chips">${hasP ? `<button class="${eff.includes("p") ? "on" : ""} past" onclick="${fn}('p')">Passed</button>` : ""}` +
+    up.slice(0, 8).map(c => `<button class="${eff.includes(String(c.t)) ? "on" : ""}" onclick="${fn}('${c.t}')">${new Date(c.t).toDateString() !== today ? "<small>翌</small>" : ""}${hhmm(c.t)}</button>`).join("") +
+    `<button class="${eff.includes("all") ? "on" : ""} all" onclick="${fn}('all')">全CPT</button></div>`;
+}
+function pkToggle(arr, k) {
+  if (k === "all") return ["all"];
+  const up = pkCols().filter(c => !c.passed && !c.future && c.t);
+  let s = arr.filter(x => x !== "all").map(x => x === "next" ? (up[0] ? String(up[0].t) : "") : x).filter(Boolean);
+  s = s.includes(k) ? s.filter(x => x !== k) : s.concat(k);
+  return s.length ? s : ["next"];
+}
+function pkSel(k) { PK.sel = pkToggle(PK.sel, k); render(); }
+function pkPsel(k) { PK.psel = pkToggle(PK.psel, k); render(); }
+
+// フロア × ゾーンの集計（Rodeo の残り・スキャナー内の付与・いる人・予約）
+function pkBuild(cols) {
+  const F = {}, L = PK.live || {}, PKR = L.pickers || {}, sc = pkArr(L.sc), keys = new Set(cols.map(c => c.passed ? "p" : String(pkMin(c.t))));
+  const cKey = t => { const m = pkMin(t); if (keys.has(String(m))) return true; return keys.has("p") && t && t < Date.now(); };
+  const fl = PK.order && PK.order.floors || {};
+  PKF.forEach(f => {
+    const X = F[f] = { od: 0, as: 0, un: 0, cells: {}, n: 0 }, rows = pkArr((fl[f] || {}).rows).map(pkArr);
+    PKZ.forEach(z => { X.cells[z] = { od: 0, as: 0, un: 0, ps: [], res: [], areas: {} }; });
+    rows.forEach(r => { const k = pkKey(r[1]); if (!k) return; const z = k.split("-")[1].toUpperCase(), C = X.cells[z]; if (!C) return;
+      const n = cols.reduce((s, c) => s + (Number(r[c.i]) || 0), 0); C.od += n; if (n) C.areas[r[1]] = (C.areas[r[1]] || 0) + n; });
+    const asg = {};
+    sc.forEach(r => { if (r.f !== f || !cKey(r.t)) return; const z = String(r.z || "").toUpperCase(), C = X.cells[z]; if (!C) return; C.as += r.q || 0; (asg[z] = asg[z] || {})[r.u] = (asg[z][r.u] || 0) + (r.q || 0); });
+    PKZ.forEach(z => { const C = X.cells[z], q = asg[z] || {};
+      C.as = Math.min(C.as, C.od || C.as); C.un = Math.max(0, C.od - C.as);
+      Object.entries(q).forEach(([u, n]) => C.ps.push({ u, q: n, here: PKR[u] && PKR[u].f === f && PKR[u].z === z, a: PKR[u] && PKR[u].a }));
+      Object.entries(PKR).forEach(([u, p]) => { if (p.a && p.f === f && p.z === z && !(u in q)) C.ps.push({ u, q: 0, here: true, a: true }); });
+      if (C.od && PK.elig && PK.elig.by && Date.now() - (PK.elig.at || 0) < 6 * 3600000) {
+        const zk = "p" + f.replace("F", "") + "-" + z.toLowerCase();
+        Object.entries(PK.elig.by).forEach(([u, A]) => { if (u in q || !PKR[u] || !PKR[u].a || (PKR[u].f === f && PKR[u].z === z)) return; if (pkArr(A).some(x => pkKey(x) === zk)) C.res.push(u); });
+      }
+      X.od += C.od; X.as += C.as; X.un += C.un; });
+    X.n = new Set(Object.entries(PKR).filter(([u, p]) => p.a && p.f === f).map(([u]) => u)).size;
+  });
+  return F;
+}
+const pkAllQ = u => pkArr(PK.live && PK.live.sc).filter(r => r.u === u).reduce((s, r) => s + (r.q || 0), 0);
+
+function renderPick() {
+  pkLoadNames();
+  const el = document.getElementById("pkv"); if (!el) return;
+  if (!PK.order || !PK.live) { el.innerHTML = `<div class="empty">読み込み中…（Rodeo・Picking Console のデータを待っています）</div>`; return; }
+  const cols = pkSelCols(PK.sel), F = pkBuild(cols), T = PKF.reduce((s, f) => ({ od: s.od + F[f].od, as: s.as + F[f].as, un: s.un + F[f].un, n: s.n + F[f].n }), { od: 0, as: 0, un: 0, n: 0 });
+  document.getElementById("sub").textContent = `未付与 ${pkNf(T.un)}`;
+  const age = m => m ? Math.round((Date.now() - m) / 60000) + "分前" : "—";
+  let h = pkChips(PK.sel, "pkSel") +
+    `<div class="pk-kpi"><div><span>オーダー</span><b>${pkNf(T.od)}</b></div><div><span>付与済み</span><b style="color:#0e7490">${pkNf(T.as)}</b></div><div><span>未付与</span><b style="color:#dc2626">${pkNf(T.un)}</b></div><div><span>ピック中</span><b>${T.n}<small>人</small></b></div></div>` +
+    `<div class="o-top"><span>Rodeo ${PK.order.at ? hhmm(PK.order.at) : "—"}（${age(PK.order.at)}）</span><span>Picking Console ${PK.live.at ? hhmm(PK.live.at) : "—"}（${age(PK.live.at)}）</span></div>`;
+  // PC 版と同じく、フロアごとに全部のロケ（R〜K）をカードで並べる。押すとそのフロアの下に詳細
+  PKF.forEach(f => {
+    const X = F[f];
+    h += `<div class="pk-fl" style="--fc:${PKC[f]}"><div class="pk-fh"><b>${f}</b><span>オーダー <em>${pkNf(X.od)}</em></span><span>付与 ${pkNf(X.as)}</span><span class="${X.un ? "un" : ""}">未付与 ${pkNf(X.un)}</span><span>${X.n}人</span></div><div class="pk-g">`;
+    let det = "";
+    PKZ.forEach(z => { const C = X.cells[z], id = f + z, op = !!PK.open[id], has = C.ps.length > 0;
+      const chips = C.ps.slice().sort((a, b) => b.q - a.q || (b.here - a.here)).slice(0, 3).map(p => { const all = pkAllQ(p.u);
+        return `<span class="pk-p${p.here ? "" : " away"}${p.a ? "" : " stop"}" style="--pc:${pkCol(p.u)}"><i>${esc(pkSei(pkName(p.u)))}</i><b>${pkNf(p.q)}</b>${all !== p.q ? `<small>全${pkNf(all)}</small>` : ""}</span>`; }).join("") +
+        (C.ps.length > 3 ? `<span class="more">ほか${C.ps.length - 3}人</span>` : "");
+      h += `<div class="pk-c${has ? " has" : C.od ? " od" : ""}${op ? " op" : ""}" onclick="pkOpen('${id}')"><div class="t"><span>${z}</span><b class="${C.od ? "" : "z"}">${pkNf(C.od)}</b></div>` +
+        (C.od ? `<div class="bar"><i style="width:${(C.as / C.od * 100).toFixed(0)}%"></i></div><div class="gl">付与${pkNf(C.as)}${C.un ? ` <em>未${pkNf(C.un)}</em>` : ""}</div>` : `<div class="bar sp"></div><div class="gl sp">&nbsp;</div>`) +
+        `<div class="pp">${chips}${!has && C.od && !C.res.length ? `<span class="no">誰もいない</span>` : ""}${C.res.length ? `<span class="pk-rsv">予約 ${C.res.length}人</span>` : ""}</div></div>`;
+      if (op) det += `<div class="pk-dh">${f}・${z}</div>` + pkDetail(f, z, C, cols); });
+    h += `</div>${det}</div>`;
+  });
+  el.innerHTML = h;
+}
+function pkOpen(id) { PK.open[id] = !PK.open[id]; render(); }
+// ゾーンを押したとき：付与されている人ごとの Pick の進み・次のビン・このCPTの分が何番目か・予約
+function pkDetail(f, z, C, cols) {
+  const L = PK.live || {}, PG = L.pg || {}, PL = L.pl || {}, PKR = L.pickers || {}, keys = new Set(cols.map(c => c.passed ? "p" : String(pkMin(c.t))));
+  const mine = t => keys.has(String(pkMin(t))) || (keys.has("p") && t && t < Date.now());
+  let h = `<div class="pk-d" onclick="event.stopPropagation()">`;
+  const areas = Object.entries(C.areas); if (areas.length > 1) h += `<div class="pk-ar">${areas.map(([a, n]) => `${esc(a)} <b>${pkNf(n)}</b>`).join("　")}</div>`;
+  C.ps.forEach(p => { const G = PG[p.u], Q = pkArr(PL[p.u]).map(pkArr), P = PKR[p.u] || {}, all = pkAllQ(p.u);
+    const pos = Q.map((x, i) => ({ i: i + 1, b: x[0], t: x[1], q: x[2] })).filter(x => mine(x.t) && String(x.b).replace(/^P-(\d+)-([A-Z]).*$/i, "$1F-$2").toUpperCase() === (f + "-" + z).toUpperCase());
+    h += `<div class="pk-pd"><div class="n1"><b>${esc(pkName(p.u))}</b><small>${esc(p.u)}</small><span>${P.a ? (P.f ? `今 ${esc(P.f)}-${esc(P.z)}` : "") : "停止中"}</span></div>` +
+      (G && G.t ? `<div class="n2"><span class="big">${pkNf(Math.min(G.d, G.t))}<small>/${pkNf(G.t)}</small></span><span class="bar"><i style="width:${Math.min(100, G.d / G.t * 100).toFixed(0)}%"></i></span></div>` : "") +
+      `<div class="n3">Pick指示 <b>${pkNf(all)}</b>　うち この分 <b>${pkNf(p.q)}</b>${G && G.s ? `　${hhmm(G.s)}〜` : ""}</div>` +
+      (Q.length ? `<div class="n3">次 ${Q.slice(0, 3).map(x => `<code>${esc(String(x[0]).replace(/^P-\d+-/i, ""))}</code>`).join("›")}</div>` : "") +
+      (pos.length ? `<div class="n3 me">この分 <b>${pos.slice(0, 6).map(x => x.i).join("・")}番目</b>${pos[0].i > 1 ? `（あと ${pos[0].i - 1}件の後）` : "（次）"}　${pos.slice(0, 4).map(x => `<code>${esc(String(x.b).replace(/^P-\d+-/i, ""))}</code>`).join(" ")}</div>` : "") + `</div>`; });
+  if (C.res.length) h += `<div class="pk-pd res"><div class="n3"><b>予約</b>（FC Eligibility・今のゾーンの後にここへ来る）</div><div class="n3">${C.res.map(u => { const P = PKR[u] || {}; return `${esc(pkName(u))}<small> 今 ${esc(P.f || "")}-${esc(P.z || "")}</small>`; }).join("　")}</div></div>`;
+  if (!C.ps.length && !C.res.length) h += `<div class="empty" style="padding:6px">付与されている人・この場所にいる人はいません</div>`;
+  return h + `</div>`;
+}
+
+/* ---- Pack待ち（Pick済み・未Pack のトート） ---- */
+// 読むのは、Pick状況・Pack待ちを開いている間だけ（ほかの画面ではデータを読まない）
+const PKS = { order: "pick,pack", pickLive: "pick", pickElig: "pick", rodeoTotes: "pack" }, pkOnNow = {};
+function pkSubs() {
+  if (!PK.ready) return;
+  const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes" };
+  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = v; }, pickElig: v => { PK.elig = v; }, rodeoTotes: v => { PK.totes = v; } };
+  Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view), ref = db.ref(key[k]);
+    if (want && !pkOnNow[k]) { pkOnNow[k] = true; ref.on("value", s => { set[k](s.val()); render(); }); }
+    else if (!want && pkOnNow[k]) { pkOnNow[k] = false; ref.off(); } });
+}
+function pkTotesOn() { pkSubs(); }
+function renderPack() {
+  pkLoadNames();
+  const el = document.getElementById("pcv"); if (!el) return;
+  if (!PK.totes) { el.innerHTML = `<div class="empty">読み込み中…</div>`; return; }
+  const all = pkArr(PK.totes.items).map(pkArr), cols = pkSelCols(PK.psel), isAll = PK.psel.includes("all");
+  const keys = new Set(cols.map(c => c.passed ? "p" : String(pkMin(c.t)))), now = Date.now();
+  const hit = t => isAll || keys.has(String(pkMin(t))) || (keys.has("p") && (!t || t < now));
+  const tsOf = {}; all.forEach(x => { (tsOf[x[1]] = tsOf[x[1]] || new Set()).add(Number(x[0]) || 0); });
+  const by = {}; PKF.forEach(f => { by[f] = new Map(); });
+  all.forEach(x => { if (!hit(Number(x[0]) || 0)) return; const f = x[2] || "?"; if (!by[f]) by[f] = new Map();
+    const o = by[f].get(x[1]) || { id: x[1], n: 0, st: "", dw: "" }; o.n += Number(x[3]) || 1; const w = String(x[6] || "");
+    if (w && (!o.st || "ITD".indexOf(w) < "ITD".indexOf(o.st))) o.st = w; if (!o.dw) o.dw = x[4] || ""; by[f].set(x[1], o); });
+  let tot = 0, totT = 0; Object.values(by).forEach(M => M.forEach(o => { tot += o.n; totT++; }));
+  document.getElementById("sub").textContent = `${pkNf(tot)}注文・トート ${totT}`;
+  const near3 = new Set(pkCols().filter(c => !c.passed && !c.future && c.t).slice(0, 3).map(c => c.t));
+  const cpt = id => { const S = [...(tsOf[id] || [])].sort((a, b) => a - b), t = S[0]; if (t == null) return "";
+    if (!t || t < now) return `<em class="red">超過CPTあり</em>`; if (!near3.has(t)) return ""; return `<em class="${t - now < 3600000 ? "red" : ""}">${hhmm(t)}CPTあり</em>`; };
+  let h = pkChips(PK.psel, "pkPsel") +
+    `<div class="pk-find"><input id="pkFind" type="search" placeholder="ASIN・FN SKU・JAN をスキャン" value="${esc(PK.find)}" onkeydown="if(event.key==='Enter'){event.preventDefault();pkFind(this.value)}"><button onclick="pkFind(document.getElementById('pkFind').value)">探す</button></div>` +
+    pkFindHtml() +
+    `<div class="o-top"><span>合計 <b>${pkNf(tot)}</b>注文・トート <b>${totT}</b></span><span>Rodeo ${PK.totes.at ? hhmm(PK.totes.at) : "—"}</span></div>`;
+  // フロアごとの仕掛りのトート枚数（ひと目で分かるように上にまとめる。押すとそのフロアへ）
+  h += `<div class="pk-sum">${PKF.map(f => { const L0 = [...by[f].values()], n = L0.reduce((s2, o) => s2 + o.n, 0), pi = L0.filter(o => o.st === "I").length;
+    return `<div class="${L0.length ? "" : "z"}" style="--fc:${PKC[f]}" onclick="const e=document.getElementById('pf-${f}');if(e)e.scrollIntoView({behavior:'smooth'})"><span>${f}</span><b>${L0.length}</b><small>トート</small><em>${pkNf(n)}注文</em><em class="d">Pack待ち ${L0.length - pi}</em><em class="i">Pick中 ${pi}</em></div>`; }).join("")}</div>`;
+  const hl = new Set((PK.fRes && PK.fRes.list || []).map(x => x.id));
+  PKF.forEach(f => { const L0 = [...by[f].values()].sort((a, b) => ((a.st === "I") - (b.st === "I")) || b.n - a.n), n = L0.reduce((s, o) => s + o.n, 0);
+    h += `<div class="pk-fl" id="pf-${f}" style="--fc:${PKC[f]}"><div class="pk-fh"><b>${f}</b><span>トート <em>${L0.length}</em></span><span>${pkNf(n)}注文</span></div>` +
+      (L0.length ? L0.map((o, i) => `<div class="pk-t${hl.has(o.id) ? " hit" : ""}" id="t-${esc(o.id)}"><span class="no">${i + 1}</span><div class="m"><code>${esc(o.id)}</code><div><span class="st ${o.st === "I" ? "i" : "d"}">${o.st === "I" ? "Pick中" : "Pack待ち"}</span>${cpt(o.id)}</div></div><b>${pkNf(o.n)}</b><span class="dw">${esc(String(o.dw).replace(/\s.*$/, "") || "")}</span></div>`).join("")
+        : `<div class="pk-none">0注文・トート0</div>`) + `</div>`; });
+  el.innerHTML = h + `<div class="ft">Pack中（今 Pack している人）は PC 版の Pack待ち画面で確認できます。</div>`;
+}
+// 逆引き：ASIN・FN SKU・JAN → その商品が入っているトート（マスタPCが FC リサーチで調べる。PC 版と同じ仕組み）
+let pkPc = ""; try { pkPc = localStorage.getItem("pkMobileId") || ""; if (!pkPc) { pkPc = "m" + Math.random().toString(36).slice(2, 9); localStorage.setItem("pkMobileId", pkPc); } } catch (e) { pkPc = "m" + Math.random().toString(36).slice(2, 9); }
+function pkFindHtml() {
+  const R = PK.fRes; if (!PK.find) return "";
+  if (PK.fBusy) return `<div class="pk-fr">「${esc(PK.find)}」 <span class="w">FC リサーチで確認中…</span></div>`;
+  if (!R) return "";
+  if (R.err) return `<div class="pk-fr">「${esc(PK.find)}」 <span class="w">${esc(R.err)}</span> <button onclick="pkFind('')">×</button></div>`;
+  return `<div class="pk-fr">「${esc(PK.find)}」${R.alias && R.alias.length ? `<small>→ ${esc(R.alias.join("・"))}</small>` : ""}` +
+    (R.list.length ? R.list.map(x => `<a onclick="pkJump('${esc(x.id)}')"><em>${esc(x.f)}</em>${esc(x.id)}<small>${esc(x.at.slice(11, 16))}</small></a>`).join("") : `<span class="w">見つかりません</span>`) +
+    `<span class="ok">確認済み ${hhmm(R.at)}</span><button onclick="pkFind('')">×</button></div>`;
+}
+function pkJump(id) { const e = document.getElementById("t-" + id); if (e) e.scrollIntoView({ block: "center", behavior: "smooth" }); else if (!PK.psel.includes("all")) { PK.psel = ["all"]; render(); setTimeout(() => pkJump(id), 300); } }
+function pkFind(q0) {
+  const q = String(q0 || "").trim().toUpperCase().replace(/\s+/g, ""); PK.find = q; PK.fRes = null;
+  if (!q) { render(); return; }
+  PK.fBusy = true; render();
+  const db = firebase.database(), slot = pkPc + "_f", rid = Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+  const ref = db.ref("rodeoRes/" + slot);
+  const done = (res) => { ref.off(); clearTimeout(tm); if (PK.find !== q) return; PK.fBusy = false; PK.fRes = res; render(); db.ref("rodeoReq/" + slot).remove().catch(() => {}); };
+  const tm = setTimeout(() => done({ err: "返事がありません（マスタPCの Rodeo の画面を確認してください）", list: [] }), 40000);
+  ref.on("value", s => { const v = s.val(); if (!v || v.rid !== rid) return;
+    const rows = pkArr(Object.values(v.fcr || {})[0]), ins = {}, outs = {}, now = Date.now();
+    rows.forEach(r => { const nb = String(r.nb || ""), ob = String(r.ob || "");
+      if (/^ts/i.test(nb) && ob !== nb) { const o = ins[nb] || (ins[nb] = { n: 0, at: "" }); o.n += Number(r.q) || 1; if (r.d > o.at) o.at = r.d; }
+      if (/^ts/i.test(ob) && ob !== nb) { const o = outs[ob] || (outs[ob] = { n: 0, at: "" }); o.n += Number(r.q) || 1; if (r.d > o.at) o.at = r.d; } });
+    const jst = d => { const m = String(d).match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)/); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime() : 0; };
+    const list = Object.entries(ins).filter(([id, o]) => now - jst(o.at) < 24 * 3600000 && !(outs[id] && outs[id].at >= o.at && o.n - outs[id].n <= 0))
+      .map(([id, o]) => ({ id, at: o.at, f: (id.match(/tsX(\d)F/i) || [])[1] ? id.match(/tsX(\d)F/i)[1] + "F" : "" })).sort((a, b) => a.at < b.at ? 1 : -1);
+    const rz = v.res && Object.values(v.res)[0];
+    done({ list, at: Date.now(), alias: rz ? pkArr(rz) : [], err: !rows.length && v.err ? "FC リサーチ：" + v.err : "" }); });
+  db.ref("rodeoReq/" + slot).set({ rid, at: Date.now(), kind: "fcr", ids: [q] }).catch(e => done({ err: "依頼できませんでした（" + e.message + "）", list: [] }));
+}
+
 /* ---------- Firebase（接続は1回だけ・読むだけ） ---------- */
 function start() {
   const db = firebase.database(), root = db.ref(DOCK_ROOT);
@@ -2050,6 +2352,7 @@ function start() {
   on(db.ref("nameOverride"), v => { D.nameOverride = v || {}; });
   on(db.ref("master"), v => { D.pmaster = v || null; });
   on(db.ref("orderData"), v => { OD.data = odNorm(v); });
+  PK.ready = true; pkSubs();
   on(db.ref("targetUPH"), v => { const x = v || {}; D.targetUPH = { 日勤: +(x.日勤 && x.日勤.in) || 0, 夜勤: +(x.夜勤 && x.夜勤.in) || 0 }; });
 }
 try {
