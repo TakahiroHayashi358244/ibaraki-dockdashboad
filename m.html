@@ -550,6 +550,9 @@ body[data-v="prog"] header{background:#0f766e;}
 .pk-p small{font-size:10px;background:rgba(255,255,255,.28);border-radius:4px;padding:0 4px;}
 .pk-p.away{background:#fff;color:var(--pc);box-shadow:inset 0 0 0 1.5px var(--pc);} .pk-p.away small{background:#f1f5f9;}
 .pk-p.stop{opacity:.55;}
+.pk-p.bk-b{animation:pkBlinkB 2s steps(1,end) infinite;} .pk-p.bk-r{animation:pkBlinkR 2s steps(1,end) infinite;}
+@keyframes pkBlinkB{0%{background:#2563eb;color:#fff;box-shadow:inset 0 0 0 1.5px #2563eb}50%{background:#fff;color:#2563eb;box-shadow:inset 0 0 0 1.5px #2563eb}}
+@keyframes pkBlinkR{0%{background:#dc2626;color:#fff;box-shadow:inset 0 0 0 1.5px #dc2626}50%{background:#fff;color:#dc2626;box-shadow:inset 0 0 0 1.5px #dc2626}}
 .pk-rsv{font-size:11.5px;font-weight:800;color:#6d28d9;background:#ede9fe;box-shadow:inset 0 0 0 1.5px #8b5cf6;border-radius:6px;padding:2px 7px;}
 .pk-d{margin:6px 0 2px 23px;display:flex;flex-direction:column;gap:5px;}
 .pk-ar{font-size:11px;color:var(--sub);}
@@ -577,6 +580,7 @@ body[data-v="prog"] header{background:#0f766e;}
 .pk-c.has{background:#fef9c3;} .pk-c.op{box-shadow:inset 0 0 0 2px #1d4ed8;}
 .pk-c .t{display:flex;justify-content:space-between;align-items:baseline;} .pk-c .t span{font-weight:900;font-size:12px;} .pk-c .t b{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;} .pk-c .t b.z{color:#cbd5e1;}
 .pk-c.od .t b{color:#c2410c;}
+.pk-c .t b.np{color:#94a3b8;} .pk-c .bar.npb{background:#e2e8f0;} .pk-c .npt{font-style:normal;color:#64748b;font-weight:700;margin-left:2px;}
 .pk-c .bar{height:5px;border-radius:3px;background:#fecaca;overflow:hidden;} .pk-c .bar i{display:block;height:100%;background:#93c5fd;} .pk-c .sp{visibility:hidden;}
 .pk-c .gl{font-size:9.5px;color:var(--sub);white-space:nowrap;overflow:hidden;line-height:13px;height:13px;} .pk-c .gl em{font-style:normal;color:#dc2626;font-weight:800;}
 .pk-c .pp{display:flex;flex-direction:column;gap:2px;}
@@ -2189,6 +2193,10 @@ function pkBuild(cols) {
     sc.forEach(r => { if (r.f !== f || !cKey(r.t)) return; const z = String(r.z || "").toUpperCase(), C = X.cells[z]; if (!C) return; C.as += r.q || 0; (asg[z] = asg[z] || {})[r.u] = (asg[z][r.u] || 0) + (r.q || 0); });
     PKZ.forEach(z => { const C = X.cells[z], q = asg[z] || {};
       C.as = Math.min(C.as, C.od || C.as); C.un = Math.max(0, C.od - C.as);
+      // NonPick（Pick できない）：Rodeo の残りのビンの区分が NonPick（2）のもの
+      if (C.od && PK.bins && PK.bins.items) { const fn = f.replace("F", ""), zk = "p" + fn + "-" + z.toLowerCase();
+        C.np = pkArr(PK.bins.items).map(pkArr).filter(x => Number(x[4]) === 2 && (String(x[1]).match(/^P-(\d+)-/i) || [])[1] === fn && pkKey(x[2]) === zk && cKey(Number(x[0]) || 0)).reduce((s2, x) => s2 + (Number(x[3]) || 1), 0); }
+      C.np = C.np || 0;
       Object.entries(q).forEach(([u, n]) => C.ps.push({ u, q: n, here: PKR[u] && PKR[u].f === f && PKR[u].z === z, a: PKR[u] && PKR[u].a }));
       Object.entries(PKR).forEach(([u, p]) => { if (p.a && p.f === f && p.z === z && !(u in q)) C.ps.push({ u, q: 0, here: true, a: true }); });
       if (C.od && PK.elig && PK.elig.by && Date.now() - (PK.elig.at || 0) < 6 * 3600000) {
@@ -2219,11 +2227,13 @@ function renderPick() {
     let det = "";
     PKZ.forEach(z => { const C = X.cells[z], id = f + z, op = !!PK.open[id], has = C.ps.length > 0;
       const chips = C.ps.slice().sort((a, b) => b.q - a.q || (b.here - a.here)).slice(0, 3).map(p => { const all = pkAllQ(p.u);
-        return `<span class="pk-p${p.here ? "" : " away"}${p.a ? "" : " stop"}" style="--pc:${pkCol(p.u)}"><i>${esc(pkSei(pkName(p.u)))}</i><b>${pkNf(p.q)}</b>${all !== p.q ? `<small>全${pkNf(all)}</small>` : ""}</span>`; }).join("") +
+        const P0 = (PK.live && PK.live.pickers || {})[p.u] || {}, bk = all > 0 && P0.t && Date.now() - P0.t >= 15 * 60000 ? " bk-r" : all > 0 && all < 10 ? " bk-b" : "";
+        return `<span class="pk-p${p.here ? "" : " away"}${p.a ? "" : " stop"}${bk}" style="--pc:${pkCol(p.u)}"><i>${esc(pkSei(pkName(p.u)))}</i><b>${pkNf(p.q)}</b>${all !== p.q ? `<small>全${pkNf(all)}</small>` : ""}</span>`; }).join("") +
         (C.ps.length > 3 ? `<span class="more">ほか${C.ps.length - 3}人</span>` : "");
-      h += `<div class="pk-c${has ? " has" : C.od ? " od" : ""}${op ? " op" : ""}" onclick="pkOpen('${id}')"><div class="t"><span>${z}</span><b class="${C.od ? "" : "z"}">${pkNf(C.od)}</b></div>` +
-        (C.od ? `<div class="bar"><i style="width:${(C.as / C.od * 100).toFixed(0)}%"></i></div><div class="gl">付与${pkNf(C.as)}${C.un ? ` <em>未${pkNf(C.un)}</em>` : ""}</div>` : `<div class="bar sp"></div><div class="gl sp">&nbsp;</div>`) +
-        `<div class="pp">${chips}${!has && C.od && !C.res.length ? `<span class="no">誰もいない</span>` : ""}${C.res.length ? `<span class="pk-rsv">予約 ${C.res.length}人</span>` : ""}</div></div>`;
+      const allNp = C.od && C.np >= C.od;
+      h += `<div class="pk-c${has ? " has" : C.od && !allNp ? " od" : ""}${op ? " op" : ""}" onclick="pkOpen('${id}')"><div class="t"><span>${z}</span><b class="${!C.od ? "z" : allNp ? "np" : ""}">${pkNf(C.od)}</b></div>` +
+        (C.od ? `<div class="bar${allNp ? " npb" : ""}"><i style="width:${(C.as / C.od * 100).toFixed(0)}%"></i></div><div class="gl">${allNp ? `<i class="npt">NonPick ${pkNf(C.np)}</i>` : `付与${pkNf(C.as)}${C.un ? ` <em>未${pkNf(C.un)}</em>` : ""}${C.np ? `<i class="npt">NP${pkNf(C.np)}</i>` : ""}`}</div>` : `<div class="bar sp"></div><div class="gl sp">&nbsp;</div>`) +
+        `<div class="pp">${chips}${!has && C.od && !C.res.length && !allNp ? `<span class="no">誰もいない</span>` : ""}${C.res.length ? `<span class="pk-rsv">予約 ${C.res.length}人</span>` : ""}</div></div>`;
       if (op) det += `<div class="pk-dh">${f}・${z}</div>` + pkDetail(f, z, C, cols); });
     h += `</div>${det}</div>`;
   });
@@ -2250,11 +2260,11 @@ function pkDetail(f, z, C, cols) {
 
 /* ---- Pack待ち（Pick済み・未Pack のトート） ---- */
 // 読むのは、Pick状況・Pack待ちを開いている間だけ（ほかの画面ではデータを読まない）
-const PKS = { order: "pick,pack", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack" }, pkOnNow = {};
+const PKS = { order: "pick,pack", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack", rodeoBins: "pick" }, pkOnNow = {};
 function pkSubs() {
   if (!PK.ready) return;
-  const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes" };
-  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = v; }, pickElig: v => { PK.elig = v; }, rodeoTotes: v => { PK.totes = v; } };
+  const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins" };
+  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = v; }, pickElig: v => { PK.elig = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
   Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view), ref = db.ref(key[k]);
     if (want && !pkOnNow[k]) { pkOnNow[k] = true; ref.on("value", s => { set[k](s.val()); render(); }); }
     else if (!want && pkOnNow[k]) { pkOnNow[k] = false; ref.off(); } });
