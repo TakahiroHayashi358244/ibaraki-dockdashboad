@@ -2208,6 +2208,12 @@ function pkBuild(cols) {
   });
   return F;
 }
+// 次のロケが予約済みか（FC Eligibility に今いるゾーン以外の Pick Area が付いている）。予約済みの人は青で点滅させない
+function pkHasRes(u) {
+  const E = PK.elig; if (!E || !E.by || Date.now() - (E.at || 0) > 6 * 3600000 || !E.by[u]) return false;
+  const P0 = (PK.live && PK.live.pickers || {})[u] || {}, cur = P0.f ? ("p" + String(P0.f).replace("F", "") + "-" + String(P0.z || "").toLowerCase()) : "";
+  return pkArr(E.by[u]).some(x => pkKey(x) && pkKey(x) !== cur);
+}
 const pkAllQ = u => pkArr(PK.live && PK.live.sc).filter(r => r.u === u).reduce((s, r) => s + (r.q || 0), 0);
 
 function renderPick() {
@@ -2227,7 +2233,7 @@ function renderPick() {
     let det = "";
     PKZ.forEach(z => { const C = X.cells[z], id = f + z, op = !!PK.open[id], has = C.ps.length > 0;
       const chips = C.ps.slice().sort((a, b) => b.q - a.q || (b.here - a.here)).slice(0, 3).map(p => { const all = pkAllQ(p.u);
-        const P0 = (PK.live && PK.live.pickers || {})[p.u] || {}, bk = all > 0 && P0.t && Date.now() - P0.t >= 15 * 60000 ? " bk-r" : all > 0 && all < 10 ? " bk-b" : "";
+        const P0 = (PK.live && PK.live.pickers || {})[p.u] || {}, bk = all > 0 && P0.t && Date.now() - P0.t >= 15 * 60000 ? " bk-r" : all > 0 && all < 5 && !pkHasRes(p.u) ? " bk-b" : "";
         return `<span class="pk-p${p.here ? "" : " away"}${p.a ? "" : " stop"}${bk}" style="--pc:${pkCol(p.u)}"><i>${esc(pkSei(pkName(p.u)))}</i><b>${pkNf(p.q)}</b>${all !== p.q ? `<small>全${pkNf(all)}</small>` : ""}</span>`; }).join("") +
         (C.ps.length > 3 ? `<span class="more">ほか${C.ps.length - 3}人</span>` : "");
       const allNp = C.od && C.np >= C.od;
