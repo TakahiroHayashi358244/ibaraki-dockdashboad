@@ -2343,7 +2343,7 @@ function pkFind(q0) {
       .map(([id, o]) => ({ id, at: o.at, f: (id.match(/tsX(\d)F/i) || [])[1] ? id.match(/tsX(\d)F/i)[1] + "F" : "" })).sort((a, b) => a.at < b.at ? 1 : -1);
     const rz = v.res && Object.values(v.res)[0];
     done({ list, at: Date.now(), alias: rz ? pkArr(rz) : [], err: !rows.length && v.err ? "FC リサーチ：" + v.err : "" }); }));
-  db.ref("rodeoReq/" + slot).set({ rid, at: Date.now(), kind: "fcr", ids: [q] }).catch(e => done({ err: "依頼できませんでした（" + e.message + "）", list: [] }));
+  db.ref("rodeoReq/" + slot).set({ rid, at: Date.now(), v: 2, kind: "fcr", ids: [q] }).catch(e => done({ err: "依頼できませんでした（" + e.message + "）", list: [] }));
 }
 
 /* ---------- Firebase（接続は1回だけ・読むだけ） ---------- */
