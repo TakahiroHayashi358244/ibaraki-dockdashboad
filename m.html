@@ -529,7 +529,9 @@ body[data-v="prog"] header{background:#0f766e;}
 .pk-chips::-webkit-scrollbar{display:none;}
 .pk-chips button{flex:none;border:1px solid #cbd5e1;background:#fff;border-radius:99px;padding:4px 10px;font:inherit;font-size:12.5px;font-weight:800;color:#334155;}
 .pk-chips button small{font-size:9.5px;margin-right:2px;opacity:.75;}
-.pk-chips button.past{color:#dc2626;} .pk-chips button.on{background:#f59e0b;border-color:#f59e0b;color:#0f172a;}
+.pk-chips button.past{color:#dc2626;}
+.pk-chips.two{display:grid;gap:4px;overflow:visible;padding:8px 0 6px;}
+.pk-chips.two button{padding:4px 2px;font-size:12px;min-width:0;white-space:nowrap;} .pk-chips button.on{background:#f59e0b;border-color:#f59e0b;color:#0f172a;}
 .pk-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:6px;}
 .pk-kpi div{background:#fff;border:1px solid var(--line);border-radius:9px;padding:5px 7px;}
 .pk-kpi span{display:block;font-size:10.5px;color:var(--sub);} .pk-kpi b{font-size:19px;font-variant-numeric:tabular-nums;} .pk-kpi small{font-size:11px;}
@@ -2162,11 +2164,13 @@ function pkSelCols(sel) {
   const want = sel.flatMap(k => k === "next" ? (up[0] ? [String(up[0].t)] : []) : [k]);
   return C.filter(c => (c.passed && want.includes("p")) || want.includes(String(c.t)));
 }
-function pkChips(sel, fn) {
+function pkChips(sel, fn, two) {
   const C = pkCols().filter(c => !c.future), up = C.filter(c => !c.passed && c.t), hasP = C.some(c => c.passed);
   const eff = sel.includes("next") && up[0] ? [String(up[0].t)] : sel, today = new Date().toDateString();
-  return `<div class="pk-chips">${hasP ? `<button class="${eff.includes("p") ? "on" : ""} past" onclick="${fn}('p')">Passed</button>` : ""}` +
-    up.slice(0, 8).map(c => `<button class="${eff.includes(String(c.t)) ? "on" : ""}" onclick="${fn}('${c.t}')">${new Date(c.t).toDateString() !== today ? "<small>翌</small>" : ""}${hhmm(c.t)}</button>`).join("") +
+  // two：2段に並べて全部の CPT を1画面に出す（Pack待ち）
+  const n = (hasP ? 1 : 0) + (two ? up.length : Math.min(8, up.length)) + 1;
+  return `<div class="pk-chips${two ? " two" : ""}"${two ? ` style="grid-template-columns:repeat(${Math.ceil(n / 2)},minmax(0,1fr))"` : ""}>${hasP ? `<button class="${eff.includes("p") ? "on" : ""} past" onclick="${fn}('p')">Passed</button>` : ""}` +
+    up.slice(0, two ? 99 : 8).map(c => `<button class="${eff.includes(String(c.t)) ? "on" : ""}" onclick="${fn}('${c.t}')">${new Date(c.t).toDateString() !== today ? "<small>翌</small>" : ""}${hhmm(c.t)}</button>`).join("") +
     `<button class="${eff.includes("all") ? "on" : ""} all" onclick="${fn}('all')">全CPT</button></div>`;
 }
 function pkToggle(arr, k) {
@@ -2293,9 +2297,7 @@ function renderPack() {
   const near3 = new Set(pkCols().filter(c => !c.passed && !c.future && c.t).slice(0, 3).map(c => c.t));
   const cpt = id => { const S = [...(tsOf[id] || [])].sort((a, b) => a - b), t = S[0]; if (t == null) return "";
     if (!t || t < now) return `<em class="red">超過CPTあり</em>`; if (!near3.has(t)) return ""; return `<em class="${t - now < 3600000 ? "red" : ""}">${hhmm(t)}CPTあり</em>`; };
-  let h = pkChips(PK.psel, "pkPsel") +
-    `<div class="pk-find"><input id="pkFind" type="search" placeholder="ASIN・FN SKU・JAN をスキャン" value="${esc(PK.find)}" onkeydown="if(event.key==='Enter'){event.preventDefault();pkFind(this.value)}"><button onclick="pkFind(document.getElementById('pkFind').value)">探す</button></div>` +
-    pkFindHtml() +
+  let h = pkChips(PK.psel, "pkPsel", true) +
     `<div class="o-top"><span>合計 <b>${pkNf(tot)}</b>注文・トート <b>${totT}</b></span><span>Rodeo ${PK.totes.at ? hhmm(PK.totes.at) : "—"}</span></div>`;
   // 未ピック（Pick状況と同じ数。選んでいる CPT で）
   const PF = PK.order && PK.live ? pkBuild(cols) : null;
@@ -2329,9 +2331,9 @@ function pkFind(q0) {
   PK.fBusy = true; render();
   const db = firebase.database(), slot = pkPc + "_f", rid = Date.now() + "_" + Math.random().toString(36).slice(2, 6);
   const ref = db.ref("rodeoRes/" + slot);
-  const done = (res) => { ref.off(); clearTimeout(tm); if (PK.find !== q) return; PK.fBusy = false; PK.fRes = res; render(); db.ref("rodeoReq/" + slot).remove().catch(() => {}); };
+  const done = (res) => { ref.off(); clearTimeout(tm); ref.remove().catch(() => {}); if (PK.find !== q) return; PK.fBusy = false; PK.fRes = res; render(); db.ref("rodeoReq/" + slot).remove().catch(() => {}); };
   const tm = setTimeout(() => done({ err: "返事がありません（マスタPCの Rodeo の画面を確認してください）", list: [] }), 40000);
-  ref.on("value", s => { const v = s.val(); if (!v || v.rid !== rid) return;
+  ref.remove().catch(() => {}).then(() => ref.on("value", s => { const v = s.val(); if (!v || v.rid !== rid) return;
     const rows = pkArr(Object.values(v.fcr || {})[0]), ins = {}, outs = {}, now = Date.now();
     rows.forEach(r => { const nb = String(r.nb || ""), ob = String(r.ob || "");
       if (/^ts/i.test(nb) && ob !== nb) { const o = ins[nb] || (ins[nb] = { n: 0, at: "" }); o.n += Number(r.q) || 1; if (r.d > o.at) o.at = r.d; }
@@ -2340,7 +2342,7 @@ function pkFind(q0) {
     const list = Object.entries(ins).filter(([id, o]) => now - jst(o.at) < 24 * 3600000 && !(outs[id] && outs[id].at >= o.at && o.n - outs[id].n <= 0))
       .map(([id, o]) => ({ id, at: o.at, f: (id.match(/tsX(\d)F/i) || [])[1] ? id.match(/tsX(\d)F/i)[1] + "F" : "" })).sort((a, b) => a.at < b.at ? 1 : -1);
     const rz = v.res && Object.values(v.res)[0];
-    done({ list, at: Date.now(), alias: rz ? pkArr(rz) : [], err: !rows.length && v.err ? "FC リサーチ：" + v.err : "" }); });
+    done({ list, at: Date.now(), alias: rz ? pkArr(rz) : [], err: !rows.length && v.err ? "FC リサーチ：" + v.err : "" }); }));
   db.ref("rodeoReq/" + slot).set({ rid, at: Date.now(), kind: "fcr", ids: [q] }).catch(e => done({ err: "依頼できませんでした（" + e.message + "）", list: [] }));
 }
 
