@@ -2270,11 +2270,19 @@ function pkDetail(f, z, C, cols) {
 
 /* ---- Pack待ち（Pick済み・未Pack のトート） ---- */
 // 読むのは、Pick状況・Pack待ちを開いている間だけ（ほかの画面ではデータを読まない）
+function normLive(v){
+  // Picking Console Sync v1.6 からは sc（スキャナー内）が人ごと {u:[行…]} になり、scb（ビンごと）は送らない → 前の形（配列）に直す
+  if (!v || typeof v !== "object") return v;
+  const o = Object.assign({}, v), arr = x => Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x) : [];
+  if (o.sc && !Array.isArray(o.sc)) { const rows = []; Object.entries(o.sc).forEach(([u, L]) => arr(L).forEach(r => rows.push(Object.assign({u}, r)))); o.sc = rows; }
+  if (!o.scb && o.pl) { const m = {}; Object.values(o.pl).forEach(L => arr(L).forEach(x0 => { const x = arr(x0), k = x[0] + "|" + x[1]; (m[k] = m[k] || {b: x[0], t: Number(x[1]) || 0, q: 0}).q += Number(x[2]) || 0; })); o.scb = Object.values(m); }
+  return o;
+}
 const PKS = { order: "pick,pack", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack", rodeoBins: "pick" }, pkOnNow = {};
 function pkSubs() {
   if (!PK.ready) return;
   const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins" };
-  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = v; }, pickElig: v => { PK.elig = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
+  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
   Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view), ref = db.ref(key[k]);
     if (want && !pkOnNow[k]) { pkOnNow[k] = true; ref.on("value", s => { set[k](s.val()); render(); }); }
     else if (!want && pkOnNow[k]) { pkOnNow[k] = false; ref.off(); } });
