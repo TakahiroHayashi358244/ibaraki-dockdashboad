@@ -2349,7 +2349,14 @@ function pkFind(q0) {
 /* ---------- Firebase（接続は1回だけ・読むだけ） ---------- */
 function start() {
   const db = firebase.database(), root = db.ref(DOCK_ROOT);
-  db.ref(".info/connected").on("value", s => document.getElementById("dot").classList.toggle("on", s.val() === true));
+  db.ref(".info/connected").on("value", s => { document.getElementById("dot").classList.toggle("on", s.val() === true);
+    // 接続中の画面（presence）：つながっている間だけ印を残す（配置ダッシュボードの「●」から数を見られる）
+    if (s.val() === true) { try {
+      let pc = localStorage.getItem("pkl_pc"); if (!pc) { pc = Math.random().toString(36).slice(2, 10); localStorage.setItem("pkl_pc", pc); }
+      if (!window.__presTab) window.__presTab = pc + "_" + Math.random().toString(36).slice(2, 6);
+      const pr = db.ref("presence/haichi-m/" + window.__presTab);
+      pr.onDisconnect().remove().then(() => pr.set({ pc, at: Date.now(), w: screen.width, os: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "" })).catch(() => {});
+    } catch (e) {} } });
   const on = (ref, fn) => ref.on("value", s => { fn(s.val()); render(); });
   on(root.child("master"), v => { D.dockMaster = v; buildDock(); buildPlan(); });
   on(root.child("placement"), v => { D.placement = v || {}; buildDock(); });
