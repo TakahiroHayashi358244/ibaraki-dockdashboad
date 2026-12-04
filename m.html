@@ -572,8 +572,9 @@ body[data-v="prog"] header{background:#0f766e;}
 .pk-pd{background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;}
 .pk-lc{display:inline-flex;flex-wrap:wrap;gap:3px;} .pk-lc em{font-style:normal;font-size:10.5px;font-weight:800;padding:0 5px;border-radius:4px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;} .pk-lc em.cur{background:#fde047;border-color:#eab308;color:#713f12;}
 .pk-kpi.ovk > div{cursor:pointer;} .pk-kpi.ovk > div:active{background:#f1f5f9;}
-.pk-ov{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.45);display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 8px 8px;}
-.pk-ovh{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px 12px 0 0;padding:9px 12px;border-bottom:1px solid var(--line);} .pk-ovh b{font-size:15px;} .pk-ovh span{font-size:12px;color:var(--sub);font-weight:700;} .pk-ovh button{margin-left:auto;border:0;background:#f1f5f9;border-radius:99px;width:32px;height:32px;font-size:18px;}
+.pk-ov{position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.5);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 8px calc(env(safe-area-inset-bottom) + 8px);}
+.pk-ovc{background:#fff;padding:6px 8px;border-bottom:1px solid var(--line);}
+.pk-ovh{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px 12px 0 0;padding:9px 12px;} .pk-ovh b{font-size:15px;} .pk-ovh span{font-size:12px;color:var(--sub);font-weight:700;} .pk-ovh button{margin-left:auto;border:0;background:#e2e8f0;border-radius:99px;width:38px;height:38px;font-size:22px;font-weight:700;flex:none;}
 .pk-ovb{flex:1;overflow:auto;background:#f8fafc;border-radius:0 0 12px 12px;padding:8px;display:grid;gap:8px;align-content:start;}
 @media (min-width:700px){ .pk-ovb{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));} }
 .pk-ovf{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
@@ -1732,6 +1733,7 @@ document.getElementById("rfb").onclick = async () => {
   else { b.classList.add("spin"); location.reload(); }
 };
 function render() {
+  if (view !== "pick") { const o = document.getElementById("pkOvEl"); if (o) o.remove(); }
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(() => {
     const m = D.idxMaster;
@@ -2315,24 +2317,31 @@ function renderPick() {
       if (op) det += `<div class="pk-dh">${f}・${z}</div>` + pkDetail(f, z, C, cols); });
     h += `</div>${det}</div>`;
   });
-  if (PK.ov) h += pkOvHtml(F, cols);
-  const ob = el.querySelector(".pk-ovb"), ost = ob ? ob.scrollTop : 0;   // 一覧を開いたまま更新されてもスクロール位置を保つ
   el.innerHTML = h;
-  if (ost) { const nb = el.querySelector(".pk-ovb"); if (nb) nb.scrollTop = ost; }
+  pkOvShow(F, cols);
 }
 function pkOpen(id) { PK.open[id] = !PK.open[id]; render(); }
 // その人に付与されているロケ（スキャナー内の Pick 指示。全CPT）。cur＝今見ているロケ（強調）
 function pkLocsOf(u) { const m = {}; pkArr(PK.live && PK.live.sc).forEach(r => { if (r.u !== u || !r.f || !r.z) return; const k = r.f + "-" + String(r.z).toUpperCase(); m[k] = (m[k] || 0) + (r.q || 0); }); return Object.keys(m).sort((a, b) => m[b] - m[a]); }
 function pkLocs(u, cur) { const L = pkLocsOf(u); return L.length ? `<span class="pk-lc">${L.slice(0, 4).map(k => `<em class="${k === cur ? "cur" : ""}">${esc(k)}</em>`).join("")}${L.length > 4 ? `<em>+${L.length - 4}</em>` : ""}</span>` : ""; }
 // 上のタイルを押したとき：全フロアの付与済み・未付与の一覧（PC 版と同じ考え方。選んでいる CPT のまま）
-function pkOv(on) { PK.ov = on; render(); }
+function pkOv(on) { PK.ov = on; if (!on) { const o = document.getElementById("pkOvEl"); if (o) o.remove(); } render(); }
+// 一覧は画面のいちばん上（ヘッダーより前）に出す。開いたまま更新されてもスクロール位置を保つ
+function pkOvShow(F, cols) {
+  let o = document.getElementById("pkOvEl");
+  if (!PK.ov || view !== "pick") { if (o) o.remove(); return; }
+  if (!o) { o = document.createElement("div"); o.id = "pkOvEl"; o.onclick = e => { if (e.target === o.firstElementChild) pkOv(false); }; document.body.appendChild(o); }
+  const ob = o.querySelector(".pk-ovb"), st = ob ? ob.scrollTop : 0;
+  o.innerHTML = pkOvHtml(F, cols);
+  if (st) { const nb = o.querySelector(".pk-ovb"); if (nb) nb.scrollTop = st; }
+}
 function pkOvHtml(F, cols) {
   const L = PK.live || {}, PKR = L.pickers || {}, keys = new Set(cols.map(c => c.passed ? "p" : String(pkMin(c.t))));
   const cKey = t => keys.has(String(pkMin(t))) || (keys.has("p") && t && t < Date.now());
   // スキャナーに入っているビン（同じビン・同じ CPT の個数）→ 残りのビンから引いて未付与のビンを出す
   const inSc = {}; pkArr(L.scb).forEach(x => { const k = String(x.b).toUpperCase() + "|" + pkMin(x.t); inSc[k] = (inSc[k] || 0) + (Number(x.q) || 0); });
   const B = pkArr(PK.bins && PK.bins.items).map(pkArr).filter(x => cKey(Number(x[0]) || 0));
-  let h = `<div class="pk-ov"><div class="pk-ovh"><b>全フロアの付与済み・未付与</b><span>${esc(pkLb(PK.sel))}</span><button onclick="pkOv(false)">×</button></div><div class="pk-ovb">`;
+  let h = `<div class="pk-ov"><div class="pk-ovh"><b>全フロアの付与済み・未付与</b><span>${esc(pkLb(PK.sel))}</span><button onclick="pkOv(false)" aria-label="閉じる">×</button></div><div class="pk-ovc">${pkChips(PK.sel, "pkSel", true)}</div><div class="pk-ovb">`;
   PKF.forEach(f => {
     const X = F[f], fn = f.replace("F", "");
     // 付与されている人（この CPT・このフロア）
