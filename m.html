@@ -2558,7 +2558,9 @@ const SYS = [
   { k: "pickLiveN/at", n: "Picking Console Sync", d: "Pick の付与・ピック中の人", lim: 5 },
   { k: "pickElig/at", n: "FC Eligibility", d: "Pick Area の予約（Pick状況の「予約」）", lim: 360 },
   { k: "orderData/at", n: "C4（階層別オーダー・予備）", d: "Rodeo が止まったときのオーダー数", lim: 10, opt: true },
-  { k: "fclm", n: "FCLM（作業変化モニター）", d: "進捗の処理数・出荷／入荷実績", lim: 30 }
+  { k: "fclm", n: "FCLM（作業変化モニター）", d: "進捗の処理数・出荷／入荷実績", lim: 30 },
+  { k: "punch", n: "打刻監視（打刻PC）", d: "出退勤・休憩の打刻の受け取りと打刻漏れの照合", custom: true },
+  { k: "ind", n: "間接打刻（マスタPC）", d: "間接作業の打刻（laborTrackingKiosk）", custom: true }
 ];
 let sysT = 0, sysV = {};
 function sysPop() {
@@ -2574,13 +2576,26 @@ function sysRead() {
   db.ref(".info/connected").once("value").then(s => { sysV.fb = s.val() === true ? Date.now() : 0; sysDraw(); });
   SYS.filter(x => x.k.includes("/")).forEach(x => db.ref(x.k).once("value").then(s => { let v = s.val(); if (v == null && x.k === "pickLiveN/at") return db.ref("pickLive/at").once("value").then(s2 => { sysV[x.k] = s2.val() || null; sysDraw(); }); sysV[x.k] = v || null; sysDraw(); }, () => { sysV[x.k] = null; sysDraw(); }));
   // FCLM：進捗の API（今日の分）の FCLM 最終受信
+  // 打刻監視：読めるか・一時停止・機器管理との接続と、今日いちばん新しい打刻（時刻と PC）
+  fetch(PUNCH_URL + "/api/view/status", { headers: { "x-view-key": pmKey || PUNCH_VIEW_KEY }, cache: "no-store" }).then(r => r.json()).then(j => {
+    if (!j || !j.ok) throw new Error(j && j.error || "読めません");
+    let lt = "", lp = ""; (j.rows || []).forEach(r => (r.slots || []).forEach(x => { if (x && x.t && x.t > lt) { lt = x.t; lp = x.pc || ""; } }));
+    sysV.punch = j.paused ? { st: "wn", tx: "一時停止中" } : j.lendingError ? { st: "wn", tx: "機器管理に接続できません" }
+      : { st: "ok", tx: lt ? `最終打刻 ${lt}${lp ? "（" + lp + "）" : ""}` : "今日の打刻はまだありません" };
+    sysDraw(); }).catch(e => { sysV.punch = { st: "ng", tx: "読めません" }; sysDraw(); });
+  // 間接打刻：マスタPC（打刻画面の Tampermonkey）が生きているか
+  fetch(PG_API + "/api/mobile?k=" + PG_KEY, { cache: "no-store" }).then(r => r.json()).then(j => {
+    const m = j && j.master, ago = m && m.at ? Math.max(0, Math.round((Date.now() - m.at) / 60000)) : null;
+    sysV.ind = !m ? { st: "ng", tx: "マスタPCの記録なし" } : m.alive ? { st: j.paused ? "wn" : "ok", tx: `${hhmm(m.at)}（${ago < 1 ? "今" : ago + "分前"}）${j.paused ? "・一時停止中" : ""}` } : { st: "ng", tx: `${hhmm(m.at)}（${ago}分前）・止まっています` };
+    sysDraw(); }).catch(() => { sysV.ind = { st: "ng", tx: "読めません" }; sysDraw(); });
   fetch(PG_API + `/api/progress?date=${pgToday()}&shift=all&cut=0&k=` + PG_KEY, { cache: "no-store" }).then(r => r.json()).then(j => { sysV.fclm = (j && (j.frAt || j.dataTo)) || null; sysDraw(); }).catch(() => { sysV.fclm = null; sysDraw(); });
 }
 function sysDraw() {
   const o = document.getElementById("sysPop"); if (!o) return; const now = Date.now();
   o.innerHTML = `<div class="bx"><div class="hd"><b>データの接続状況</b><small>${hhmm(now)} 時点</small><button onclick="sysPop()" aria-label="閉じる">×</button></div>` + SYS.map(x => {
     const v = sysV[x.k]; let st = "", tx = "確認中…";
-    if (x.k === "fb") { if (v !== undefined) { st = v ? "ok" : "ng"; tx = v ? "接続中" : "つながっていません"; } }
+    if (x.custom) { if (v) { st = v.st; tx = v.tx; } }
+    else if (x.k === "fb") { if (v !== undefined) { st = v ? "ok" : "ng"; tx = v ? "接続中" : "つながっていません"; } }
     else if (v !== undefined) {
       if (!v) { st = x.opt ? "" : "ng"; tx = "データなし"; }
       else { const m = Math.max(0, Math.round((now - v) / 60000)); st = m <= x.lim ? "ok" : x.opt ? "wn" : m <= x.lim * 3 ? "wn" : "ng"; tx = `${hhmm(v)}（${m < 1 ? "今" : m + "分前"}）${st === "ok" ? "" : x.opt ? "・止まっています" : "・止まっています"}`; }
