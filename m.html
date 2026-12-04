@@ -2553,7 +2553,6 @@ function pkFind(q0) {
 /* ---------- 右上の ●（接続状況）を押したとき：データを送っているシステムの一覧と最後に届いた時刻 ---------- */
 // lim＝これより間が空いたら「止まっている」（分）。押したときだけ各データの at（時刻だけ）を読む
 const SYS = [
-  { k: "fb", n: "Firebase（このスマホの接続）", d: "全部のデータの受け取り口" },
   { g: 1, k: "dock/idxMaster/at", n: "IDX マスタPC（ドック）", d: "ドック状況・着車の自動反映", lim: 3 },
   { g: 1, k: "rodeoOrder/at", n: "Rodeo（マスタPC・sheetsync）", d: "オーダー・Pick状況・Pack待ちの残り", lim: 10 },
   { g: 1, k: "pickLiveN/at", n: "Picking Console Sync", d: "Pick の付与・ピック中の人", lim: 5 },
@@ -2574,7 +2573,6 @@ function sysPop() {
 }
 function sysRead() {
   const db = firebase.database();
-  db.ref(".info/connected").once("value").then(s => { sysV.fb = s.val() === true ? Date.now() : 0; sysDraw(); });
   SYS.filter(x => x.k.includes("/")).forEach(x => db.ref(x.k).once("value").then(s => { let v = s.val(); if (v == null && x.k === "pickLiveN/at") return db.ref("pickLive/at").once("value").then(s2 => { sysV[x.k] = s2.val() || null; sysDraw(); }); sysV[x.k] = v || null; sysDraw(); }, () => { sysV[x.k] = null; sysDraw(); }));
   // FCLM：進捗の API（今日の分）の FCLM 最終受信
   // 打刻監視：読めるか・一時停止・機器管理との接続と、今日いちばん新しい打刻（時刻と PC）
