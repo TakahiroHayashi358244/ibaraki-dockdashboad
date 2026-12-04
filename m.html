@@ -2183,6 +2183,7 @@ window.addEventListener("message", e => {
      rodeoOrder … Rodeo の Pick Area 別・CPT別の残り（マスタPCの sheetsync が送る）
      pickLive   … Picking Console のピッカー・スキャナー内の指示・Pick の進み・順番（Picking Console Sync）
      pickElig   … FC Eligibility の予約（FC Eligibility 氏名表示 v1.1）
+     pickDone   … Picking Console で取れた分（Picking Console Sync v1.7）。Rodeo を読んだ時刻（rodeoOrder.rt）より後の分を残りから先に引く
      rodeoTotes … Pack待ちのトート（Pack待ちの画面を開いているときだけ読む）
    名前は無線管理システム（出勤者）のエイリアスから引く
    ========================================================== */
@@ -2249,11 +2250,20 @@ function pkToggle(arr, k) {
 function pkSel(k) { PK.sel = pkToggle(PK.sel, k); render(); }
 function pkPsel(k) { PK.psel = pkToggle(PK.psel, k); render(); }
 
+// Rodeo を読んだ後に Picking Console で取れた分（フロア → ゾーン → 個数）。Rodeo を読み直すと0に戻る
+function pkDoneMap(cKey) {
+  const O = PK.order, D = PK.done, out = {}; if (!O || !D) return out;
+  const base = Number(O.rt) || (Number(O.at) || 0) + 90000;   // rt がない（sheetsync-32 まで）ときは送った時刻＋90秒
+  if (!base || Date.now() - base > 20 * 60000) return out;   // Rodeo が止まっているときは引かない
+  Object.values(D).forEach(v0 => { const v = pkArr(v0); if (!(Number(v[0]) > base) || !cKey(Number(v[3]) || 0)) return;
+    const f = String(v[1] || ""), z = String(v[2] || "").toUpperCase(); (out[f] = out[f] || {})[z] = (out[f][z] || 0) + (Number(v[4]) || 0); });
+  return out;
+}
 // フロア × ゾーンの集計（Rodeo の残り・スキャナー内の付与・いる人・予約）
 function pkBuild(cols) {
   const F = {}, L = PK.live || {}, PKR = L.pickers || {}, sc = pkArr(L.sc), keys = new Set(cols.map(c => c.passed ? "p" : String(pkMin(c.t))));
   const cKey = t => { const m = pkMin(t); if (keys.has(String(m))) return true; return keys.has("p") && t && t < Date.now(); };
-  const fl = PK.order && PK.order.floors || {};
+  const fl = PK.order && PK.order.floors || {}, DN = pkDoneMap(cKey);
   PKF.forEach(f => {
     const X = F[f] = { od: 0, as: 0, un: 0, unOk: 0, np: 0, cells: {}, n: 0 }, rows = pkArr((fl[f] || {}).rows).map(pkArr);
     PKZ.forEach(z => { X.cells[z] = { od: 0, as: 0, un: 0, ps: [], res: [], areas: {} }; });
@@ -2262,6 +2272,8 @@ function pkBuild(cols) {
     const asg = {};
     sc.forEach(r => { if (r.f !== f || !cKey(r.t)) return; const z = String(r.z || "").toUpperCase(), C = X.cells[z]; if (!C) return; C.as += r.q || 0; (asg[z] = asg[z] || {})[r.u] = (asg[z][r.u] || 0) + (r.q || 0); });
     PKZ.forEach(z => { const C = X.cells[z], q = asg[z] || {};
+      // Rodeo を読んだ後に取れた分を先に引く（付与されている分よりは減らさない）
+      const dn = (DN[f] || {})[z] || 0; if (dn && C.od) { C.dn = Math.min(dn, Math.max(0, C.od - C.as)); C.od -= C.dn; }
       C.as = Math.min(C.as, C.od); C.un = Math.max(0, C.od - C.as);
       // NonPick（Pick できない）：Rodeo の残りのビンの区分が NonPick（2）のもの
       if (C.od && PK.bins && PK.bins.items) { const fn = f.replace("F", ""), zk = "p" + fn + "-" + z.toLowerCase();
@@ -2398,11 +2410,11 @@ function normLive(v){
   if (!o.scb && o.pl) { const m = {}; Object.values(o.pl).forEach(L => arr(L).forEach(x0 => { const x = arr(x0), k = x[0] + "|" + x[1]; (m[k] = m[k] || {b: x[0], t: Number(x[1]) || 0, q: 0}).q += Number(x[2]) || 0; })); o.scb = Object.values(m); }
   return o;
 }
-const PKS = { order: "pick,pack", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack", rodeoBins: "pick,pack" }, pkOnNow = {};
+const PKS = { order: "pick,pack", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack", rodeoBins: "pick,pack", pickDone: "pick" }, pkOnNow = {};
 function pkSubs() {
   if (!PK.ready) return;
-  const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins" };
-  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
+  const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins", pickDone: "pickDone" };
+  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, pickDone: v => { PK.done = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
   Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view), ref = db.ref(key[k]);
     if (want && !pkOnNow[k]) { pkOnNow[k] = true; ref.on("value", s => { set[k](s.val()); render(); }); }
     else if (!want && pkOnNow[k]) { pkOnNow[k] = false; ref.off(); } });
