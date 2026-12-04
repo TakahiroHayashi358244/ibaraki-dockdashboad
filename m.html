@@ -500,7 +500,7 @@ body[data-v="prog"] header{background:#0f766e;}
 .pg-act .l{font-weight:800;color:#3730a3;font-size:12px;} .pg-act .l small{margin-left:5px;font-size:9.5px;font-weight:700;color:#6366f1;background:#fff;border:1px solid #c7d2fe;border-radius:4px;padding:0 4px;}
 .pg-act > b{font-size:21px;font-weight:900;font-variant-numeric:tabular-nums;} .pg-act span b{font-size:13px;font-variant-numeric:tabular-nums;}
 .pg-act .t{margin-left:auto;color:#64748b;font-size:10.5px;} .pg-act .s{flex-basis:100%;color:#64748b;font-size:10px;}
-.pg-act.none{background:#f8fafc;border-color:#e2e8f0;border-style:dashed;color:#94a3b8;} .pg-act.none .l{color:#64748b;}
+.pg-act .bk{flex-basis:100%;color:#334155;} .pg-act.none{background:#f8fafc;border-color:#e2e8f0;border-style:dashed;color:#94a3b8;} .pg-act.none .l{color:#64748b;}
 .pg-hr .ac{font-size:11px;color:#3730a3;margin:0 0 3px 40px;} .pg-hr .ac b{font-variant-numeric:tabular-nums;} .pg-hr .ac small{color:#64748b;margin-left:3px;}
 .pg-sh{font-size:10.5px;font-weight:800;padding:0 6px;border-radius:4px;} .pg-sh.day{background:#dbeafe;color:#1d4ed8;} .pg-sh.night{background:#1f2937;color:#fff;}
 @media (min-width:700px) and (min-height:600px){ .pg-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;} .pg-two .pg-pn{margin-bottom:0;} }
@@ -1587,6 +1587,12 @@ function pgHero(D) {
       <div class="sub">${S.fc ? (D.live ? `計画 ${ppct}%・<b>${pgSg(S.val - S.planNow)}</b>` : `${pgNf(S.val)} / ${pgNf(S.fc)}<br><b>差 ${pgSg(S.val - S.fc)}</b>`) : "FCSTがありません"}</div>
       ${S.fc && D.live ? `<div class="ld">着地 <b>${pgNf(S.res)}</b> <span>FCST ${pgNf(S.fc)}（${pgSg(S.res - S.fc)}）</span></div>` : ""}</div>`; }).join("")}</div>`;
 }
+// 入荷実績の横持ち（PPR の Transfer In）：FC Summary の行があればそれ、なければ Total の行、なければ全部の合計。null＝送られていない
+function actTx(A) {
+  const L = ((A && A.tx) || []).filter(x => /transfer\s*in/i.test(x.n)); if (!L.length) return A && A.tx ? { v: 0 } : null;
+  let S = L.filter(x => x.fc); if (!S.length) { const T = L.filter(x => /total/i.test(x.n)); S = T.length ? T : L; }
+  return { v: S.reduce((s, x) => s + (Number(x.vol) || 0), 0) };
+}
 // 出荷・入荷の実績（FCLM Process Path Rollup。処理数とは別枠）
 function pgAct(D, g, done) {
   const A = D.actual, lbl = g === "out" ? "出荷実績" : "入荷実績";
@@ -1596,7 +1602,9 @@ function pgAct(D, g, done) {
   const fc = D.plan[g + "Sum"], pc = g === "out" ? "Pack" : "Receive", proc = done[pc] || 0;
   const col = !fc ? "#111827" : v >= fc ? "#15803d" : v >= fc * 0.95 ? "#b45309" : "#b91c1c";
   const sub = g === "out" ? "FC Summary の Outbound" : `Total Inbound ${pgNf(A.inb.vol)}＋Receive Support ${pgNf(A.rs || 0)}`;
+  const tx = g === "out" ? null : actTx(A);
   return `<div class="pg-act"><span class="l">${lbl}<small>FCLM PPR</small></span><b style="color:${col}">${pgNf(v)}</b>` +
+    (tx ? `<span class="bk">通常入庫 <b>${pgNf(v - tx.v)}</b>・横持ち <b>${pgNf(tx.v)}</b></span>` : "") +
     (fc ? `<span>FCST比 <b style="color:${col}">${Math.round(v / fc * 100)}%</b>（${pgSg(v - fc)}）</span>` : "") +
     `<span>${pc}との差 <b>${pgSg(v - proc)}</b></span>` +
     `<span class="t">${A.partial ? "途中" : "確定"}・${pgHm(A.at)} 取得</span><span class="s">${sub}</span></div>`;
