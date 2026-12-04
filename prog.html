@@ -46,6 +46,12 @@
   .pg-ph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.pg-ph h3{margin:0;font-size:15px}
   .pg-tag{font-size:11px;font-weight:800;color:#fff;padding:1px 8px;border-radius:5px}
   .pg-kp,.pg-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+  .pg-act{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 8px;padding:7px 12px;border:1.5px solid #c7d2fe;background:#eef2ff;border-radius:10px;font-size:12.5px;color:#334155}
+  .pg-act .l{font-weight:800;color:#3730a3}.pg-act .l small{margin-left:6px;font-size:10.5px;font-weight:700;color:#6366f1;background:#fff;border:1px solid #c7d2fe;border-radius:5px;padding:0 5px}
+  .pg-act > b{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+  .pg-act span b{font-size:14px}.pg-act .t{margin-left:auto;color:#64748b;font-size:11.5px}.pg-act .s{flex-basis:100%;color:#64748b;font-size:11px}
+  .pg-act.none{background:#f8fafc;border-color:#e2e8f0;border-style:dashed;color:#94a3b8}.pg-act.none .l{color:#64748b}
+  .pg-ht td.pg-actc b{font-variant-numeric:tabular-nums}.pg-ht td.pg-actc small{margin-left:3px;color:#64748b;font-size:10.5px}
   .pg-sum{grid-template-columns:repeat(6,1fr)}
   .pg-k{border:1px solid #eef2f7;border-radius:8px;padding:6px 10px;background:#f9fafb;min-width:0}
   .pg-k span{font-size:11px;color:var(--sub);font-weight:600}.pg-k b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.pg-k small{font-size:11px;color:var(--sub);font-weight:700}
@@ -210,6 +216,21 @@
     if (D.live) s += `<line x1="${x(upto)}" x2="${x(upto)}" y1="${T}" y2="${H - B}" stroke="#111827"/><text x="${x(upto) + 4}" y="${T + 10}" font-size="10.5" font-weight="700">${pgHm(D.dataTo)} までの実績</text>`;
     return { svg: `<svg viewBox="0 0 ${W} ${H}" class="pg-svg">${s}</svg>`, done, land, upto };
   }
+  // 実績（FCLM PPR）：処理数（進捗）とは別枠。出荷＝FC Summary Outbound、入荷＝Total Inbound＋Receive Support EachReceived
+  function pgAct(D, g, ch) {
+    if (D.shift !== 'all') return '';
+    const A = D.actual, lbl = g === 'out' ? '出荷実績' : '入荷実績';
+    if (!A) return `<div class="pg-act none"><span class="l">${lbl}<small>FCLM PPR</small></span><span>まだ届いていません（FCLM の作業変化モニター v2.7.0 以降が1時間ごとに送ります）</span></div>`;
+    const v = g === 'out' ? (A.out ? A.out.vol : null) : (A.inb ? A.inb.vol + (A.rs || 0) : null);
+    if (v == null) return '';
+    const fc = D.plan[g + 'Sum'], pc = g === 'out' ? 'Pack' : 'Receive', proc = ch.done[pc] || 0;
+    const col = !fc ? '#111827' : v >= fc ? '#15803d' : v >= fc * 0.95 ? '#b45309' : '#b91c1c';
+    const sub = g === 'out' ? 'FC Summary の Outbound' : `Total Inbound ${pgNf(A.inb.vol)}＋Receive Support ${pgNf(A.rs || 0)}`;
+    return `<div class="pg-act"><span class="l">${lbl}<small>FCLM PPR</small></span><b style="color:${col}">${pgNf(v)}</b>` +
+      (fc ? `<span>FCST比 <b style="color:${col}">${Math.round(v / fc * 100)}%</b>（${pgSg(v - fc)}）</span>` : '') +
+      `<span title="${g === 'out' ? 'オーダーバックログがあると、先の CPT の分も処理するので出荷実績より処理数が多くなる' : ''}">処理数（${pc}）との差 <b>${pgSg(v - proc)}</b></span>` +
+      `<span class="t">${A.partial ? '途中' : '確定'}・${pgHm(A.at)} 取得</span><span class="s">${sub}</span></div>`;
+  }
   function pgPanel(D, g) {
     const G = PG_GRP[g], fc = D.plan[g + 'Sum'], src = D.fcst ? D.fcst[g + 'Src'] : (D.plan.parts.some((x) => x[g + 'Src'] === 'manual') ? 'manual' : 'mix');
     const arr = D.plan[g] || [], ch = pgChart(D, g, fc), upto = ch.upto, planNow = pgPlanTo(arr, upto);
@@ -244,7 +265,7 @@
       <div class="pg-kp"><div class="pg-k" title="${srcTxt}"><span>FCST${src === 'manual' ? '（手入力）' : ''}</span><b>${fcTxt}</b></div>
         ${true ? `<div class="pg-k pg-k2"><span>実績</span>${G.cats.map((c) => `<div class="r"><em style="color:${PG_COL[c]}">${c}</em><b>${pgNf(ch.done[c])}</b><small>${fc ? Math.round(ch.done[c] / fc * 100) + '%' : ''}</small></div>`).join('')}</div>` : `<div class="pg-k"><span>実績（${bn}＝少ない方）</span><b>${pgNf(val)}</b><small>${fc ? '進捗 ' + Math.round(val / fc * 100) + '%' : ''}</small></div>`}${k3}
         <div class="pg-k"><span>${D.live ? '着地見込み' : '結果'}</span><b style="color:${col}">${pgNf(res)}</b><small style="color:${col}" title="FCST との差（少ない方の工程：${D.live ? lbn : bn}）">${fc ? `差 ${pgSg(res - fc)}` : ''}</small></div></div>
-      <div class="pg-pb">${G.cats.map((c) => { const r = fc ? ch.done[c] / fc : 0, pr = fc ? Math.min(1, planNow / fc) : 0, cl = !fc ? '#9ca3af' : !D.live ? (r >= 1 ? '#15803d' : r >= 0.95 ? '#b45309' : '#b91c1c') : (ch.done[c] >= planNow ? '#15803d' : ch.done[c] >= planNow * 0.94 ? '#b45309' : '#b91c1c');
+      ${pgAct(D, g, ch)}<div class="pg-pb">${G.cats.map((c) => { const r = fc ? ch.done[c] / fc : 0, pr = fc ? Math.min(1, planNow / fc) : 0, cl = !fc ? '#9ca3af' : !D.live ? (r >= 1 ? '#15803d' : r >= 0.95 ? '#b45309' : '#b91c1c') : (ch.done[c] >= planNow ? '#15803d' : ch.done[c] >= planNow * 0.94 ? '#b45309' : '#b91c1c');
           return `<div class="pg-pbr"><span class="nm" style="color:${PG_COL[c]}">${c}</span><span class="tr"><i style="width:${Math.min(100, r * 100)}%;background:${PG_COL[c]}"></i>${D.live && fc ? `<em style="left:${pr * 100}%" title="${pgHm(D.dataTo || D.start)} 時点の計画 ${Math.round(pr * 100)}%"></em>` : ''}</span><b style="color:${cl}">${fc ? Math.round(r * 100) + '%' : '—'}</b><small>${pgNf(ch.done[c])} / ${fc ? pgNf(fc) : '—'}</small>${pgUph(D, c)}</div>`; }).join('')}
         <div class="pg-pbn">${fc ? `FCSTに対する進捗率${D.live ? `（縦線＝${pgHm(D.dataTo || D.start)} 時点の計画 ${Math.round(Math.min(1, planNow / fc) * 100)}%）` : ''}` : 'FCST がないため進捗率は出せません'}</div></div>
       <div class="pg-pr">${cards}</div>${ch.svg}
@@ -358,6 +379,9 @@
     const bnCnt = (g) => { const c = {}; R.forEach((r) => { if (r[g].r != null) c[r[g].bn] = (c[r[g].bn] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}回`).join('・') || '—'; };
     const allLs = R.flatMap((r) => r.x.lateSlam || []), lsMiss = allLs.filter((x) => x.u > 0), lsSum = lsMiss.reduce((a, x) => a + x.u, 0);
     const uc = (r) => (r == null ? '#111827' : r >= 1 ? '#15803d' : r >= 0.95 ? '#b45309' : '#b91c1c');
+    // 実績（FCLM PPR）：「全て」（24時間）の行だけ
+    const actCell = (x, g) => { const A = x.actual, v = !A ? null : g === 'out' ? (A.out ? A.out.vol : null) : (A.inb ? A.inb.vol + (A.rs || 0) : null), fc = x.fcst[g];
+      return `<td class="pg-actc" title="${A ? (A.partial ? '途中' : '確定') + '・' + pgHm(A.at) + ' 取得（FCLM PPR）' : ''}">${v == null ? '—' : `<b style="color:${uc(fc ? v / fc : null)}">${pgNf(v)}</b>${fc ? `<small>${Math.round(v / fc * 100)}%</small>` : ''}`}</td>`; };
     const rate = (r) => r == null ? '<span class="hint">FCSTなし</span>' : `<span class="pg-rate"><b style="color:${uc(r)}">${Math.round(r * 100)}%</b><span class="pg-bar"><i style="width:${Math.min(100, r * 100)}%;background:${uc(r)}"></i></span></span>`;
     // UPH と横棒（工程ごとに、表示している期間の一番高い UPH を棒いっぱいに）
     const fcSt = (fc, u) => (!fc || u == null ? '' : u < fc ? 'color:#b91c1c' : 'color:#020617;font-weight:800');
@@ -372,11 +396,11 @@
         <div class="pg-k"><span>IN 平均達成率</span><b style="color:${uc(avg('in'))}">${avg('in') == null ? '—' : Math.round(avg('in') * 100) + '%'}</b></div>
         <div class="pg-k"><span>IN 達成した回数</span><b>${hit('in')}<small> / ${cnt('in')}</small></b></div>
         <div class="pg-k"><span>IN 多かったボトルネック</span><b style="font-size:15px">${bnCnt('in')}</b></div></div>
-      <div class="pg-tw"><table class="pg-t pg-ht"><thead><tr><th rowspan="2">日付</th><th rowspan="2">シフト</th><th colspan="9" class="g" style="border-color:#0f766e;color:#0f766e">OUT</th><th colspan="9" class="g" style="border-color:#ca8a04;color:#a16207">IN</th></tr>
-        <tr><th>FCST</th>${PG_GRP.out.cats.map((c) => `<th>${c}</th><th>UPH</th><th class="ub"></th>`).join('')}<th>達成率</th><th title="CPT の時刻を過ぎても C4 に残っていたユニット数。残った CPT だけを1行ずつ">Late Slam</th><th>FCST</th>${PG_GRP.in.cats.map((c) => `<th>${c}</th><th>UPH</th><th class="ub"></th>`).join('')}<th>達成率</th><th>ボトルネック</th></tr></thead><tbody>
+      <div class="pg-tw"><table class="pg-t pg-ht"><thead><tr><th rowspan="2">日付</th><th rowspan="2">シフト</th><th colspan="10" class="g" style="border-color:#0f766e;color:#0f766e">OUT</th><th colspan="10" class="g" style="border-color:#ca8a04;color:#a16207">IN</th></tr>
+        <tr><th>FCST</th>${PG_GRP.out.cats.map((c) => `<th>${c}</th><th>UPH</th><th class="ub"></th>`).join('')}<th>達成率</th><th title="FCLM Process Path Rollup の FC Summary Outbound（出荷）。「全て」のときだけ">出荷実績</th><th title="CPT の時刻を過ぎても C4 に残っていたユニット数。残った CPT だけを1行ずつ">Late Slam</th><th>FCST</th>${PG_GRP.in.cats.map((c) => `<th>${c}</th><th>UPH</th><th class="ub"></th>`).join('')}<th>達成率</th><th title="FCLM Process Path Rollup の Total Inbound＋Receive Support EachReceived。「全て」のときだけ">入荷実績</th><th>ボトルネック</th></tr></thead><tbody>
         ${R.map((r) => `<tr class="r" data-d="${r.x.date}" data-s="${r.x.shift}" title="押すとこの日の進捗を開きます"><td><b>${pgMd(r.x.date)}</b></td><td>${shTag(r.x.shift)}</td>
-          <td>${r.out.fc ? pgNf(r.out.fc) : '—'}${(r.x.fcst.parts || []).some((x) => x.outSrc === 'manual') ? '<small>手</small>' : ''}</td>${PG_GRP.out.cats.map((c) => `<td style="${fcSt(r.out.fc, r.x.cats[c].u)}">${pgNf(r.x.cats[c].u)}</td>${hu(r.x, c)}`).join('')}<td>${rate(r.out.r)}</td><td class="pg-lsc">${pgLsCell(r.x.lateSlam)}</td>
-          <td>${r.in.fc ? pgNf(r.in.fc) : '—'}${(r.x.fcst.parts || []).some((x) => x.inSrc === 'manual') ? '<small>手</small>' : ''}</td>${PG_GRP.in.cats.map((c) => `<td style="${fcSt(r.in.fc, r.x.cats[c].u)}">${pgNf(r.x.cats[c].u)}</td>${hu(r.x, c)}`).join('')}<td>${rate(r.in.r)}</td><td class="hint">${r.in.r != null ? r.in.bn : ''}</td></tr>`).join('') || '<tr><td colspan="20" class="hint">データがありません</td></tr>'}
+          <td>${r.out.fc ? pgNf(r.out.fc) : '—'}${(r.x.fcst.parts || []).some((x) => x.outSrc === 'manual') ? '<small>手</small>' : ''}</td>${PG_GRP.out.cats.map((c) => `<td style="${fcSt(r.out.fc, r.x.cats[c].u)}">${pgNf(r.x.cats[c].u)}</td>${hu(r.x, c)}`).join('')}<td>${rate(r.out.r)}</td>${actCell(r.x, 'out')}<td class="pg-lsc">${pgLsCell(r.x.lateSlam)}</td>
+          <td>${r.in.fc ? pgNf(r.in.fc) : '—'}${(r.x.fcst.parts || []).some((x) => x.inSrc === 'manual') ? '<small>手</small>' : ''}</td>${PG_GRP.in.cats.map((c) => `<td style="${fcSt(r.in.fc, r.x.cats[c].u)}">${pgNf(r.x.cats[c].u)}</td>${hu(r.x, c)}`).join('')}<td>${rate(r.in.r)}</td>${actCell(r.x, 'in')}<td class="hint">${r.in.r != null ? r.in.bn : ''}</td></tr>`).join('') || '<tr><td colspan="22" class="hint">データがありません</td></tr>'}
       </tbody></table></div>
       <p class="hint" style="margin:6px 0 0">達成率＝少ない方の工程の実績 ÷ FCST（OUTは Pick・Pack、INは Receive・Stow のうち少ない方）。実績は FCST 未達を赤、達成を黒の太字で表示。「全て」は日勤＋夜勤の24時間（区切り 0:00〜23:59＝暦日、20:00〜19:59＝前日20時の夜勤から。FCST は入る作業時間の分だけ日勤・夜勤の FCST を足す。空欄のシフトは0として足す）。<br>Late Slam＝CPT の時刻を過ぎても C4 に残っていたユニット数（CPT の列が C4 から消えたときに Passed CPT へ残った数を記録）。残った CPT だけ時刻と数を出し、残らなかった日は「-」。不明＝C4 の画面が閉じていた等でデータが届かず、CPT のあとの状態が分からないもの。夜勤は出勤した日の勤務（例：11/20の夜勤＝11/20 20:00〜11/21 8:00）。</p>`;
   }
