@@ -219,6 +219,8 @@
   // 実績（FCLM PPR）：処理数（進捗）とは別枠。出荷＝FC Summary Outbound、入荷＝Total Inbound＋Receive Support EachReceived
   // 入荷実績の横持ち（PPR の Transfer In）：FC Summary の行があればそれ、なければ Total の行、なければ全部の合計。null＝送られていない（モニター v2.7.2 より前）
   function actTx(A) {
+    if (A && A.ti != null) return { v: Number(A.ti) || 0, names: 'FC Summary の Transfer-In ' + (Number(A.ti) || 0) };
+    if (!A || !A.tx || !A.tx.length) return null;
     const L = ((A && A.tx) || []).filter((x) => /transfer[\s\-‐]*in/i.test(x.n)); if (!L.length) return A && A.tx ? 0 : null;
     let S = L.filter((x) => x.fc); if (!S.length) { const T = L.filter((x) => /total/i.test(x.n)); S = T.length ? T : L; }
     return { v: S.reduce((s, x) => s + (Number(x.vol) || 0), 0), names: S.map((x) => x.n + ' ' + x.vol).join('、') };
