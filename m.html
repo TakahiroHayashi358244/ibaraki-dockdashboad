@@ -1308,6 +1308,12 @@ function odNorm(v) {
   return o;
 }
 const odRows = f => (OD.data && OD.data.floors[f]) || [];
+// オーダー数の元（PC 版と同じ）：Rodeo（PickingNotYetPicked・rodeoOrder）が10分以内に届いていれば Rodeo、止まっていれば C4（orderData）。どちらも古ければ新しい方
+function odSrc() {
+  const r = PK.order ? odNorm(PK.order) : null, c = OD.c4 || null, fresh = x => x && x.at && Date.now() - x.at < 10 * 60000;
+  OD.data = fresh(r) ? r : fresh(c) ? c : (r && c ? ((r.at || 0) >= (c.at || 0) ? r : c) : r || c);
+  OD.src = OD.data && OD.data === r ? "Rodeo" : OD.data ? "C4" : "";
+}
 // 個人の過去30日 Pick UPH（PC版と同じ API。オーダー画面を開いたときに読む・30分ごと）
 const OD_IT = {"髙":"高","﨑":"崎","嵜":"崎","德":"徳","濵":"浜","濱":"浜","邊":"辺","邉":"辺","齋":"斎","齊":"斎","槇":"槙","冨":"富","櫻":"桜","澤":"沢","國":"国","廣":"広","眞":"真","實":"実","惠":"恵","瀨":"瀬"};
 const odKey = s => String(s || "").normalize("NFKC").replace(/[髙﨑嵜德濵濱邊邉齋齊槇冨櫻澤國廣眞實惠瀨]/g, c => OD_IT[c] || c).replace(/[\s　・.,，]/g, "").toLowerCase();
@@ -1466,12 +1472,13 @@ function renderOrder() {
   const sh = shifts(); if (!sh.includes(shift)) shift = sh[0];
   document.getElementById("hsw").innerHTML = sh.map(x => `<button class="${x === shift ? "on" : ""}" onclick="setShift('${esc(x)}')">${esc(x)}</button>`).join("");
   const el = document.getElementById("ord"); if (!el) return;
-  if (!OD.data) { document.getElementById("sub").textContent = "—"; el.innerHTML = `<div class="o-em">まだオーダーのデータがありません。<br>C4の画面（Tampermonkey）からの送信を待っています。</div>`; return; }
+  odSrc();
+  if (!OD.data) { document.getElementById("sub").textContent = "—"; el.innerHTML = `<div class="o-em">まだオーダーのデータがありません。<br>Rodeo（マスタPC）か C4 の画面からの送信を待っています。</div>`; return; }
   const S = odStats(), c = odCols(), L = odCpts(), idx = odIdx(), all = odFloors().flatMap(odRows);
   document.getElementById("sub").textContent = `${odFutOn() ? "全体" : "シフト内"} ${odNf(S.total)}`;
   const isAir = r => /_air/i.test(String(r[c.iPA] || ""));
   const age = OD.data.at ? (Date.now() - OD.data.at) / 60000 : null, stale = age == null || age > 10;
-  let h = `<div class="o-top"><span class="st${stale ? " ng" : ""}">${age == null ? "更新時刻不明" : `最終更新 ${hhmm(OD.data.at)}（${Math.round(age)}分前）`}${stale ? "・更新が止まっています" : ""}</span>
+  let h = `<div class="o-top"><span class="st${stale ? " ng" : ""}">${age == null ? "更新時刻不明" : `${OD.src} ${hhmm(OD.data.at)}（${Math.round(age)}分前）`}${stale ? "・更新が止まっています" : ""}</span>
     ${OD.data.sender && OD.data.sender.name ? `<span>送信：${esc(OD.data.sender.name)}</span>` : ""}
     <label><input type="checkbox" ${odFutOn() ? "checked" : ""} onchange="odSetFut(this.checked)">シフト外も含む</label></div>`;
   const cell = x => { const v = odColSum(all, x.i), a = odColSum(all.filter(isAir), x.i);
@@ -2410,11 +2417,11 @@ function normLive(v){
   if (!o.scb && o.pl) { const m = {}; Object.values(o.pl).forEach(L => arr(L).forEach(x0 => { const x = arr(x0), k = x[0] + "|" + x[1]; (m[k] = m[k] || {b: x[0], t: Number(x[1]) || 0, q: 0}).q += Number(x[2]) || 0; })); o.scb = Object.values(m); }
   return o;
 }
-const PKS = { order: "pick,pack", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack", rodeoBins: "pick,pack", pickDone: "pick" }, pkOnNow = {};
+const PKS = { order: "pick,pack,order", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack", rodeoBins: "pick,pack", pickDone: "pick" }, pkOnNow = {};
 function pkSubs() {
   if (!PK.ready) return;
   const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins", pickDone: "pickDone" };
-  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, pickDone: v => { PK.done = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
+  const set = { order: v => { PK.order = v; odSrc(); }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, pickDone: v => { PK.done = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
   Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view), ref = db.ref(key[k]);
     if (want && !pkOnNow[k]) { pkOnNow[k] = true; ref.on("value", s => { set[k](s.val()); render(); }); }
     else if (!want && pkOnNow[k]) { pkOnNow[k] = false; ref.off(); } });
@@ -2572,7 +2579,7 @@ function start() {
   on(db.ref("dayMeta"), v => { D.hDay = v && v.date || ""; });
   on(db.ref("nameOverride"), v => { D.nameOverride = v || {}; });
   on(db.ref("master"), v => { D.pmaster = v || null; });
-  on(db.ref("orderData"), v => { OD.data = odNorm(v); });
+  on(db.ref("orderData"), v => { OD.c4 = odNorm(v); odSrc(); });
   PK.ready = true; pkSubs();
   on(db.ref("targetUPH"), v => { const x = v || {}; D.targetUPH = { 日勤: +(x.日勤 && x.日勤.in) || 0, 夜勤: +(x.夜勤 && x.夜勤.in) || 0 }; });
 }
