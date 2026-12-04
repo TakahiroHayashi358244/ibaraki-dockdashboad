@@ -2402,7 +2402,7 @@ const PKS = { order: "pick,pack", pickLive: "pick,pack", pickElig: "pick", rodeo
 function pkSubs() {
   if (!PK.ready) return;
   const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins" };
-  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, rodeoTotes: v => { PK.totes = v; pkFnLearn(v); }, rodeoBins: v => { PK.bins = v; } };
+  const set = { order: v => { PK.order = v; }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
   Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view), ref = db.ref(key[k]);
     if (want && !pkOnNow[k]) { pkOnNow[k] = true; ref.on("value", s => { set[k](s.val()); render(); }); }
     else if (!want && pkOnNow[k]) { pkOnNow[k] = false; ref.off(); } });
@@ -2439,11 +2439,11 @@ function renderPack() {
       (X ? `<div class="pk-np">未ピック <b>${pkNf(X.od)}</b><span>付与 ${pkNf(X.as)}・<i class="${X.unOk ? "un" : ""}">未付与 ${pkNf(X.unOk)}</i>${X.np ? `<i class="npx">（NonPick ${pkNf(X.np)}）</i>` : ""}・${X.n}人</span></div>` : "") +
       (L0.length ? L0.map((o, i) => `<div class="pk-t${hl.has(o.id) ? " hit" : ""}${PK.topen[o.id] ? " on" : ""}" id="t-${esc(o.id)}" onclick="pkTote('${esc(o.id)}')"><span class="no">${i + 1}</span><div class="m"><code>${esc(o.id)}</code><div><span class="st ${o.st === "I" ? "i" : "d"}">${o.st === "I" ? "Pick中" : "Pack待ち"}</span>${cpt(o.id)}</div></div><b>${pkNf(o.n)}</b><span class="dw">${esc(String(o.dw).replace(/\s.*$/, "") || "")}</span></div>` + (PK.topen[o.id] ? pkToteBody(o.id) : "")).join("")
         : `<div class="pk-none">0注文・トート0</div>`) + `</div>`; });
-  el.innerHTML = h + `<div class="ft">トートを押すと、中身（CPT ごとの残り・完了）と Pack・Pick した人を出します。</div>`;
+  el.innerHTML = h + `<div class="ft">トートを押すと、中身（CPT ごとの残り）と Pick した人を出します。</div>`;
   pkOvShow(PF, cols);
 }
-// ---- トートを押したとき（PC 版と同じ）：①中身（CPT ごとの残り＝Rodeo、完了＝FC リサーチの Pack。CPT を押すと商品）②Pack した人・Pick した人 ----
-//   FC リサーチは押したときだけマスタPCに頼む（1分以内に読んだものはそのまま使う）。Pick した人は toteLog（Picking Console の記録）
+// ---- トートを押したとき：①中身（CPT ごとの残り＝Rodeo。CPT を押すと商品）②Pick した人（toteLog＝Picking Console の記録）----
+//   スマホは残りだけ見られればよいので、FC リサーチ（Pack の記録）には問い合わせない
 PK.topen = {}; PK.tfc = {}; PK.tlog = {}; PK.tci = {};
 const FNC_LS = "pkm_fncpt_v1";
 const pkFnCpt = (() => { try { const o = JSON.parse(localStorage.getItem(FNC_LS) || "{}"), lim = Date.now() - 24 * 3600000; Object.keys(o).forEach(k => { if (!o[k] || o[k][1] < lim) delete o[k]; }); return o; } catch (e) { return {}; } })();
@@ -2455,13 +2455,6 @@ function pkTote(id) {
   PK.topen[id] = true; render();
   const db = firebase.database(), k = String(id).replace(/[.#$\[\]\/]/g, "_");
   if (!PK.tlog[id] || Date.now() - PK.tlog[id].at > 5 * 60000) db.ref("toteLog/" + k).once("value").then(s => { PK.tlog[id] = { at: Date.now(), v: s.val() }; render(); }, () => { PK.tlog[id] = { at: Date.now(), v: null }; render(); });
-  const c = PK.tfc[id]; if (c && (c.busy || Date.now() - c.at < 60000)) return;
-  PK.tfc[id] = Object.assign({}, c || {}, { busy: true }); render();
-  const slot = pkPc + "_t", rid = Date.now() + "_" + Math.random().toString(36).slice(2, 6), ref = db.ref("rodeoRes/" + slot);
-  const done = (rows, err) => { ref.off(); clearTimeout(tm); ref.remove().catch(() => {}); db.ref("rodeoReq/" + slot).remove().catch(() => {}); PK.tfc[id] = { at: Date.now(), rows: rows || (c && c.rows) || null, err: err || "" }; render(); };
-  const tm = setTimeout(() => done(null, "FC リサーチの返事がありません"), 40000);
-  ref.remove().catch(() => {}).then(() => ref.on("value", s => { const v = s.val(); if (!v || v.rid !== rid) return; done(pkArr(Object.values(v.fcr || {})[0]), v.err && !v.fcr ? v.err : ""); }));
-  db.ref("rodeoReq/" + slot).set({ rid, at: Date.now(), v: 2, kind: "fcr", ids: [id] }).catch(e => done(null, "依頼できませんでした"));
 }
 function pkTci(k) { PK.tci[k] = !PK.tci[k]; render(); }
 function pkToteBody(id) {
@@ -2495,7 +2488,6 @@ function pkToteBody(id) {
   else if (o === undefined) ppl += `<div class="nd">Pick した人を読み込み中…</div>`;
   return `<div class="pk-tx" onclick="event.stopPropagation()"><div class="ttl">トートの中身　<b>${pkNf(rest + done)}</b>個${done ? `（残り <b>${pkNf(rest)}</b>・<span class="g">完了 <b>${pkNf(done)}</b></span>）` : ""}</div>` +
     (RL.length ? rowsH(RL, false) : `<div class="nd">Rodeo の Pack待ちにこのトートの商品はありません</div>`) + rowsH(DL, true) +
-    (C.busy ? `<div class="nd w">FC リサーチで Pack の記録を確認中…</div>` : C.err ? `<div class="nd w">${esc(C.err)}</div>` : "") +
     `<div class="tp">${ppl || `<div class="nd">Pick・Pack の記録がありません</div>`}</div></div>`;
 }
 // 逆引き：ASIN・FN SKU・JAN → その商品が入っているトート（マスタPCが FC リサーチで調べる。PC 版と同じ仕組み）
