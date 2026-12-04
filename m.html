@@ -572,7 +572,7 @@ body[data-v="prog"] header{background:#0f766e;}
 .pk-pd{background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;}
 .pk-lc{display:inline-flex;flex-wrap:wrap;gap:3px;} .pk-lc em{font-style:normal;font-size:10.5px;font-weight:800;padding:0 5px;border-radius:4px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;} .pk-lc em.cur{background:#fde047;border-color:#eab308;color:#713f12;}
 .pk-kpi.ovk > div{cursor:pointer;} .pk-kpi.ovk > div:active{background:#f1f5f9;}
-.pk-ov{position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.5);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 8px calc(env(safe-area-inset-bottom) + 8px);}
+.pk-ov{position:fixed;top:0;bottom:0;left:max(0px, calc(50% - var(--mw) / 2));right:max(0px, calc(50% - var(--mw) / 2));z-index:300;background:rgba(15,23,42,.5);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 8px calc(env(safe-area-inset-bottom) + 8px);}
 .pk-ovc{background:#fff;padding:6px 8px;border-bottom:1px solid var(--line);}
 .pk-ovh{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px 12px 0 0;padding:9px 12px;} .pk-ovh b{font-size:15px;} .pk-ovh span{font-size:12px;color:var(--sub);font-weight:700;} .pk-ovh button{margin-left:auto;border:0;background:#e2e8f0;border-radius:99px;width:38px;height:38px;font-size:22px;font-weight:700;flex:none;}
 .pk-ovb{flex:1;overflow:auto;background:#f8fafc;border-radius:0 0 12px 12px;padding:8px;display:grid;gap:8px;align-content:start;}
@@ -2350,7 +2350,8 @@ function pkOvHtml(F, cols) {
     // 未付与のビン（Pick可能・NonPick）
     const ok = [], np = [], zs = {};
     B.filter(x => (String(x[1]).match(/^P-(\d+)-/i) || [])[1] === fn).forEach(x => { const k = String(x[1]).toUpperCase() + "|" + pkMin(Number(x[0]) || 0), q = Number(x[3]) || 1, used = Math.min(q, inSc[k] || 0); if (used) inSc[k] -= used; const left = q - used; if (left <= 0) return;
-      if (Number(x[4]) === 2) np.push([x[1], left]); else { ok.push([x[1], left]); const z = (pkKey(x[2]) || "").split("-")[1]; if (z) zs[z.toUpperCase()] = (zs[z.toUpperCase()] || 0) + left; } });
+      const add = (A, b) => { const e = A.find(y => y[0] === b); if (e) e[1] += left; else A.push([b, left]); };   // 同じビンは1行にまとめる
+      if (Number(x[4]) === 2) add(np, x[1]); else { add(ok, x[1]); const z = (pkKey(x[2]) || "").split("-")[1]; if (z) zs[z.toUpperCase()] = (zs[z.toUpperCase()] || 0) + left; } });
     const okN = X.unOk, npN = X.np;
     h += `<div class="pk-ovf" style="--fc:${PKC[f]}"><div class="hd"><b>${f}</b><span>オーダー <em>${pkNf(X.od)}</em></span><span>付与 <em>${pkNf(X.as)}</em></span><span class="${okN ? "un" : ""}">未付与 <em>${pkNf(okN)}</em></span>${npN ? `<span class="np">NP ${pkNf(npN)}</span>` : ""}</div>` +
       `<div class="sec"><h5>付与済み <b>${pkNf(X.as)}</b>（${P.length}人）</h5>${P.length ? P.map(([u, q]) => { const pk = PKR[u] || {}; return `<div class="pr"><b>${esc(pkName(u))}</b>${pkLocs(u, "")}<span class="st">${pk.a ? (pk.f ? `今 ${esc(pk.f)}-${esc(pk.z)}` : "") : "停止中"}</span><em>${pkNf(q)}</em></div>`; }).join("") : `<div class="nn">付与されている人はいません</div>`}</div>` +
