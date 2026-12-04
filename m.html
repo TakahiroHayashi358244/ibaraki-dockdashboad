@@ -2230,13 +2230,13 @@ function pkBuild(cols) {
     const asg = {};
     sc.forEach(r => { if (r.f !== f || !cKey(r.t)) return; const z = String(r.z || "").toUpperCase(), C = X.cells[z]; if (!C) return; C.as += r.q || 0; (asg[z] = asg[z] || {})[r.u] = (asg[z][r.u] || 0) + (r.q || 0); });
     PKZ.forEach(z => { const C = X.cells[z], q = asg[z] || {};
-      C.as = Math.min(C.as, C.od || C.as); C.un = Math.max(0, C.od - C.as);
+      C.as = Math.min(C.as, C.od); C.un = Math.max(0, C.od - C.as);
       // NonPick（Pick できない）：Rodeo の残りのビンの区分が NonPick（2）のもの
       if (C.od && PK.bins && PK.bins.items) { const fn = f.replace("F", ""), zk = "p" + fn + "-" + z.toLowerCase();
         C.np = pkArr(PK.bins.items).map(pkArr).filter(x => Number(x[4]) === 2 && (String(x[1]).match(/^P-(\d+)-/i) || [])[1] === fn && pkKey(x[2]) === zk && cKey(Number(x[0]) || 0)).reduce((s2, x) => s2 + (Number(x[3]) || 1), 0); }
       C.np = C.np || 0;
       // Pick できる数（NonPick を除く）。NonPick は付与されないので未付与の一部
-      C.npC = Math.min(C.np, C.od); C.pk = C.od - C.npC; C.unOk = Math.max(0, C.un - C.npC);
+      C.npC = Math.min(C.np, C.un); C.pk = C.od - C.npC; C.unOk = Math.max(0, C.un - C.npC);
       Object.entries(q).forEach(([u, n]) => C.ps.push({ u, q: n, here: PKR[u] && PKR[u].f === f && PKR[u].z === z, a: PKR[u] && PKR[u].a }));
       Object.entries(PKR).forEach(([u, p]) => { if (p.a && p.f === f && p.z === z && !(u in q)) C.ps.push({ u, q: 0, here: true, a: true }); });
       if (C.od && PK.elig && PK.elig.by && Date.now() - (PK.elig.at || 0) < 6 * 3600000) {
