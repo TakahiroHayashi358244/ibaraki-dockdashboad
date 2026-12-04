@@ -2448,7 +2448,7 @@ function renderPack() {
   PKF.forEach(f => { const L0 = [...by[f].values()].sort((a, b) => ((a.st === "I") - (b.st === "I")) || b.n - a.n), n = L0.reduce((s, o) => s + o.n, 0);
     const X = PF && PF[f];
     h += `<div class="pk-fl" id="pf-${f}" style="--fc:${PKC[f]}"><div class="pk-fh"><b>${f}</b><span>トート <em>${L0.length}</em></span><span>${pkNf(n)}注文</span></div>` +
-      (X ? `<div class="pk-np">未ピック <b>${pkNf(X.od)}</b><span>付与 ${pkNf(X.as)}・<i class="${X.unOk ? "un" : ""}">未付与 ${pkNf(X.unOk)}</i>${X.np ? `<i class="npx">（NonPick ${pkNf(X.np)}）</i>` : ""}・${X.n}人</span></div>` : "") +
+      (X ? `<div class="pk-np">未ピック <b>${pkNf(X.od - X.np)}</b>${X.np ? `<i class="npx">（NonPick ${pkNf(X.np)}件）</i>` : ""}<span>付与 ${pkNf(X.as)}・<i class="${X.unOk ? "un" : ""}">未付与 ${pkNf(X.unOk)}</i>・${X.n}人</span></div>` : "") +
       (L0.length ? L0.map((o, i) => `<div class="pk-t${hl.has(o.id) ? " hit" : ""}${PK.topen[o.id] ? " on" : ""}" id="t-${esc(o.id)}" onclick="pkTote('${esc(o.id)}')"><span class="no">${i + 1}</span><div class="m"><code>${esc(o.id)}</code><div><span class="st ${o.st === "I" ? "i" : "d"}">${o.st === "I" ? "Pick中" : "Pack待ち"}</span>${cpt(o.id)}</div></div><b>${pkNf(o.n)}</b><span class="dw">${esc(String(o.dw).replace(/\s.*$/, "") || "")}</span></div>` + (PK.topen[o.id] ? pkToteBody(o.id) : "")).join("")
         : `<div class="pk-none">0注文・トート0</div>`) + `</div>`; });
   el.innerHTML = h + `<div class="ft">トートを押すと、中身（CPT ごとの残り）と Pick した人を出します。</div>`;
