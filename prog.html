@@ -49,7 +49,7 @@
   .pg-act{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 8px;padding:7px 12px;border:1.5px solid #c7d2fe;background:#eef2ff;border-radius:10px;font-size:12.5px;color:#334155}
   .pg-act .l{font-weight:800;color:#3730a3}.pg-act .l small{margin-left:6px;font-size:10.5px;font-weight:700;color:#6366f1;background:#fff;border:1px solid #c7d2fe;border-radius:5px;padding:0 5px}
   .pg-act > b{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
-  .pg-act span b{font-size:14px}.pg-act .bk{padding:1px 8px;border-radius:6px;background:#fff;border:1px solid #c7d2fe;color:#334155}.pg-act .t{margin-left:auto;color:#64748b;font-size:11.5px}.pg-act .s{flex-basis:100%;color:#64748b;font-size:11px}
+  .pg-act span b{font-size:14px}.pg-act .bk{color:#64748b;font-size:11.5px;margin-left:-8px}.pg-act .t{margin-left:auto;color:#64748b;font-size:11.5px}.pg-act .s{flex-basis:100%;color:#64748b;font-size:11px}
   .pg-act.none{background:#f8fafc;border-color:#e2e8f0;border-style:dashed;color:#94a3b8}.pg-act.none .l{color:#64748b}
   .pg-ht td.pg-actc b{font-variant-numeric:tabular-nums}.pg-ht td.pg-actc small{margin-left:3px;color:#64748b;font-size:10.5px}
   .pg-sum{grid-template-columns:repeat(6,1fr)}
@@ -219,7 +219,7 @@
   // 実績（FCLM PPR）：処理数（進捗）とは別枠。出荷＝FC Summary Outbound、入荷＝Total Inbound＋Receive Support EachReceived
   // 入荷実績の横持ち（PPR の Transfer In）：FC Summary の行があればそれ、なければ Total の行、なければ全部の合計。null＝送られていない（モニター v2.7.2 より前）
   function actTx(A) {
-    const L = ((A && A.tx) || []).filter((x) => /transfer\s*in/i.test(x.n)); if (!L.length) return A && A.tx ? 0 : null;
+    const L = ((A && A.tx) || []).filter((x) => /transfer[\s\-‐]*in/i.test(x.n)); if (!L.length) return A && A.tx ? 0 : null;
     let S = L.filter((x) => x.fc); if (!S.length) { const T = L.filter((x) => /total/i.test(x.n)); S = T.length ? T : L; }
     return { v: S.reduce((s, x) => s + (Number(x.vol) || 0), 0), names: S.map((x) => x.n + ' ' + x.vol).join('、') };
   }
@@ -231,7 +231,7 @@
     const fc = D.plan[g + 'Sum'], pc = g === 'out' ? 'Pack' : 'Receive', proc = ch.done[pc] || 0;
     const col = !fc ? '#111827' : v >= fc ? '#15803d' : v >= fc * 0.95 ? '#b45309' : '#b91c1c';
     const sub = g === 'out' ? 'FC Summary の Outbound' : `Total Inbound ${pgNf(A.inb.vol)}＋Receive Support ${pgNf(A.rs || 0)}`;
-    const tx = g === 'out' ? null : actTx(A), txH = tx == null ? '' : `<span class="bk" title="${tx.names ? '横持ち＝PPR の ' + esc(tx.names) : 'PPR に Transfer In の行がありません'}">通常入庫 <b>${pgNf(v - (tx.v || 0))}</b>・横持ち <b>${pgNf(tx.v || 0)}</b></span>`;
+    const tx = g === 'out' ? null : actTx(A), txH = tx == null ? '' : `<span class="bk" title="${tx.names ? '横持ち＝PPR の ' + esc(tx.names) : 'PPR に Transfer In の行がありません'}">（通常入庫 ${pgNf(v - (tx.v || 0))}・横持ち ${pgNf(tx.v || 0)}）</span>`;
     return `<div class="pg-act"><span class="l">${lbl}<small>FCLM PPR</small></span><b style="color:${col}">${pgNf(v)}</b>${txH}` +
       (fc ? `<span>FCST比 <b style="color:${col}">${Math.round(v / fc * 100)}%</b>（${pgSg(v - fc)}）</span>` : '') +
       `<span title="${g === 'out' ? 'オーダーバックログがあると、先の CPT の分も処理するので出荷実績より処理数が多くなる' : ''}">処理数（${pc}）との差 <b>${pgSg(v - proc)}</b></span>` +
