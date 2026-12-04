@@ -57,6 +57,7 @@ body[data-v="ind"] header{background:#334155;}
 .sys-pop .r i{width:10px;height:10px;border-radius:50%;background:#cbd5e1;} .sys-pop .r i.ok{background:#22c55e;} .sys-pop .r i.wn{background:#f59e0b;} .sys-pop .r i.ng{background:#ef4444;}
 .sys-pop .r b{font-size:13px;} .sys-pop .r span{font-size:12px;font-weight:800;text-align:right;white-space:nowrap;} .sys-pop .r span.ng{color:#dc2626;} .sys-pop .r span.wn{color:#b45309;}
 .sys-pop .r small{grid-column:2/4;font-size:10.5px;color:var(--sub);line-height:1.35;}
+.sys-pop .grp{border:1.5px solid #cbd5e1;border-radius:10px;padding:2px 8px 0;margin-top:8px;} .sys-pop .grp .gt{font-size:11px;font-weight:800;color:#475569;padding:4px 0 2px;} .sys-pop .grp .r:last-child{border-bottom:0;}
 .sw{display:flex;gap:5px;margin-top:6px;}
 .sw button{flex:none;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:7px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
 .sw button.on{background:#fff;color:#2e7d5b;}
@@ -2553,14 +2554,14 @@ function pkFind(q0) {
 // lim＝これより間が空いたら「止まっている」（分）。押したときだけ各データの at（時刻だけ）を読む
 const SYS = [
   { k: "fb", n: "Firebase（このスマホの接続）", d: "全部のデータの受け取り口" },
-  { k: "dock/idxMaster/at", n: "IDX マスタPC（ドック）", d: "ドック状況・着車の自動反映", lim: 3 },
-  { k: "rodeoOrder/at", n: "Rodeo（マスタPC・sheetsync）", d: "オーダー・Pick状況・Pack待ちの残り", lim: 10 },
-  { k: "pickLiveN/at", n: "Picking Console Sync", d: "Pick の付与・ピック中の人", lim: 5 },
-  { k: "pickElig/at", n: "FC Eligibility", d: "Pick Area の予約（Pick状況の「予約」）", lim: 360 },
-  { k: "orderData/at", n: "C4（階層別オーダー・予備）", d: "Rodeo が止まったときのオーダー数", lim: 10, opt: true },
-  { k: "fclm", n: "FCLM（作業変化モニター）", d: "進捗の処理数・出荷／入荷実績", lim: 30 },
-  { k: "punch", n: "打刻監視（打刻PC）", d: "出退勤・休憩の打刻の受け取りと打刻漏れの照合", custom: true },
-  { k: "ind", n: "間接打刻（マスタPC）", d: "間接作業の打刻（laborTrackingKiosk）", custom: true }
+  { g: 1, k: "dock/idxMaster/at", n: "IDX マスタPC（ドック）", d: "ドック状況・着車の自動反映", lim: 3 },
+  { g: 1, k: "rodeoOrder/at", n: "Rodeo（マスタPC・sheetsync）", d: "オーダー・Pick状況・Pack待ちの残り", lim: 10 },
+  { g: 1, k: "pickLiveN/at", n: "Picking Console Sync", d: "Pick の付与・ピック中の人", lim: 5 },
+  { g: 1, k: "pickElig/at", n: "FC Eligibility", d: "Pick Area の予約（Pick状況の「予約」）", lim: 360 },
+  { g: 2, k: "orderData/at", n: "C4（階層別オーダー・予備）", d: "Rodeo が止まったときのオーダー数", lim: 10, opt: true },
+  { g: 2, k: "fclm", n: "FCLM（作業変化モニター）", d: "進捗の処理数・出荷／入荷実績", lim: 30 },
+  { g: 2, k: "punch", n: "打刻監視（打刻PC）", d: "出退勤・休憩の打刻の受け取りと打刻漏れの照合", custom: true },
+  { g: 2, k: "ind", n: "間接打刻（マスタPC）", d: "間接作業の打刻（laborTrackingKiosk）", custom: true }
 ];
 let sysT = 0, sysV = {};
 function sysPop() {
@@ -2590,18 +2591,22 @@ function sysRead() {
     sysDraw(); }).catch(() => { sysV.ind = { st: "ng", tx: "読めません" }; sysDraw(); });
   fetch(PG_API + `/api/progress?date=${pgToday()}&shift=all&cut=0&k=` + PG_KEY, { cache: "no-store" }).then(r => r.json()).then(j => { sysV.fclm = (j && (j.frAt || j.dataTo)) || null; sysDraw(); }).catch(() => { sysV.fclm = null; sysDraw(); });
 }
+// マスタPCごとに枠で囲む（g：1＝ドック・Rodeo・Picking の PC、2＝C4・FCLM・打刻の PC）
+const SYS_G = { 1: "マスタPC 1（IDX・Rodeo・Picking Console・FC Eligibility）", 2: "マスタPC 2（C4・FCLM・打刻・間接打刻）" };
 function sysDraw() {
-  const o = document.getElementById("sysPop"); if (!o) return; const now = Date.now();
-  o.innerHTML = `<div class="bx"><div class="hd"><b>データの接続状況</b><small>${hhmm(now)} 時点</small><button onclick="sysPop()" aria-label="閉じる">×</button></div>` + SYS.map(x => {
+  const o = document.getElementById("sysPop"); if (!o) return; const now = Date.now(), G = {};
+  SYS.forEach(x => {
     const v = sysV[x.k]; let st = "", tx = "確認中…";
     if (x.custom) { if (v) { st = v.st; tx = v.tx; } }
     else if (x.k === "fb") { if (v !== undefined) { st = v ? "ok" : "ng"; tx = v ? "接続中" : "つながっていません"; } }
     else if (v !== undefined) {
       if (!v) { st = x.opt ? "" : "ng"; tx = "データなし"; }
-      else { const m = Math.max(0, Math.round((now - v) / 60000)); st = m <= x.lim ? "ok" : x.opt ? "wn" : m <= x.lim * 3 ? "wn" : "ng"; tx = `${hhmm(v)}（${m < 1 ? "今" : m + "分前"}）${st === "ok" ? "" : x.opt ? "・止まっています" : "・止まっています"}`; }
+      else { const m = Math.max(0, Math.round((now - v) / 60000)); st = m <= x.lim ? "ok" : x.opt ? "wn" : m <= x.lim * 3 ? "wn" : "ng"; tx = `${hhmm(v)}（${m < 1 ? "今" : m + "分前"}）${st === "ok" ? "" : "・止まっています"}`; }
     }
-    return `<div class="r"><i class="${st}"></i><b>${esc(x.n)}</b><span class="${st === "ok" ? "" : st}">${esc(tx)}</span><small>${esc(x.d)}</small></div>`;
-  }).join("") + `</div>`;
+    (G[x.g || 0] = G[x.g || 0] || []).push(`<div class="r"><i class="${st}"></i><b>${esc(x.n)}</b><span class="${st === "ok" ? "" : st}">${esc(tx)}</span><small>${esc(x.d)}</small></div>`);
+  });
+  o.innerHTML = `<div class="bx"><div class="hd"><b>データの接続状況</b><small>${hhmm(now)} 時点</small><button onclick="sysPop()" aria-label="閉じる">×</button></div>` +
+    (G[0] || []).join("") + [1, 2].filter(g => G[g]).map(g => `<div class="grp"><div class="gt">${esc(SYS_G[g])}</div>${G[g].join("")}</div>`).join("") + `</div>`;
 }
 /* ---------- Firebase（接続は1回だけ・読むだけ） ---------- */
 function start() {
