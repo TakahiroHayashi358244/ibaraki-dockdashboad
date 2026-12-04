@@ -218,7 +218,6 @@
   }
   // 実績（FCLM PPR）：処理数（進捗）とは別枠。出荷＝FC Summary Outbound、入荷＝Total Inbound＋Receive Support EachReceived
   function pgAct(D, g, ch) {
-    if (D.shift !== 'all') return '';
     const A = D.actual, lbl = g === 'out' ? '出荷実績' : '入荷実績';
     if (!A) return `<div class="pg-act none"><span class="l">${lbl}<small>FCLM PPR</small></span><span>まだ届いていません（FCLM の作業変化モニター v2.7.0 以降が1時間ごとに送ります）</span></div>`;
     const v = g === 'out' ? (A.out ? A.out.vol : null) : (A.inb ? A.inb.vol + (A.rs || 0) : null);
@@ -379,7 +378,7 @@
     const bnCnt = (g) => { const c = {}; R.forEach((r) => { if (r[g].r != null) c[r[g].bn] = (c[r[g].bn] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}回`).join('・') || '—'; };
     const allLs = R.flatMap((r) => r.x.lateSlam || []), lsMiss = allLs.filter((x) => x.u > 0), lsSum = lsMiss.reduce((a, x) => a + x.u, 0);
     const uc = (r) => (r == null ? '#111827' : r >= 1 ? '#15803d' : r >= 0.95 ? '#b45309' : '#b91c1c');
-    // 実績（FCLM PPR）：「全て」（24時間）の行だけ
+    // 実績（FCLM PPR）：全て（区切りの24時間）・日勤・夜勤それぞれの時間帯
     const actCell = (x, g) => { const A = x.actual, v = !A ? null : g === 'out' ? (A.out ? A.out.vol : null) : (A.inb ? A.inb.vol + (A.rs || 0) : null), fc = x.fcst[g];
       return `<td class="pg-actc" title="${A ? (A.partial ? '途中' : '確定') + '・' + pgHm(A.at) + ' 取得（FCLM PPR）' : ''}">${v == null ? '—' : `<b style="color:${uc(fc ? v / fc : null)}">${pgNf(v)}</b>${fc ? `<small>${Math.round(v / fc * 100)}%</small>` : ''}`}</td>`; };
     const rate = (r) => r == null ? '<span class="hint">FCSTなし</span>' : `<span class="pg-rate"><b style="color:${uc(r)}">${Math.round(r * 100)}%</b><span class="pg-bar"><i style="width:${Math.min(100, r * 100)}%;background:${uc(r)}"></i></span></span>`;
@@ -397,7 +396,7 @@
         <div class="pg-k"><span>IN 達成した回数</span><b>${hit('in')}<small> / ${cnt('in')}</small></b></div>
         <div class="pg-k"><span>IN 多かったボトルネック</span><b style="font-size:15px">${bnCnt('in')}</b></div></div>
       <div class="pg-tw"><table class="pg-t pg-ht"><thead><tr><th rowspan="2">日付</th><th rowspan="2">シフト</th><th colspan="10" class="g" style="border-color:#0f766e;color:#0f766e">OUT</th><th colspan="10" class="g" style="border-color:#ca8a04;color:#a16207">IN</th></tr>
-        <tr><th>FCST</th>${PG_GRP.out.cats.map((c) => `<th>${c}</th><th>UPH</th><th class="ub"></th>`).join('')}<th>達成率</th><th title="FCLM Process Path Rollup の FC Summary Outbound（出荷）。「全て」のときだけ">出荷実績</th><th title="CPT の時刻を過ぎても C4 に残っていたユニット数。残った CPT だけを1行ずつ">Late Slam</th><th>FCST</th>${PG_GRP.in.cats.map((c) => `<th>${c}</th><th>UPH</th><th class="ub"></th>`).join('')}<th>達成率</th><th title="FCLM Process Path Rollup の Total Inbound＋Receive Support EachReceived。「全て」のときだけ">入荷実績</th><th>ボトルネック</th></tr></thead><tbody>
+        <tr><th>FCST</th>${PG_GRP.out.cats.map((c) => `<th>${c}</th><th>UPH</th><th class="ub"></th>`).join('')}<th>達成率</th><th title="FCLM Process Path Rollup の FC Summary Outbound（出荷）。日勤＝8:00〜20:00、夜勤＝20:00〜翌8:00">出荷実績</th><th title="CPT の時刻を過ぎても C4 に残っていたユニット数。残った CPT だけを1行ずつ">Late Slam</th><th>FCST</th>${PG_GRP.in.cats.map((c) => `<th>${c}</th><th>UPH</th><th class="ub"></th>`).join('')}<th>達成率</th><th title="FCLM Process Path Rollup の Total Inbound＋Receive Support EachReceived。日勤＝8:00〜20:00、夜勤＝20:00〜翌8:00">入荷実績</th><th>ボトルネック</th></tr></thead><tbody>
         ${R.map((r) => `<tr class="r" data-d="${r.x.date}" data-s="${r.x.shift}" title="押すとこの日の進捗を開きます"><td><b>${pgMd(r.x.date)}</b></td><td>${shTag(r.x.shift)}</td>
           <td>${r.out.fc ? pgNf(r.out.fc) : '—'}${(r.x.fcst.parts || []).some((x) => x.outSrc === 'manual') ? '<small>手</small>' : ''}</td>${PG_GRP.out.cats.map((c) => `<td style="${fcSt(r.out.fc, r.x.cats[c].u)}">${pgNf(r.x.cats[c].u)}</td>${hu(r.x, c)}`).join('')}<td>${rate(r.out.r)}</td>${actCell(r.x, 'out')}<td class="pg-lsc">${pgLsCell(r.x.lateSlam)}</td>
           <td>${r.in.fc ? pgNf(r.in.fc) : '—'}${(r.x.fcst.parts || []).some((x) => x.inSrc === 'manual') ? '<small>手</small>' : ''}</td>${PG_GRP.in.cats.map((c) => `<td style="${fcSt(r.in.fc, r.x.cats[c].u)}">${pgNf(r.x.cats[c].u)}</td>${hu(r.x, c)}`).join('')}<td>${rate(r.in.r)}</td>${actCell(r.x, 'in')}<td class="hint">${r.in.r != null ? r.in.bn : ''}</td></tr>`).join('') || '<tr><td colspan="22" class="hint">データがありません</td></tr>'}
