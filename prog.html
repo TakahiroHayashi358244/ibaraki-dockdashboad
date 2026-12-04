@@ -414,6 +414,17 @@
   }
   // 月度の候補：今月から12か月前まで（1日〜末日）
   function pgMonths() { const d = new Date(), a = []; for (let i = 0; i < 12; i++) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); a.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`); } return a; }
+  // OUT・IN を横に並べているとき、実績の枠（と進捗のバー）の高さを高い方にそろえる
+  function pgEq(v) {
+    ['.pg-act', '.pg-pb'].forEach((sel) => {
+      const L = [...v.querySelectorAll('.pg-wrap > * > ' + sel + ', .pg-wrap ' + sel)].filter((e, i, a) => a.indexOf(e) === i);
+      L.forEach((e) => { e.style.minHeight = ''; });
+      if (L.length < 2 || Math.abs(L[0].getBoundingClientRect().top - L[1].getBoundingClientRect().top) > 4) return;   // 縦に並んでいるときはそろえない
+      const h = Math.max(...L.map((e) => e.getBoundingClientRect().height));
+      L.forEach((e) => { e.style.minHeight = h + 'px'; e.style.boxSizing = 'border-box'; });
+    });
+  }
+  window.addEventListener('resize', () => { const v = document.querySelector('.pg-body'); if (v) pgEq(v.parentNode); });
   function renderProg() {
     const v = $('viewProg'); if (!v) return;
     // 切り替え（その日の進捗／振り返り・日数・区切り）は受付履歴の見出しの行に置く
@@ -424,6 +435,7 @@
       ${shift === 'all' ? `<span class="pg-cut" title="「全て」（日勤＋夜勤）の1日の区切り。夜勤から累計します"><b>区切り</b>${['0', '20'].map((k) => [k, PG_CUT[k]]).map(([k, t]) => `<button data-pc="${k}" class="${pgCut === k ? 'on' : ''}">${t}</button>`).join('')}</span>` : ''}`;
     const head = pgErr ? `<p class="hint" style="color:#b91c1c;margin:0 0 6px">読み込めませんでした：${esc(pgErr)}</p>` : '';
     v.innerHTML = head + `<div class="pg-body">${pgMode === 'hist' ? pgHistHtml() : pgDayHtml()}</div>`;
+    pgEq(v);
     const sc = bar || v;
     sc.querySelectorAll('[data-pm]').forEach((b) => b.onclick = () => { pgBack = null; pgMode = b.dataset.pm; try { localStorage.setItem('pg_mode', pgMode); } catch (e) { /* ignore */ } setTab('prog'); });
     sc.querySelectorAll('[data-pc]').forEach((b) => b.onclick = () => { pgCut = b.dataset.pc; try { localStorage.setItem('pg_cut', pgCut); } catch (e) { /* ignore */ } pgHist = null; pgData = null; renderProg(); loadProg(); });
