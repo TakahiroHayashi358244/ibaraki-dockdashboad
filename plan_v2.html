@@ -499,6 +499,10 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmpop .pp-h.ok{background:#34c27f;} .dmpop .pp-h.warn{background:#d99a00;} .dmpop .pp-h.short{background:#f07a8e;} .dmpop .pp-h.zero{background:#c62828;}
 .dmpop .pp-l.ok{background:#e9f8f0;} .dmpop .pp-l.warn{background:#fff3cc;} .dmpop .pp-l.short{background:#ffe0e6;} .dmpop .pp-l.zero{background:#fbd0d0;}
 .dmc.dmx.lv-short{border:2px solid #ff7a90;} .dmc.dmx.lv-zero{border:2px solid #d32f2f;}
+
+.tcol .lm.v-idle{background:#f1f3f5;} .tcol .lm.v-idle b{color:#9aa5b1;} .tcol .lm.v-idle i{color:#b3bcc6;}
+.dmc.dpill.lv-idle{background:#c9d1d9;}
+.dmpop .pp-h.idle{background:#8a97a5;} .dmpop .pp-l.idle{background:#f1f3f5;}
 </style>
 </head>
 <body>
@@ -1564,12 +1568,13 @@ let rsT = null; window.addEventListener("resize", () => { clearTimeout(rsT); rsT
 // セル上部：人員・能力と処理可能バー（前時間の持越＋着車 ÷ 能力）
 function barLvl(c) { return c.lvl || (c.load > 0 ? "ok" : ""); }
 // 負荷の一覧・丸のカードの色（4段階）
-//  zero  = 赤：LH 0（人がいない）
+//  idle  = 薄いグレー：LH 0 だが、着車も持越もない
+//  zero  = 赤：LH 0（人がいない）なのに着車・持越がある
 //  short = ピンク：LH不足（能力を超えて、次の1時間でも残る。人はいるが能力0＝Receive・Stowの片方がいない も含む）
 //  warn  = 黄：残が出るが、次の1時間で解消できる
 //  ok    = 緑：時間内に処理できる
 function lvOf(c) {
-  if (!c || !(c.lh > 0)) return "zero";
+  if (!c || !(c.lh > 0)) return c && c.load > 0 ? "zero" : "idle";   // LH 0：着車（持越も）がなければ薄いグレー
   if (!(c.cap > 0)) return "short";
   const l = barLvl(c);
   return l === "alert" ? "short" : l === "warn" ? "warn" : "ok";
