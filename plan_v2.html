@@ -686,8 +686,9 @@ function ingestCSVText(text, name) {
     if (!S.appts.length) return;
     pushUndo();
     S.plan.assign = {};
+    const n = seedDock();
     render(); savePlan();
-    toast(`${S.appts.length}台をすべて未割当にしました。「自動割当」か手作業で配置してください`);
+    toast(`${n}台をドックマスターのドアの位置に置きました${S.appts.length - n ? `（ドアが分からない ${S.appts.length - n}台は「ドック外」）` : ""}`);
   });
 }
 function readCSVFile(file) {
@@ -1178,7 +1179,7 @@ function dmY(m) { return (m - DMC.a0) / 15 * DM.ROW; }
 function dmCols(R, availW) {
   // 列の幅：画面の幅に収まる幅（MINW〜MAXW）。MINW でも収まらないときは全体を縮小（幅合わせ）
   if (availW) {
-    const nUn0 = (() => { const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s); const e = []; un.forEach(a => { const w = winOf(a); let i = e.findIndex(v => v <= w.s); if (i < 0) { i = e.length; e.push(0); } e[i] = w.e; }); return Math.max(1, e.length); })();
+    const nUn0 = (() => { const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s); const e = []; un.forEach(a => { const w = winOf(a); let i = e.findIndex(v => v <= w.s); if (i < 0) { i = e.length; e.push(0); } e[i] = w.e; }); return e.length; })();
     const nB = visFloors().reduce((n, f) => n + R.BY[f.name].lanes.length, 0) + nUn0;
     const fixed = DM.TIMEW + DM.TOTW + visFloors().length * DM.CAPW;
     const w = Math.floor((availW - 6 - fixed) / nB);
@@ -1190,10 +1191,14 @@ function dmCols(R, availW) {
   const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s);
   const ends = [], unPos = {};
   un.forEach(a => { const w = winOf(a); let i = ends.findIndex(e => e <= w.s); if (i < 0) { i = ends.length; ends.push(0); } ends[i] = w.e; unPos[a.key] = i; });
-  const nUn = Math.max(1, ends.length);
-  const groups = [{ k: "un", x, n: un.length }];
-  for (let i = 0; i < nUn; i++) { cols.push({ k: "un", x, w: DM.COLW, i }); x += DM.COLW; }
-  groups[0].w = x - groups[0].x;
+  // ドアが分からない便（ドック外）があるときだけ左端に列を出す
+  const nUn = ends.length;
+  const groups = [];
+  if (nUn) {
+    groups.push({ k: "un", x, n: un.length });
+    for (let i = 0; i < nUn; i++) { cols.push({ k: "un", x, w: DM.COLW, i }); x += DM.COLW; }
+    groups[0].w = x - groups[0].x;
+  }
   S.floors.forEach((fl, fi) => {
     if ((CFG.hideF || []).includes(fl.name)) return;
     const B = R.BY[fl.name]; const g = { k: "fl", f: fl.name, fi, x };
@@ -1245,7 +1250,7 @@ function dmHTML(R, availW) {
   // --- 見出し ---
   let hd = "";
   L.groups.forEach(g => {
-    if (g.k === "un") { hd += `<div class="g un" style="left:${g.x}px;width:${g.w}px"><div class="gn">未割当</div><div class="gs"><b>${g.n}</b>台</div></div>`; return; }
+    if (g.k === "un") { hd += `<div class="g un" style="left:${g.x}px;width:${g.w}px" title="ドックマスターのドアがバースに当てはまらない便"><div class="gn">ドック外</div><div class="gs"><b>${g.n}</b>台</div></div>`; return; }
     const t = R.F[g.f].tot, fr = floorRule(g.f);
     const tip = `着車 ${t.n}台 / ${fmt(t.u)}U\nIN HC ${t.hc}名 / LH ${fmt1(t.lh)}\n能力 ${fmt(t.cap)}U / 最終持越 ${fmt(t.end)}U` + rsTip(t);
     hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}">
@@ -1471,8 +1476,9 @@ let undoStack = [];
 function pushUndo() { undoStack.push(JSON.stringify(S.plan.assign)); if (undoStack.length > 30) undoStack.shift(); }
 async function clearAssign() {
   if (!Object.keys(S.plan.assign).length) return;
-  if (!(await askConfirm("この日の割当をすべて解除しますか？"))) return;
-  pushUndo(); S.plan.assign = {}; render(); savePlan();
+  if (!(await askConfirm("この日の割当をすべて解除して、ドックマスターのドアの位置に戻しますか？"))) return;
+  pushUndo(); S.plan.assign = {}; seedDock(); render(); savePlan();
+  toast("割当を解除し、ドックマスターのドアの位置に戻しました");
 }
 /* ---- 置き直しの対象
    un   = 未割当だけ
@@ -1812,12 +1818,14 @@ function planBusy() {
 function applyPlan(v, notify) {
   S.plan = { assign: v.assign || {}, uph: v.uph || null, uphF: v.uphF || {} };
   setSaveSt(v.updatedAt ? "保存済" : "");
+  const n = seedDock();
   render();
+  if (n && fbDB) savePlan();
   if (notify) toast("他のPCの変更を反映しました");
 }
 function loadPlan() {
   const date = S.date;
-  if (S.planLoadedFor === date) { render(); return planReady; }
+  if (S.planLoadedFor === date) { if (planGot && seedDock() && fbDB) savePlan(); render(); return planReady; }
   S.planLoadedFor = date;
   S.plan = { assign: {}, uph: null, uphF: {} };
   if (planRef) { try { planRef.off(); } catch (e) { /* 無視 */ } planRef = null; }
@@ -2086,6 +2094,26 @@ function doorPlan() {
 const csvDoor = a => String((a.raw && a.raw.Dock) || "").split("[")[0].trim();
 // IDX側から返ってきた「いま実際に入っているドア」（/dock/doorState）。無ければCSV取込時の値
 const DOORSTATE_TTL = 7 * 24 * 3600000;
+// ドックマスターのドア番号 → バース（6031→603A、6042→604B、4181→4181 のように）
+function doorToBay(door) {
+  const d = String(door || "").trim(); if (!d) return null;
+  for (const f of S.floors) if (f.bays.includes(d)) return { f: f.name, b: d };
+  const m = d.match(/^(\d{3})([12])$/); if (!m) return null;
+  const b = m[1] + (m[2] === "1" ? "A" : "B");
+  for (const f of S.floors) if (f.bays.includes(b)) return { f: f.name, b };
+  return null;
+}
+// まだ計画のない便を、ドックマスターで割り当てられているドアのバースに置く。置いた台数を返す
+function seedDock() {
+  let n = 0;
+  S.appts.forEach(a => {
+    if (S.plan.assign[a.key]) return;
+    const p = doorToBay(curDoor(a)); if (!p) return;
+    S.plan.assign[a.key] = { f: p.f, h: a.h0, b: p.b, d: 1 };   // d = ドックマスターのドアから置いた
+    n++;
+  });
+  return n;
+}
 function curDoor(a) {
   const v = S.doorNow[a.id];
   if (v && v.door && Date.now() - (v.at || 0) < DOORSTATE_TTL) return String(v.door);
