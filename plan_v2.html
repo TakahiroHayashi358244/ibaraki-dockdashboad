@@ -478,6 +478,11 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmall .dmh .b{text-overflow:clip;}
 .dmall .dmh .b:hover,.dmh .b.hot{overflow:visible;z-index:20;}
 .dmall .dmh .b:hover span,.dmh .b.hot span{position:absolute;left:50%;bottom:0;top:auto;transform:translateX(-50%);font-size:15px;font-weight:800;letter-spacing:0;line-height:20px;padding:0 4px;background:#37475a;color:#fff;white-space:nowrap;}
+
+/* 負荷の一覧：保有LH・可能TP */
+.tcol .lm i{font-style:normal;font-size:8.5px;color:#5c6b79;white-space:nowrap;letter-spacing:-.2px;line-height:1.2;}
+.dmall .tcol .lm{justify-content:flex-start;padding-top:2px;}
+.dmall .tcol .lm i{font-size:8px;}
 </style>
 </head>
 <body>
@@ -1271,10 +1276,10 @@ function render() {
    ・1行 = 15分。便は予約の長さ分の縦長カード
    ・各フロアの左端の細い列 = その時間の能力に対する負荷（前時間の持越＋着車 ÷ 能力）
    ・カードをドラッグ：横でバース（フロア）、縦で時刻（「時刻も」モードのとき） */
-const DM = { ROW: 20, COLW: 110, UNW: 110, CAPW: 38, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 30 };
+const DM = { ROW: 20, COLW: 110, UNW: 110, CAPW: 38, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 44 };
 /* 表示モード：「ドックマスター」＝ドックマスターと同じ大きさで見る／「全体」＝全フロア・全時間を1画面に収めて動かす */
-const DM_FULL = { ROW: 20, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 30 };
-const DM_ALL  = { ROW: 12, TIMEW: 36, TOTW: 38, HEAD1: 30, HEAD2: 16, MINW: 18, MAXW: 64, LMW: 32 };
+const DM_FULL = { ROW: 20, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 44 };
+const DM_ALL  = { ROW: 12, TIMEW: 36, TOTW: 38, HEAD1: 30, HEAD2: 16, MINW: 18, MAXW: 64, LMW: 40 };
 const isAll = () => CFG.dmView === "all";
 function setDmView(v) { CFG.dmView = v === "all" ? "all" : "dm"; if (v === "all") CFG.fit = true; saveCfg(); render(); }
 function markDmView() { document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", (b.dataset.v === "all") === isAll())); }
@@ -1323,13 +1328,17 @@ function lmTip(f, h, c) {
   return `${f} ${hl(h)}\nHC ${c.hc} / LH ${fmt1(c.lh)} / 能力 ${fmt(c.cap)}U` + (usePU() ? `（Receive ${fmt(Math.round(c.capR))}・Stow ${fmt(Math.round(c.capS))}）` : "")
     + `\n前時間の持越 ${fmt(c.inb)}U + 着車 ${fmt(c.units)}U = ${fmt(c.load)}U\n残（次の時間へ） ${fmt(c.backlog)}U`;
 }
+// 負荷の一覧のマスの中身：負荷％・保有LH・可能TP（その時間に処理できるU数）・残
+function lmInner(c) {
+  return `<b>${lmPct(c) || "0%"}</b><i>LH ${fmt1(c.lh)}</i><i>TP ${fmt(c.cap)}</i>${c.backlog > 0 ? `<span>残${fmt(c.backlog)}</span>` : ""}`;
+}
 function lmHTML(R, H) {
   let h = "";
   S.floors.forEach((f, i) => {
     const x = DM.TIMEW + DM.TOTW + i * DM.LMW;
     H.forEach(hh => {
       const c = R.F[f.name].cells[hh];
-      h += `<div class="lm ${barLvl(c)}" data-f="${esc(f.name)}" data-h="${hh}" style="left:${x}px;width:${DM.LMW}px;top:${dmY(hh * 60)}px;height:${DM.ROW * 4}px" title="${esc(lmTip(f.name, hh, c))}"><b>${lmPct(c)}</b>${c.backlog > 0 ? `<span>残${fmt(c.backlog)}</span>` : ""}</div>`;
+      h += `<div class="lm ${barLvl(c)}" data-f="${esc(f.name)}" data-h="${hh}" style="left:${x}px;width:${DM.LMW}px;top:${dmY(hh * 60)}px;height:${DM.ROW * 4}px" title="${esc(lmTip(f.name, hh, c))}">${lmInner(c)}</div>`;
     });
   });
   return h;
@@ -1342,7 +1351,7 @@ function lmShow(R2) {
     const o = LAST.F[f].cells[h];
     const ch = Math.round((o.ratio || 0) * 100) !== Math.round((c.ratio || 0) * 100);
     el.className = `lm ${barLvl(c)}${ch ? " chg" : ""}`;
-    el.innerHTML = `<b>${lmPct(c)}</b>${c.backlog > 0 ? `<span>残${fmt(c.backlog)}</span>` : ""}`;
+    el.innerHTML = lmInner(c);
   });
 }
 function dmCard(a, x, w, bp, R) {
