@@ -625,7 +625,7 @@ body[data-v="prog"] header{background:#0f766e;}
 .pk-c .t b.np{color:#94a3b8;} .pk-c .bar.npb{background:#e2e8f0;} .pk-c .npt{font-style:normal;color:#64748b;font-weight:700;margin-left:2px;}
 .pk-c .bar{height:5px;border-radius:3px;background:#fecaca;overflow:hidden;} .pk-c .bar i{display:block;height:100%;background:#93c5fd;} .pk-c .sp{visibility:hidden;}
 .pk-c .gl{font-size:9.5px;color:var(--sub);white-space:nowrap;overflow:hidden;line-height:13px;height:13px;} .pk-c .gl em{font-style:normal;color:#dc2626;font-weight:800;}
-/* CPT まで1時間を切った（過ぎたものも含む）分の付与・未付与があるマス：赤い枠と、付与・未付与の文字を赤地で点滅（PC 版と同じ） */
+/* CPT まで1時間を切った分（Passed は除く）の付与・未付与があるマス：赤い枠と、付与・未付与の文字を赤地で点滅（PC 版と同じ） */
 .pk-c.urg{box-shadow:inset 0 0 0 2px #dc2626;} .pk-c.urg.op{box-shadow:inset 0 0 0 2px #dc2626,0 0 0 2px #1d4ed8;}
 .pk-c .gl .ub{border-radius:3px;padding:0 2px;font-weight:800;animation:pkUrg 2s steps(1) infinite;}
 @keyframes pkUrg{0%{background:#dc2626;color:#fff;}50%{background:transparent;color:#dc2626;}}
@@ -2283,8 +2283,9 @@ function pkBuild(cols) {
   const F = {}, L = PK.live || {}, PKR = L.pickers || {}, sc = pkArr(L.sc), keys = new Set(cols.map(c => c.passed ? "p" : String(pkMin(c.t))));
   const cKey = t => { const m = pkMin(t); if (keys.has(String(m))) return true; return keys.has("p") && t && t < Date.now(); };
   const fl = PK.order && PK.order.floors || {}, DN = pkDoneMap(cKey);
-  const ucols = cols.filter(c => c.passed || (c.t && c.t - Date.now() < 3600000)), ukeys = new Set(ucols.map(c => c.passed ? "p" : String(pkMin(c.t))));
-  const uKey = t => { if (t && ukeys.has(String(pkMin(t)))) return true; return ukeys.has("p") && (!t || t < Date.now()); };   // t＝0 は Passed（CPT を過ぎた分）
+  // CPT まで1時間を切った、まだ過ぎていない CPT だけ（CPT を過ぎて残っている分＝Passed は点滅させない）
+  const ucols = cols.filter(c => !c.passed && c.t && c.t > Date.now() && c.t - Date.now() < 3600000), ukeys = new Set(ucols.map(c => String(pkMin(c.t))));
+  const uKey = t => !!t && ukeys.has(String(pkMin(t)));
   PKF.forEach(f => {
     const X = F[f] = { od: 0, as: 0, un: 0, unOk: 0, np: 0, cells: {}, n: 0 }, rows = pkArr((fl[f] || {}).rows).map(pkArr);
     PKZ.forEach(z => { X.cells[z] = { od: 0, as: 0, un: 0, ps: [], res: [], areas: {} }; });
