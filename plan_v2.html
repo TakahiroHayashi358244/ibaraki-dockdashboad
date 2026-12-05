@@ -1290,8 +1290,15 @@ function render() {
     DM.ROW = Math.max(8, Math.min(16, Math.floor((wrap.clientHeight - DM.HEAD1 - DM.HEAD2 - 8) / rows)));
   }
   wrap.innerHTML = dmHTML(R, wrap.clientWidth);
+  const root = wrap.querySelector(".dm");
+  // 幅合わせ（既定）：PCの画面の大きさに合わせ、表全体（全フロア・全時間）が縦横とも収まる倍率にする
+  if (root && CFG.fit !== false && !isAll()) {
+    root.style.zoom = 1;
+    const nw = root.offsetWidth, nh = root.offsetHeight;
+    if (nw && nh) FIT_Z = Math.max(0.3, Math.min(1, (wrap.clientWidth - 4) / nw, (wrap.clientHeight - 4) / nh));
+  }
   const z = CFG.fit !== false ? FIT_Z : zoomOf();
-  const root = wrap.querySelector(".dm"); if (root) root.style.zoom = z;
+  if (root) root.style.zoom = z;
   const zv = document.getElementById("zoomVal");
   zv.textContent = CFG.fit !== false ? "幅合わせ" : Math.round(z * 100) + "%";
   zv.title = CFG.fit !== false ? "画面の幅に合わせて表示中（−／＋で倍率を固定）" : "クリックで画面の幅に合わせる";
@@ -1323,7 +1330,7 @@ function dmCols(R, availW) {
     const fixed = DM.TIMEW + DM.TOTW + S.floors.length * DM.LMW;
     const w = Math.floor((availW - 6 - fixed) / nB);
     DM.COLW = Math.max(DM.MINW, Math.min(DM.MAXW, w));
-    FIT_Z = Math.max(isAll() ? 0.4 : 0.55, Math.min(1, (availW - 6) / (fixed + DM.COLW * nB)));   // 読めなくなるほどは縮めない（それ以上は横スクロール・フロアの絞り込み）
+    FIT_Z = Math.max(isAll() ? 0.4 : 0.3, Math.min(1, (availW - 6) / (fixed + DM.COLW * nB)));   // 読めなくなるほどは縮めない（それ以上は横スクロール・フロアの絞り込み）
   }
   const cols = []; let x = 0;
   // 未割当：時間が重ならないように段（列）を分ける
