@@ -1531,7 +1531,7 @@ function renderOrder() {
   h += `</div>`;
   el.innerHTML = h;
 }
-setInterval(() => { if (view === "order") render(); }, 60000);   // 「何分前」「あと何分」を更新
+setInterval(() => { if (view === "order") { pkSubs(); render(); } }, 60000);   // 「何分前」の更新と、Rodeo が止まったときの C4 への切り替え   // 「何分前」「あと何分」を更新
 
 /* ==========================================================
    ⑧ 進捗（OUT・IN の積み上げ）── 間接打刻管理（indirect-relay-hfo1）の /api/progress を閲覧用の鍵で読む
@@ -2430,8 +2430,12 @@ const PKS = { order: "pick,pack,order", pickLive: "pick,pack", pickElig: "pick",
 function pkSubs() {
   if (!PK.ready) return;
   const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins", rodeoNpz: "rodeoNpz", pickDone: "pickDone" };
-  const set = { order: v => { PK.order = v; odSrc(); }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, pickDone: v => { PK.done = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; }, rodeoNpz: v => { const had = !!PK.npz; PK.npz = v && v.items ? v : null; if (!had && PK.npz) setTimeout(pkSubs, 0); } };
+  const set = { order: v => { const first = !PK.orderGot; PK.order = v; PK.orderGot = true; odSrc(); if (first) setTimeout(pkSubs, 0); }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, pickDone: v => { PK.done = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; }, rodeoNpz: v => { const had = !!PK.npz; PK.npz = v && v.items ? v : null; if (!had && PK.npz) setTimeout(pkSubs, 0); } };
   // ビンの一覧（rodeoBins）は、全フロアの一覧を開いているときか、マスタPCがまだ集計（rodeoNpz・sheetsync-35）を送っていないときだけ
+  // C4（orderData）は予備：オーダー画面を開いていて、Rodeo（rodeoOrder）が10分以上届いていないときだけ受け取る（通信量の削減）
+  const c4Want = view === "order" && PK.orderGot && !(PK.order && PK.order.at && Date.now() - PK.order.at < 10 * 60000);
+  if (c4Want && !pkOnNow.c4) { pkOnNow.c4 = true; db.ref("orderData").on("value", s => { OD.c4 = odNorm(s.val()); odSrc(); render(); }); }
+  else if (!c4Want && pkOnNow.c4) { pkOnNow.c4 = false; db.ref("orderData").off(); OD.c4 = null; odSrc(); }
   Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view) && (k !== "rodeoBins" || PK.ov || !PK.npz), ref = db.ref(key[k]);
     if (want && !pkOnNow[k]) { pkOnNow[k] = true; ref.on("value", s => { set[k](s.val()); render(); }); }
     else if (!want && pkOnNow[k]) { pkOnNow[k] = false; ref.off(); } });
@@ -2646,7 +2650,6 @@ function start() {
   on(db.ref("dayMeta"), v => { D.hDay = v && v.date || ""; });
   on(db.ref("nameOverride"), v => { D.nameOverride = v || {}; });
   on(db.ref("master"), v => { D.pmaster = v || null; });
-  on(db.ref("orderData"), v => { OD.c4 = odNorm(v); odSrc(); });
   PK.ready = true; pkSubs();
   on(db.ref("targetUPH"), v => { const x = v || {}; D.targetUPH = { 日勤: +(x.日勤 && x.日勤.in) || 0, 夜勤: +(x.夜勤 && x.夜勤.in) || 0 }; });
 }
