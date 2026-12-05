@@ -559,7 +559,7 @@ header .hstats .legend i{width:10px;height:10px;}
     <button class="btn" onclick="openRules()">ルール</button>
     <button class="btn" onclick="autoAssign()">自動割当</button>
     <button class="btn" onclick="toggleSummary()">サマリ</button>
-    <button class="btn" onclick="openDoorPush()" title="計画のバースをドックマスタのDock Door Numberへ反映">ドック反映</button>
+    <!-- テスト版ではドック反映（ドックマスタのドア番号の書き換え）は使わない -->
     <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／全体＝全フロア・全時間を1画面に収めて動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="all" onclick="setDmView('all')">全体</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="フロアだけでカードを動かし、各フロアの配置（個人名）と見比べる">配置</button></span>
     <span class="dseg" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
@@ -2806,6 +2806,7 @@ function openDoorPush() {
 }
 // 送信済みの指示を予約ごとに引き当てる（画面を開き直しても状態が分かるように）
 function dpAdopt(all) {
+  if (TEST) return;
   const now = Date.now(), byId = {};
   Object.keys(all || {}).forEach(k => {
     const c = all[k];
@@ -2832,6 +2833,7 @@ function dpAdopt(all) {
 }
 // 実行されないまま残っている指示を取り消して、選び直せるようにする
 function dpCancelPending() {
+  if (TEST) return;
   if (!fbDB) return;
   const wait = dpList.filter(x => x.key && ["pending", "expired"].includes(dpEff(x)));
   if (!wait.length) { toast("待機中の指示はありません"); return; }
@@ -2940,6 +2942,7 @@ function renderDoorTab() {
   dpUpdateBtn();
 }
 function runDoorPush() {
+  if (TEST) return;   // テスト版ではドックマスタへ指示を送らない
   if (!fbDB || !idxCode) return;
   const send = dpList.filter(x => x.sel && dpSelectable(x));
   if (!send.length) return;
