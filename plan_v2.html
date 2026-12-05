@@ -541,6 +541,7 @@ header .hstats .legend i{width:10px;height:10px;}
 .dmh .corner .lmtg{position:absolute;right:2px;bottom:calc(100% + 3px);width:20px;height:18px;line-height:16px;padding:0;border:1px solid #5a6878;border-radius:4px;background:#37475a;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;}
 .dmh .corner .lmtg:hover{background:#4a5c70;}
 .dm:not(.dmlook) .dmh .corner .lmtg{background:#fff;color:#1f2b38;border-color:#c9d3dd;}
+#dmArea .spare{position:absolute;background:rgba(52,194,127,.12);pointer-events:none;}
 </style>
 </head>
 <body>
@@ -1582,6 +1583,14 @@ function dmHTML(R, availW) {
   breakRanges().forEach(r => {
     const s0 = Math.max(a0, r[0] * 60), e0 = Math.min(a1, r[1] * 60);
     if (e0 > s0) bg += `<div class="brk" style="top:${dmY(s0)}px;height:${dmY(e0) - dmY(s0)}px" title="休憩"></div>`;
+  });
+  // 余力のある時間（人がいて、持越＋着車が能力より少ない）だけ、そのフロアの着車の枠を薄い緑にする
+  L.groups.filter(g => g.k === "fl").forEach(g => {
+    const x0 = L.cols[g.first] ? L.cols[g.first].x : g.x, x1 = g.x + g.w;
+    H.forEach(h => {
+      const c = R.F[g.f].cells[h];
+      if (c && c.lh > 0 && c.cap > 0 && c.ratio < 1) bg += `<div class="spare" style="left:${x0}px;width:${x1 - x0}px;top:${dmY(h * 60)}px;height:${DM.ROW * 4}px" title="${esc(`${g.f} ${hl(h)} 余力 ${fmt(Math.round(c.cap - c.load))}U`)}"></div>`;
+    });
   });
   // 空いている枠にバース名を薄く出す（ドックマスターと同じ見た目）
   if (dmStyle() === "dm" && !isAll()) {
