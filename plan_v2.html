@@ -536,6 +536,8 @@ header .hstats .legend i{width:10px;height:10px;}
 .tcol .lm{justify-content:center!important;padding-top:0!important;}
 .tcol .lm i{font-size:9px;}
 .dmall .tcol .lm i{font-size:8.5px;}
+.nmc .nmh{line-height:1.3;margin-bottom:3px;}
+.nmc .nmr{font-size:9.5px;}
 </style>
 </head>
 <body>
@@ -1374,7 +1376,7 @@ function dmState(a) { return /CLOSED|CHECKED[_ -]?IN|ARRIVED|RECEIV/i.test(Strin
 let DMC = null;   // 直近の列の並び {cols, a0, a1}
 function dmY(m) { return (m - DMC.a0) / 15 * DM.ROW; }
 // 配置モード：フロアの中で時間が重ならないように段（列）を分ける。各フロアの左に配置の名前の列
-const NMW = 104;
+const NMW = 64;
 function hcCols(R, availW) {
   const pos = {}, nL = {};
   S.floors.forEach(fl => {
@@ -1409,7 +1411,7 @@ function hcNames(R, col) {
   const t = R.F[col.f].tot;
   const hh = v => { const h = Math.floor(v % 24), m = Math.round((v % 1) * 60); return h + (m ? ":" + String(m).padStart(2, "0") : ""); };
   let h = `<div class="nmc" style="left:${col.x}px;width:${col.w}px">`;
-  h += `<div class="nmh">IN <b>${list.length}</b>名・LH <b>${fmt1(t.lh)}</b></div>`;
+  h += `<div class="nmh">IN <b>${list.length}</b>名<br>LH <b>${fmt1(t.lh)}</b></div>`;
   list.forEach(p => {
     const cat = p.cat === "Receive" ? "R" : p.cat === "Stow" ? "S" : "";
     h += `<div class="nmr" title="${esc(`${p.name}\n${p.sub}　${hh(p.s)}〜${hh(p.e)}　LH ${fmt1(p.lh)}${p.uph ? `　UPH ${fmt(p.uph)}` : ""}`)}"><span class="nm">${esc(p.name)}</span></div>`;
@@ -1418,12 +1420,11 @@ function hcNames(R, col) {
   return h + `</div>`;
 }
 function dmCols(R, availW) {
-  if (isHaichi()) return hcCols(R, availW);
   // 列の幅：画面の幅に収まる幅（MINW〜MAXW）。MINW でも収まらないときは全体を縮小（幅合わせ）
   if (availW) {
     const nUn0 = (() => { const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s); const e = []; un.forEach(a => { const w = winOf(a); let i = e.findIndex(v => v <= w.s); if (i < 0) { i = e.length; e.push(0); } e[i] = w.e; }); return e.length; })();
     const nB = visFloors().reduce((n, f) => n + R.BY[f.name].lanes.length, 0) + nUn0;
-    const fixed = DM.TIMEW + DM.TOTW + S.floors.length * DM.LMW;
+    const fixed = DM.TIMEW + DM.TOTW + S.floors.length * DM.LMW + (isHaichi() ? visFloors().length * NMW : 0);
     const w = Math.floor((availW - 6 - fixed) / nB);
     DM.COLW = Math.max(DM.MINW, Math.min(DM.MAXW, w));
     FIT_Z = Math.max(isAll() ? 0.4 : 0.3, Math.min(1, (availW - 6) / (fixed + DM.COLW * nB)));   // 読めなくなるほどは縮めない（それ以上は横スクロール・フロアの絞り込み）
@@ -1444,6 +1445,7 @@ function dmCols(R, availW) {
   S.floors.forEach((fl, fi) => {
     if ((CFG.hideF || []).includes(fl.name)) return;
     const B = R.BY[fl.name]; const g = { k: "fl", f: fl.name, fi, x };
+    if (isHaichi()) { cols.push({ k: "nm", f: fl.name, fi, x, w: NMW }); x += NMW; }   // 配置モード：フロアの左に配置の名前
     const first = cols.length;
     B.lanes.forEach((ln, j) => { cols.push({ k: j < B.nBays ? "bay" : "ex", f: fl.name, fi, b: j < B.nBays ? ln : "", label: ln, rsv: B.rsv.has(ln), x, w: DM.COLW }); x += DM.COLW; });
     g.first = first; g.w = x - g.x; groups.push(g);
@@ -1498,7 +1500,7 @@ function dmCard(a, x, w, bp, R) {
   const tip = `${a.id}\n${a.carrier}\n${hmm(win.s)}〜${hmm(win.e)}${moved ? `（予約 ${hmm(start0(a))}〜）` : ""}\n${a.units == null ? "Units -" : fmt(a.units) + " Units"}${a.pallets != null ? " / " + fmt(a.pallets) + "P" : ""}${a.cartons != null ? " / " + fmt(a.cartons) + "C" : ""}${c.b ? `\nバース ${c.b}` : ""}`;
   if (isAll()) {   // 全体：30分＝丸、長い便は縦に長い丸。色はその時間の処理能力（緑・黄・赤）。詳細はカーソルを合わせて出す
     const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? lvOf(cl) : "none";
-    const d = Math.max(10, Math.min(w - 4, DM.ROW * 2 - 2));            // 丸の直径＝30分の高さ（列の幅に収まる大きさ）
+    const d = Math.max(8, Math.min(Math.round(w * 0.72), DM.ROW * 2 - 2));   // 丸の直径＝30分の高さ。列が細いときは列の7割の幅
     const hgt = Math.max(d, y1 - y0 - 2);
     return `<div class="dmc dpill lv-${lvc}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}${fixed ? " fx" : ""}" data-k="${esc(a.key)}"
       style="left:${x + (w - d) / 2}px;top:${y0 + 1}px;width:${d}px;height:${hgt}px;border-radius:${d / 2}px"></div>`;
@@ -1590,7 +1592,7 @@ function dmHTML(R, availW) {
     const c = cellOf(a);
     if (!c.f) { const col = L.cols.find(x => x.k === "un" && x.i === L.unPos[a.key]); if (col) cd += dmCard(a, col.x, col.w, null, R); return; }
     const B = R.BY[c.f]; const bp = B && B.pos[a.key]; if (!bp) return;
-    const g = L.groups.find(x => x.k === "fl" && x.f === c.f); if (!g) return; const col = L.cols[g.first + (isHaichi() ? (L.flPos[a.key] || 0) : bp.lane)]; if (!col) return;
+    const g = L.groups.find(x => x.k === "fl" && x.f === c.f); if (!g) return; const col = L.cols[g.first + bp.lane]; if (!col) return;
     cd += dmCard(a, col.x, col.w, bp, R);
   });
   return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}${isAll() ? " dmall" : ""}" style="width:${LW + L.W}px">
@@ -2028,7 +2030,6 @@ document.addEventListener("pointermove", e => {
       pv.style.left = t.col.x + "px"; pv.style.width = t.col.w + "px";
       pv.style.top = dmY(t.s) + "px"; pv.style.height = Math.max(DM.ROW, dmY(t.s + t.len) - dmY(t.s)) + "px";
       const lbl = t.col.k === "un" ? "ドック外" : t.col.k === "bay" ? `${t.col.f} ${t.col.b}` : `${t.col.f}（バース自動）`;
-      if (isHaichi() && t.col.k !== "un") { const g = DMC.cols.filter(c => c.f === t.col.f && c.k === "fl"); if (g.length) { pv.style.left = g[0].x + "px"; pv.style.width = (g[g.length - 1].x + g[g.length - 1].w - g[0].x) + "px"; } }
       pv.hidden = t.col.k === "cap";
       pv.textContent = "";
       dmSim(t);
