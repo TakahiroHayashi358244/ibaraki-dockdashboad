@@ -660,8 +660,8 @@ header .hstats .legend i{width:10px;height:10px;}
     <div class="modal-body">
       <div class="sec-title">処理能力の計算</div>
       <div class="row-inp">
-        <label class="chk"><input type="radio" name="capMode" value="person">配置した人の 過去30日UPH（Receive・Stow の少ない方）</label>
-        <label class="chk"><input type="radio" name="capMode" value="target">IN 全員の LH × 目標UPH（配置ダッシュボードのサマリと同じ・既定）</label>
+        <label class="chk"><input type="radio" name="capMode" value="person">配置した人の UPH × LH（配置ダッシュボードの工程のTPと同じ。Receive・Stow の少ない方・既定）</label>
+        <label class="chk"><input type="radio" name="capMode" value="target">IN 全員の LH × 目標UPH</label>
       </div>
       <div class="note" id="puNote"></div>
       <div class="sec-title">処理能力（IN 目標UPH）</div>
@@ -760,10 +760,10 @@ const S = {
   ],
   sel: null,
 };
-let CFG = { subsecOff: [], axS: null, axE: null, shift: "日勤", capMode: "target" };
+let CFG = { subsecOff: [], axS: null, axE: null, shift: "日勤", capMode: "person" };
 try { Object.assign(CFG, JSON.parse(localStorage.getItem(LS_KEY) || "{}")); } catch (e) {}
-// 2026-12：処理能力（TP）は配置ダッシュボードのサマリと同じ「目標UPH × LH」を既定にした（個人UPHは設定で選べる）
-if (!CFG.cmTarget) { CFG.capMode = "target"; CFG.cmTarget = 1; try { localStorage.setItem(LS_KEY, JSON.stringify(CFG)); } catch (e) {} }
+// 2026-12：処理能力（TP）は配置ダッシュボードの工程のTP（配置した人の UPH × LH）を時間ごとに分けたものを既定にする（目標UPH×LHは設定で選べる）
+if (!CFG.cmPerson) { CFG.capMode = "person"; CFG.cmPerson = 1; try { localStorage.setItem(LS_KEY, JSON.stringify(CFG)); } catch (e) {} }
 if (CFG.shift !== "日勤" && CFG.shift !== "夜勤") CFG.shift = "日勤";
 function saveCfg() { try { localStorage.setItem(LS_KEY, JSON.stringify(CFG)); } catch (e) {} }
 try { document.getElementById("shiftSel").value = CFG.shift; } catch (e) {}
@@ -2283,7 +2283,7 @@ function openSettings() {
   document.getElementById("uphDay").placeholder = (S.targetUPH.日勤 && S.targetUPH.日勤.in) || "未設定";
   document.getElementById("uphNight").placeholder = (S.targetUPH.夜勤 && S.targetUPH.夜勤.in) || "未設定";
   document.getElementById("uphNote").textContent = `空欄は配置ダッシュボードの目標UPH（IN）を使用：日勤 ${fmt(S.targetUPH.日勤.in)} / 夜勤 ${fmt(S.targetUPH.夜勤.in)}。入力するとこの日の計画にだけ保存されます。`;
-  document.querySelectorAll('input[name="capMode"]').forEach(x => x.checked = x.value === (CFG.capMode || "target"));
+  document.querySelectorAll('input[name="capMode"]').forEach(x => x.checked = x.value === (CFG.capMode || "person"));
   document.getElementById("puNote").textContent = PU.ok ? `個人のUPHを読込済み（${PU.people.length}名分）。目標UPHは「従来」を選んだときだけ使います。` : "個人のUPHをまだ読み込めていません（読み込めるまでは従来の計算になります）。";
   const subs = inSubsecs();
   document.getElementById("subsecBox").innerHTML = subs.length ? subs.map(s => `<label class="chk"><input type="checkbox" data-s="${esc(s)}" ${CFG.subsecOff.includes(s) ? "" : "checked"}>${esc(s)}</label>`).join("") : `<span class="note">IN工程が見つかりません</span>`;
