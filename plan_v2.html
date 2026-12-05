@@ -1849,7 +1849,8 @@ function popHTML(a) {
   const fixed = c.f && S.plan.assign[a.key] && S.plan.assign[a.key].bm;
   const lv = cl ? lvOf(cl) : "none";
   const tags = [fixed ? "バース固定" : "", ng ? (misuse ? "専用バース外" : "ルール外") : "", bp && bp.over ? (bp.why === "lim" ? "同時上限超え" : "バース不足") : "", c.t != null ? `時刻変更（予約 ${hmm(start0(a))}〜）` : ""].filter(Boolean);
-  return `<div class="pp-h ${lv}"><b>${esc(a.id)}</b><span>${c.f ? esc(c.f) + " " + esc((bp && bp.bay) || c.b || "") : "ドック外"}</span></div>
+  const fi = c.f ? floorIdx(c.f) : -1;   // 見出しの色はフロアの色（負荷の色は下の負荷の行で示す）
+  return `<div class="pp-h ${lv}" style="background:${fi >= 0 ? floorColor(fi) : "#7b8a9a"}"><b>${esc(a.id)}</b><span>${c.f ? esc(c.f) + " " + esc((bp && bp.bay) || c.b || "") : "ドック外"}</span></div>
     <div class="pp-c">${esc(a.code)} ${esc(a.cname)}</div>
     <div class="pp-t">${hmm(w.s)}〜${hmm(w.e)}（${dur(w.e - w.s)}）</div>
     <div class="pp-q"><span>P <b>${a.pallets == null ? "-" : fmt(a.pallets)}</b></span><span>C <b>${a.cartons == null ? "-" : fmt(a.cartons)}</b></span><span>U <b>${a.units == null ? "-" : fmt(a.units)}</b></span></div>
