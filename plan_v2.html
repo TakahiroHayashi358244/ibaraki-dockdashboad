@@ -440,20 +440,21 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmc.dpill.mvd::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;}
 .dmc.dpill.fx::before{content:"";position:absolute;left:50%;top:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:rgba(0,0,0,.45);}
 .dmc.dpill.ghost{transform:none;}
-.dmpop{position:fixed;z-index:1200;width:230px;background:#fff;border-radius:10px;box-shadow:0 8px 28px rgba(20,30,40,.28);font-size:12px;color:#1f2b38;overflow:hidden;pointer-events:none;}
-.dmpop .ph{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;color:#fff;background:#34c27f;}
-.dmpop .ph.warn{background:#d99a00;} .dmpop .ph.alert{background:#e04848;} .dmpop .ph.none{background:#7b8a9a;}
-.dmpop .ph b{font-size:13.5px;letter-spacing:.02em;font-variant-numeric:tabular-nums;}
-.dmpop .ph span{font-size:11.5px;font-weight:700;opacity:.95;}
-.dmpop .pc{padding:7px 10px 0;font-weight:700;}
-.dmpop .pt{padding:2px 10px 0;color:var(--sub);font-variant-numeric:tabular-nums;}
-.dmpop .pq{display:flex;gap:12px;padding:6px 10px;font-variant-numeric:tabular-nums;color:var(--sub);}
-.dmpop .pq b{color:#1f2b38;font-size:13px;}
-.dmpop .pl{margin:0 10px 8px;padding:5px 8px;border-radius:6px;background:#e9f8f0;font-size:11px;}
-.dmpop .pl.warn{background:#fff3cc;} .dmpop .pl.alert{background:#fde2e2;}
-.dmpop .pg{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 8px;}
-.dmpop .pg i{font-style:normal;font-size:10.5px;font-weight:700;background:#eef1f5;border-radius:5px;padding:1px 6px;}
-.dmpop .pn{padding:0 10px 8px;font-size:10.5px;color:#b35c00;}
+.dmpop{position:fixed;z-index:1200;width:210px;font-size:11.5px;background:#fff;border-radius:10px;box-shadow:0 8px 28px rgba(20,30,40,.28);color:#1f2b38;overflow:hidden;pointer-events:none;}
+.dmpop .pp-h{display:flex;justify-content:space-between;align-items:center;padding:5px 9px;color:#fff;background:#34c27f;}
+.dmpop .pp-h.warn{background:#d99a00;} .dmpop .pp-h.alert{background:#e04848;} .dmpop .pp-h.none{background:#7b8a9a;}
+.dmpop .pp-h b{font-size:12.5px;letter-spacing:.02em;font-variant-numeric:tabular-nums;}
+.dmpop .pp-h span{font-size:11.5px;font-weight:700;opacity:.95;}
+.dmpop .pp-c{padding:7px 10px 0;font-weight:700;}
+.dmpop .pp-t{padding:2px 10px 0;color:var(--sub);font-variant-numeric:tabular-nums;}
+.dmpop .pp-q{display:flex;gap:12px;padding:6px 10px;font-variant-numeric:tabular-nums;color:var(--sub);}
+.dmpop .pp-q b{color:#1f2b38;font-size:13px;}
+.dmpop .pp-l{margin:0 10px 8px;padding:5px 8px;border-radius:6px;background:#e9f8f0;font-size:11px;}
+.dmpop .pp-l.warn{background:#fff3cc;} .dmpop .pp-l.alert{background:#fde2e2;}
+.dmpop .pp-tg{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 8px;}
+.dmpop .pp-tg i{font-style:normal;font-size:10.5px;font-weight:700;background:#eef1f5;border-radius:5px;padding:1px 6px;}
+.dmpop .pp-n{padding:0 10px 8px;font-size:10.5px;color:#b35c00;}
+.dmpop .pp-tg,.dmpop .pp-h,.dmpop .pp-c,.dmpop .pp-t,.dmpop .pp-q,.dmpop .pp-l,.dmpop .pp-n{width:auto;height:auto;}
 </style>
 </head>
 <body>
@@ -1763,13 +1764,13 @@ function popHTML(a) {
   const fixed = c.f && S.plan.assign[a.key] && S.plan.assign[a.key].bm;
   const lv = cl ? (barLvl(cl) || "ok") : "none";
   const tags = [fixed ? "バース固定" : "", ng ? (misuse ? "専用バース外" : "ルール外") : "", bp && bp.over ? (bp.why === "lim" ? "同時上限超え" : "バース不足") : "", c.t != null ? `時刻変更（予約 ${hmm(start0(a))}〜）` : ""].filter(Boolean);
-  return `<div class="ph ${lv}"><b>${esc(a.id)}</b><span>${c.f ? esc(c.f) + " " + esc((bp && bp.bay) || c.b || "") : "ドック外"}</span></div>
-    <div class="pc">${esc(a.code)} ${esc(a.cname)}</div>
-    <div class="pt">${hmm(w.s)}〜${hmm(w.e)}（${dur(w.e - w.s)}）</div>
-    <div class="pq"><span>P <b>${a.pallets == null ? "-" : fmt(a.pallets)}</b></span><span>C <b>${a.cartons == null ? "-" : fmt(a.cartons)}</b></span><span>U <b>${a.units == null ? "-" : fmt(a.units)}</b></span></div>
-    ${cl ? `<div class="pl ${lv}">${esc(c.f)} ${hl(c.h)} の負荷 <b>${lmPct(cl) || "0%"}</b>（能力 ${fmt(cl.cap)}U・残 ${fmt(cl.backlog)}U）</div>` : ""}
-    ${tags.length ? `<div class="pg">${tags.map(t => `<i>${esc(t)}</i>`).join("")}</div>` : ""}
-    ${c.t != null ? `<div class="pn">ダブルクリックで予約時刻に戻す</div>` : ""}`;
+  return `<div class="pp-h ${lv}"><b>${esc(a.id)}</b><span>${c.f ? esc(c.f) + " " + esc((bp && bp.bay) || c.b || "") : "ドック外"}</span></div>
+    <div class="pp-c">${esc(a.code)} ${esc(a.cname)}</div>
+    <div class="pp-t">${hmm(w.s)}〜${hmm(w.e)}（${dur(w.e - w.s)}）</div>
+    <div class="pp-q"><span>P <b>${a.pallets == null ? "-" : fmt(a.pallets)}</b></span><span>C <b>${a.cartons == null ? "-" : fmt(a.cartons)}</b></span><span>U <b>${a.units == null ? "-" : fmt(a.units)}</b></span></div>
+    ${cl ? `<div class="pp-l ${lv}">${esc(c.f)} ${hl(c.h)} の負荷 <b>${lmPct(cl) || "0%"}</b>（能力 ${fmt(cl.cap)}U・残 ${fmt(cl.backlog)}U）</div>` : ""}
+    ${tags.length ? `<div class="pp-tg">${tags.map(t => `<i>${esc(t)}</i>`).join("")}</div>` : ""}
+    ${c.t != null ? `<div class="pp-n">ダブルクリックで予約時刻に戻す</div>` : ""}`;
 }
 function popHide() { const p = document.getElementById("dmPop"); if (p) p.hidden = true; }
 document.addEventListener("mouseover", e => {
