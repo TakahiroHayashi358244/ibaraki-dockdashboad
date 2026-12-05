@@ -1336,7 +1336,17 @@ function render() {
   }
   if (CFG.fit === false && zoomOf() < FITW) { CFG.zoom = FITW; }
   const z = CFG.fit !== false ? FIT_Z : zoomOf();
-  if (root) root.style.zoom = z;
+  if (root) {
+    root.style.minWidth = "0";   // 「画面幅いっぱい」は拡大のときにはみ出す原因になるので外す
+    root.style.zoom = z;
+    // 縦のスクロールバーが出て横幅が減ったときなど、まだはみ出していれば合わせ直す
+    if (CFG.fit !== false) {
+      for (let k = 0; k < 2 && wrap.scrollWidth > wrap.clientWidth + 1; k++) {
+        FITW = Math.max(0.3, FITW * (wrap.clientWidth - 4) / wrap.scrollWidth); FIT_Z = FITW; root.style.zoom = FIT_Z;
+      }
+      const zv2 = document.getElementById("zoomVal"); if (zv2) zv2.textContent = "幅合わせ";
+    }
+  }
   const zv = document.getElementById("zoomVal");
   zv.textContent = CFG.fit !== false ? "幅合わせ" : Math.round(z * 100) + "%";
   zv.title = CFG.fit !== false ? "画面の幅に合わせて表示中（−／＋で倍率を固定）" : "クリックで画面の幅に合わせる";
