@@ -485,6 +485,20 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmall .tcol .lm i{font-size:8px;}
 .hc-src.click{cursor:pointer;}
 .hc-src.click:hover{filter:brightness(.95);}
+
+/* ===== 4段階の色：緑＝処理可能／黄＝次の1時間で解消／ピンク＝LH不足／赤＝LHゼロ ===== */
+.tcol .lm.v-ok{background:#e3f4e8;} .tcol .lm.v-ok b{color:#1f8a52;}
+.tcol .lm.v-warn{background:#fff3cc;} .tcol .lm.v-warn b{color:#9a7400;}
+.tcol .lm.v-short{background:#ffe0e6;} .tcol .lm.v-short b{color:#d0314f;}
+.tcol .lm.v-zero{background:#d32f2f;} .tcol .lm.v-zero b,.tcol .lm.v-zero i,.tcol .lm.v-zero span{color:#fff!important;}
+.tcol .lm.v-short span{display:block;} .tcol .lm.v-warn span{display:block;}
+.dmc.dpill.lv-ok{background:#34c27f;}
+.dmc.dpill.lv-warn{background:#f5b400;}
+.dmc.dpill.lv-short{background:#ff9aa8;}
+.dmc.dpill.lv-zero{background:#d32f2f;}
+.dmpop .pp-h.ok{background:#34c27f;} .dmpop .pp-h.warn{background:#d99a00;} .dmpop .pp-h.short{background:#f07a8e;} .dmpop .pp-h.zero{background:#c62828;}
+.dmpop .pp-l.ok{background:#e9f8f0;} .dmpop .pp-l.warn{background:#fff3cc;} .dmpop .pp-l.short{background:#ffe0e6;} .dmpop .pp-l.zero{background:#fbd0d0;}
+.dmc.dmx.lv-short{border:2px solid #ff7a90;} .dmc.dmx.lv-zero{border:2px solid #d32f2f;}
 </style>
 </head>
 <body>
@@ -1345,7 +1359,7 @@ function lmHTML(R, H) {
     const x = DM.TIMEW + DM.TOTW + i * DM.LMW;
     H.forEach(hh => {
       const c = R.F[f.name].cells[hh];
-      h += `<div class="lm ${barLvl(c)}" data-f="${esc(f.name)}" data-h="${hh}" style="left:${x}px;width:${DM.LMW}px;top:${dmY(hh * 60)}px;height:${DM.ROW * 4}px" title="${esc(lmTip(f.name, hh, c))}">${lmInner(c)}</div>`;
+      h += `<div class="lm v-${lvOf(c)}" data-f="${esc(f.name)}" data-h="${hh}" style="left:${x}px;width:${DM.LMW}px;top:${dmY(hh * 60)}px;height:${DM.ROW * 4}px" title="${esc(lmTip(f.name, hh, c))}">${lmInner(c)}</div>`;
     });
   });
   return h;
@@ -1357,7 +1371,7 @@ function lmShow(R2) {
     const c = R2.F[f] && R2.F[f].cells[h]; if (!c) return;
     const o = LAST.F[f].cells[h];
     const ch = Math.round((o.ratio || 0) * 100) !== Math.round((c.ratio || 0) * 100);
-    el.className = `lm ${barLvl(c)}${ch ? " chg" : ""}`;
+    el.className = `lm v-${lvOf(c)}${ch ? " chg" : ""}`;
     el.innerHTML = lmInner(c);
   });
 }
@@ -1376,7 +1390,7 @@ function dmCard(a, x, w, bp, R) {
     + (moved ? `<span class="tg mv rst" data-rst="${esc(a.key)}" title="クリックで予約時刻（${hmm(start0(a))}）に戻す">時刻変更 ↺</span>` : "");
   const tip = `${a.id}\n${a.carrier}\n${hmm(win.s)}〜${hmm(win.e)}${moved ? `（予約 ${hmm(start0(a))}〜）` : ""}\n${a.units == null ? "Units -" : fmt(a.units) + " Units"}${a.pallets != null ? " / " + fmt(a.pallets) + "P" : ""}${a.cartons != null ? " / " + fmt(a.cartons) + "C" : ""}${c.b ? `\nバース ${c.b}` : ""}`;
   if (isAll()) {   // 全体：30分＝丸、長い便は縦に長い丸。色はその時間の処理能力（緑・黄・赤）。詳細はカーソルを合わせて出す
-    const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? (barLvl(cl) || "ok") : "none";
+    const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? lvOf(cl) : "none";
     const d = Math.max(10, Math.min(w - 4, DM.ROW * 2 - 2));            // 丸の直径＝30分の高さ（列の幅に収まる大きさ）
     const hgt = Math.max(d, y1 - y0 - 2);
     return `<div class="dmc dpill lv-${lvc}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}${fixed ? " fx" : ""}" data-k="${esc(a.key)}"
@@ -1387,8 +1401,8 @@ function dmCard(a, x, w, bp, R) {
       + (ng ? `<i class="mk ng" title="${misuse ? "専用バースに対象外の便" : "ルール外"}">${misuse ? "専" : "外"}</i>` : "")
       + (over ? `<i class="mk ng" title="${bp.why === "lim" ? "同時着車の上限を超えています" : "バースが足りません"}">不足</i>` : "")
       + (moved ? `<i class="mk mv rst" data-rst="${esc(a.key)}" title="時刻変更（予約 ${hmm(start0(a))}）。クリックで予約時刻に戻す">↺</i>` : "");
-    const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? barLvl(cl) : "";
-    return `<div class="dmc dmx ${dmState(a)}${lvc === "alert" ? " lv-alert" : lvc === "warn" ? " lv-warn" : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
+    const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? lvOf(cl) : "";
+    return `<div class="dmc dmx ${dmState(a)}${lvc && lvc !== "ok" ? " lv-" + lvc : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
       style="left:${x + 1}px;top:${y0 + 1}px;width:${w - 2}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(tip)}">
       <div class="x1"><b>${esc(a.id)}</b>${mk ? `<span class="mks">${mk}</span>` : ""}</div>
       <div class="x2">${esc(a.code)}${a.code ? " " : ""}${esc(a.cname)}</div>
@@ -1549,6 +1563,17 @@ function cardTip(a) { return `${a.id}\n${a.carrier}\n${a.units == null ? "Units 
 let rsT = null; window.addEventListener("resize", () => { clearTimeout(rsT); rsT = setTimeout(() => { if (S.appts.length) render(); }, 200); });
 // セル上部：人員・能力と処理可能バー（前時間の持越＋着車 ÷ 能力）
 function barLvl(c) { return c.lvl || (c.load > 0 ? "ok" : ""); }
+// 負荷の一覧・丸のカードの色（4段階）
+//  zero  = 赤：LH 0（人がいない）
+//  short = ピンク：LH不足（能力を超えて、次の1時間でも残る。人はいるが能力0＝Receive・Stowの片方がいない も含む）
+//  warn  = 黄：残が出るが、次の1時間で解消できる
+//  ok    = 緑：時間内に処理できる
+function lvOf(c) {
+  if (!c || !(c.lh > 0)) return "zero";
+  if (!(c.cap > 0)) return "short";
+  const l = barLvl(c);
+  return l === "alert" ? "short" : l === "warn" ? "warn" : "ok";
+}
 // 個人UPHのときの Receive・Stow の内訳（フロア見出し・吹き出し用）
 function rsTxt(t) {
   if (!usePU()) return "";
@@ -1588,7 +1613,7 @@ function renderStats(R) {
   if (ngN) h += `<span class="stat alert">ルール外<b>${ngN}</b>台</span>`;
   if (!i.total) h += `<span class="stat alert">配置ロスター未取得</span>`;
   h += `<span class="stat">CSV<b style="font-size:12px">${M ? esc(M.name || "（名前なし）") : "なし"}</b></span>`;
-  h += `<span class="legend"><span><i style="background:var(--ok)"></i>処理可能</span><span><i style="background:var(--warn)"></i>次の1時間で解消</span><span><i style="background:var(--alert)"></i>能力不足</span></span>`;
+  h += `<span class="legend"><span><i style="background:#34c27f"></i>処理可能</span><span><i style="background:#f5b400"></i>次の1時間で解消</span><span><i style="background:#ff9aa8"></i>LH不足</span><span><i style="background:#d32f2f"></i>LHゼロ</span></span>`;
   document.getElementById("stats").innerHTML = h;
 }
 
@@ -1806,7 +1831,7 @@ function popHTML(a) {
   const misuse = c.f && c.b && reservedBays().has(c.b) && ev.bay[c.f] !== c.b;
   const ng = c.f && !isManual(a) && (!ev.allowed.includes(c.f) || misuse);
   const fixed = c.f && S.plan.assign[a.key] && S.plan.assign[a.key].bm;
-  const lv = cl ? (barLvl(cl) || "ok") : "none";
+  const lv = cl ? lvOf(cl) : "none";
   const tags = [fixed ? "バース固定" : "", ng ? (misuse ? "専用バース外" : "ルール外") : "", bp && bp.over ? (bp.why === "lim" ? "同時上限超え" : "バース不足") : "", c.t != null ? `時刻変更（予約 ${hmm(start0(a))}〜）` : ""].filter(Boolean);
   return `<div class="pp-h ${lv}"><b>${esc(a.id)}</b><span>${c.f ? esc(c.f) + " " + esc((bp && bp.bay) || c.b || "") : "ドック外"}</span></div>
     <div class="pp-c">${esc(a.code)} ${esc(a.cname)}</div>
