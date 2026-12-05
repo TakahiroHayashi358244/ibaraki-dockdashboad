@@ -526,6 +526,11 @@ header .hstats .stat{padding:3px 8px;font-size:11px;border-radius:6px;}
 header .hstats .stat b{font-size:12.5px;}
 header .hstats .legend{margin-left:6px;font-size:10px;gap:7px;}
 header .hstats .legend i{width:10px;height:10px;}
+/* 負荷の一覧の見出し：フロア名の上に1日のTP */
+.dmh .corner .lmh{position:relative;overflow:visible!important;}
+.dmh .corner .lmh::before{content:"TP " attr(data-tp);position:absolute;left:0;right:0;bottom:100%;margin-bottom:2px;font-size:9px;font-weight:700;color:#e6edf3;text-align:center;white-space:nowrap;letter-spacing:-.2px;}
+.dmh .corner .lmh[data-tp="0"]::before{color:#7d8b99;}
+.dm:not(.dmlook) .dmh .corner .lmh::before{color:#1f2b38;}
 </style>
 </head>
 <body>
@@ -1574,7 +1579,7 @@ function dmHTML(R, availW) {
     cd += dmCard(a, col.x, col.w, bp, R);
   });
   return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}${isAll() ? " dmall" : ""}" style="width:${LW + L.W}px">
-    <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px">台<br>U</span>${S.floors.map((f, i) => `<span class="lmh${(CFG.hideF || []).includes(f.name) ? " hid" : ""}" style="width:${DM.LMW}px;--fc:${floorColor(i)}" title="${esc(f.name)}の時間ごとの負荷（前時間の持越＋着車 ÷ 能力）。カードをここへ落とすと${esc(f.name)}の空いているバースへ">${esc(f.name)}</span>`).join("")}</div>
+    <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px">台<br>U</span>${S.floors.map((f, i) => `<span class="lmh${(CFG.hideF || []).includes(f.name) ? " hid" : ""}" style="width:${DM.LMW}px;--fc:${floorColor(i)}" data-tp="${fmt(Math.round(R.F[f.name].tot.cap || 0))}" title="${esc(f.name)}の時間ごとの負荷（前時間の持越＋着車 ÷ 能力）。カードをここへ落とすと${esc(f.name)}の空いているバースへ">${esc(f.name)}</span>`).join("")}</div>
       <div class="area" style="width:${L.W}px">${hd}</div></div>
     <div class="dmb"><div class="tcol" style="width:${LW}px;height:${BH}px;--tw:${DM.TIMEW}px">${tl}</div>
       <div class="area" id="dmArea" style="width:${L.W}px;height:${BH}px;--row:${DM.ROW}px">${bg}${nmHTML}${cd}<div class="dmprev" id="dmPrev" hidden></div></div></div>
@@ -1662,7 +1667,7 @@ function barLvl(c) { return c.lvl || (c.load > 0 ? "ok" : ""); }
 //  warn  = 黄：残が出るが、次の1時間で解消できる
 //  ok    = 緑：時間内に処理できる
 function lvOf(c) {
-  if (!c || !(c.lh > 0)) return c && c.load > 0 ? "zero" : "idle";   // LH 0：着車（持越も）がなければ薄いグレー
+  if (!c || !(c.lh > 0)) return c && (c.load > 0 || (c.trucks && c.trucks.length)) ? "zero" : "idle";   // LH 0：着車（0Uの便も含む）・持越がなければ薄いグレー
   if (!(c.cap > 0)) return "short";
   const l = barLvl(c);
   return l === "alert" ? "short" : l === "warn" ? "warn" : "ok";
