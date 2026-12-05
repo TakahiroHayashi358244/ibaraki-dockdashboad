@@ -1280,8 +1280,8 @@ const hcLabel = k => { if (!k) return ""; const [y, m, d] = k.split("-").map(Num
 function pickHC() {
   const cd = HC.curDate || planToday();
   const later = !!S.date && S.date > cd;
-  // 翌日の計画でも、既定は「今の配置（当日の配置ダッシュボード）」でLHを出す。チップを押すと翌日分の配置に切り替え
-  const useNext = later && CFG.hcNext === true;
+  // 翌日の計画は、既定でその日（翌日分）の配置でLHを出す。チップを押すと今の配置（当日）での計算に切り替え
+  const useNext = later && CFG.hcNext !== false;
   const o = useNext ? HC.nxt : HC.cur;
   S.roster = o.roster; S.custom = o.custom; S.layout = o.layout; S.floorMove = o.floorMove;
   const el = document.getElementById("hcSrc"); if (!el) return;
