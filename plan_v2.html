@@ -533,6 +533,9 @@ header .hstats .legend i{width:10px;height:10px;}
 .dm:not(.dmlook) .dmh .corner .lmh::before{color:#1f2b38;}
 .dmh .corner .tpd{position:absolute;right:2px;bottom:calc(100% + 2px);font-style:normal;font-size:8.5px;color:#aeb9c5;white-space:nowrap;}
 .dm:not(.dmlook) .dmh .corner .tpd{color:#697a8c;}
+.tcol .lm{justify-content:center!important;padding-top:0!important;}
+.tcol .lm i{font-size:9px;}
+.dmall .tcol .lm i{font-size:8.5px;}
 </style>
 </head>
 <body>
@@ -1445,7 +1448,7 @@ function lmTip(f, h, c) {
 }
 // 負荷の一覧のマスの中身：負荷％・保有LH・可能TP（その時間に処理できるU数）・残
 function lmInner(c) {
-  return `<b>${lmPct(c) || "0%"}</b><i>LH ${fmt1(c.lh)}</i><i>TP ${fmt(c.cap)}</i>${c.backlog > 0 ? `<span>残${fmt(c.backlog)}</span>` : ""}`;
+  return `<i>LH ${fmt1(c.lh)}</i><i>TP ${fmt(c.cap)}</i>${c.backlog > 0 ? `<span>残${fmt(c.backlog)}</span>` : ""}`;   // ％は出さず、色で示す
 }
 function lmHTML(R, H) {
   let h = "";
