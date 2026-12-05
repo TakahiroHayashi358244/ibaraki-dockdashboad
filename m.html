@@ -2291,7 +2291,8 @@ function pkBuild(cols) {
       const dn = (DN[f] || {})[z] || 0; if (dn && C.od) { C.dn = Math.min(dn, Math.max(0, C.od - C.as)); C.od -= C.dn; }
       C.as = Math.min(C.as, C.od); C.un = Math.max(0, C.od - C.as);
       // NonPick（Pick できない）：Rodeo の残りのビンの区分が NonPick（2）のもの
-      if (C.od && PK.bins && PK.bins.items) { const fn = f.replace("F", ""), zk = "p" + fn + "-" + z.toLowerCase();
+      if (C.od && PK.npz) C.np = pkArr(PK.npz.items).map(pkArr).filter(x => x[1] === f && x[2] === z && cKey(Number(x[0]) || 0)).reduce((s2, x) => s2 + (Number(x[4]) || 0), 0);
+      else if (C.od && PK.bins && PK.bins.items) { const fn = f.replace("F", ""), zk = "p" + fn + "-" + z.toLowerCase();
         C.np = pkArr(PK.bins.items).map(pkArr).filter(x => Number(x[4]) === 2 && (String(x[1]).match(/^P-(\d+)-/i) || [])[1] === fn && pkKey(x[2]) === zk && cKey(Number(x[0]) || 0)).reduce((s2, x) => s2 + (Number(x[3]) || 1), 0); }
       C.np = C.np || 0;
       // Pick できる数（NonPick を除く）。NonPick は付与されないので未付与の一部
@@ -2359,7 +2360,7 @@ function pkOpen(id) { PK.open[id] = !PK.open[id]; render(); }
 function pkLocsOf(u) { const m = {}; pkArr(PK.live && PK.live.sc).forEach(r => { if (r.u !== u || !r.f || !r.z) return; const k = r.f + "-" + String(r.z).toUpperCase(); m[k] = (m[k] || 0) + (r.q || 0); }); return Object.keys(m).sort((a, b) => m[b] - m[a]); }
 function pkLocs(u, cur) { const L = pkLocsOf(u); return L.length ? `<span class="pk-lc">${L.slice(0, 4).map(k => `<em class="${k === cur ? "cur" : ""}">${esc(k)}</em>`).join("")}${L.length > 4 ? `<em>+${L.length - 4}</em>` : ""}</span>` : ""; }
 // 上のタイルを押したとき：全フロアの付与済み・未付与の一覧（PC 版と同じ考え方。選んでいる CPT のまま）
-function pkOv(on) { PK.ov = on; if (!on) { const o = document.getElementById("pkOvEl"); if (o) o.remove(); } render(); }
+function pkOv(on) { PK.ov = on; pkSubs(); if (!on) { const o = document.getElementById("pkOvEl"); if (o) o.remove(); } render(); }
 // 一覧は画面のいちばん上（ヘッダーより前）に出す。開いたまま更新されてもスクロール位置を保つ
 function pkOvShow(F, cols) {
   let o = document.getElementById("pkOvEl");
@@ -2425,12 +2426,13 @@ function normLive(v){
   if (!o.scb && o.pl) { const m = {}; Object.values(o.pl).forEach(L => arr(L).forEach(x0 => { const x = arr(x0), k = x[0] + "|" + x[1]; (m[k] = m[k] || {b: x[0], t: Number(x[1]) || 0, q: 0}).q += Number(x[2]) || 0; })); o.scb = Object.values(m); }
   return o;
 }
-const PKS = { order: "pick,pack,order", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack", rodeoBins: "pick,pack", pickDone: "pick" }, pkOnNow = {};
+const PKS = { order: "pick,pack,order", pickLive: "pick,pack", pickElig: "pick", rodeoTotes: "pack", rodeoBins: "pick,pack", rodeoNpz: "pick,pack", pickDone: "pick" }, pkOnNow = {};
 function pkSubs() {
   if (!PK.ready) return;
-  const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins", pickDone: "pickDone" };
-  const set = { order: v => { PK.order = v; odSrc(); }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, pickDone: v => { PK.done = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; } };
-  Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view), ref = db.ref(key[k]);
+  const db = firebase.database(), key = { order: "rodeoOrder", pickLive: "pickLive", pickElig: "pickElig", rodeoTotes: "rodeoTotes", rodeoBins: "rodeoBins", rodeoNpz: "rodeoNpz", pickDone: "pickDone" };
+  const set = { order: v => { PK.order = v; odSrc(); }, pickLive: v => { PK.live = normLive(v); }, pickElig: v => { PK.elig = v; }, pickDone: v => { PK.done = v; }, rodeoTotes: v => { PK.totes = v; }, rodeoBins: v => { PK.bins = v; }, rodeoNpz: v => { const had = !!PK.npz; PK.npz = v && v.items ? v : null; if (!had && PK.npz) setTimeout(pkSubs, 0); } };
+  // ビンの一覧（rodeoBins）は、全フロアの一覧を開いているときか、マスタPCがまだ集計（rodeoNpz・sheetsync-35）を送っていないときだけ
+  Object.entries(PKS).forEach(([k, vs]) => { const want = vs.split(",").includes(view) && (k !== "rodeoBins" || PK.ov || !PK.npz), ref = db.ref(key[k]);
     if (want && !pkOnNow[k]) { pkOnNow[k] = true; ref.on("value", s => { set[k](s.val()); render(); }); }
     else if (!want && pkOnNow[k]) { pkOnNow[k] = false; ref.off(); } });
 }
