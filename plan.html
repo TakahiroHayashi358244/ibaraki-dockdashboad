@@ -299,6 +299,7 @@ header .zoom-ctl .zval{min-width:40px;font-size:11.5px;}
     <button class="btn" onclick="document.getElementById('csvFile').click()">CSV読込</button>
     <span class="save-st" id="saveSt"></span>
     <span class="sp"></span>
+    <button class="btn" onclick="exportPast()" title="過去の便・着車プラン・ドアの記録を期間を選んで CSV に書き出す（振り返りの分析用）">過去分を書き出す</button>
     <button class="btn" onclick="openRules()">ルール</button>
     <button class="btn" onclick="autoAssign()">自動割当</button>
     <button class="btn" onclick="toggleSummary()">サマリ</button>
@@ -623,6 +624,61 @@ function nextStale() {
   if (!MD.has(M)) MD.set(M, masterDate(M));
   const d = MD.get(M); return !d || d <= planToday();
 }
+// ---- 過去分の保管（2026-12-05）----
+//   ドアの状態は7日、着車プランは30日、取込済みのCSV（planMasters）は7日より前を、dock/archive/ に移す（消さない）
+//   画面は dock/archive を読まないので、開くたびに読む量が増えなくなる。振り返りは「過去分を書き出す」で CSV にする
+//   1日1回だけ（その日に最初に着車プランを開いた PC が dock/archive/lastRun を取って実行）
+const ARC = DOCK_ROOT + "/archive";
+const ymOf = ms => { const d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+let arcDone = false, doorLoaded = false;
+function archiveOld() {
+  if (arcDone || !fbDB || !gotSaved || !doorLoaded) return; arcDone = true;   // ドアの状態と取込済みCSVの両方が届いてから
+  const today = ymd(new Date());
+  fbDB.ref(ARC + "/lastRun").transaction(v => (v === today ? undefined : today), async (err, ok) => {
+    if (err || !ok) return;
+    try {
+      const now = Date.now(), up = {}, lim7 = ymd(new Date(now - 7 * 86400000)), lim30 = ymd(new Date(now - 30 * 86400000));
+      Object.entries(S.doorNow || {}).forEach(([k, v]) => { if (v && v.at && now - v.at > 7 * 86400000) { up[ARC + "/doorState/" + ymOf(v.at) + "/" + k] = v; up[DOCK_ROOT + "/doorState/" + k] = null; } });
+      Object.entries(S.masters.saved || {}).forEach(([d, v]) => { if (d < lim7 && v) { up[ARC + "/planMasters/" + d] = v; up[DOCK_ROOT + "/planMasters/" + d] = null; } });
+      const old = (await fbDB.ref(DOCK_ROOT + "/plans").orderByKey().endAt(lim30).limitToFirst(40).once("value")).val() || {};
+      Object.entries(old).forEach(([d, v]) => { if (d < lim30 && v) { up[ARC + "/plans/" + d] = v; up[DOCK_ROOT + "/plans/" + d] = null; } });
+      if (Object.keys(up).length) await fbDB.ref().update(up);   // 移す（写す＋元を消す）を1回でまとめて行う。途中で失敗したら何も変わらない
+    } catch (e) { console.warn("過去分の保管に失敗", e); }
+  });
+}
+// 過去分を書き出す：期間の便ごとに、CSV の中身（便・運送会社・予定・個数など）＋着車プラン（フロア・バース・時刻）＋ドアの記録を1行にする
+async function exportPast() {
+  const to0 = ymd(new Date()), from0 = ymd(new Date(Date.now() - 30 * 86400000));
+  const from = prompt("書き出す期間の始め（YYYY-MM-DD）", from0); if (!from) return;
+  const to = prompt("書き出す期間の終わり（YYYY-MM-DD）", to0); if (!to) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) { toast("日付の形が違います"); return; }
+  toast("読み込み中…");
+  try {
+    const rng = (ref) => ref.orderByKey().startAt(from).endAt(to).once("value").then(s => s.val() || {});
+    const [pm1, pm2, pl1, pl2] = await Promise.all([rng(fbDB.ref(ARC + "/planMasters")), rng(fbDB.ref(DOCK_ROOT + "/planMasters")), rng(fbDB.ref(ARC + "/plans")), rng(fbDB.ref(DOCK_ROOT + "/plans"))]);
+    const PM = Object.assign({}, pm1, pm2), PL = Object.assign({}, pl1, pl2);
+    // ドアの記録：期間にかかる月の保管分＋今の分
+    const months = []; { const d = new Date(from + "T00:00:00"); d.setDate(1); const e = new Date(to + "T00:00:00"); while (d <= e) { months.push(ymOf(d.getTime())); d.setMonth(d.getMonth() + 1); } }
+    const DS = Object.assign({}, ...(await Promise.all(months.map(m => fbDB.ref(ARC + "/doorState/" + m).once("value").then(s => s.val() || {})))), S.doorNow || {});
+    const pick = ["Load Type", "Type", "Carrier", "Schedule Date", "Expected Arrival Date", "Status", "Pallets", "Cartons", "Units", "Dock", "Trailer Id", "Freight Type", "Arrival Date", "CheckIn Date", "Closed Date"];
+    const head = ["日付", "Appointment Id"].concat(pick, ["計画フロア", "計画バース", "計画時刻", "ドア", "ドア記録時刻", "ドア記録元"]);
+    const q = v => { const t = String(v == null ? "" : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const fmt = ms => { if (!ms) return ""; const d = new Date(ms); return ymd(d) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    const lines = [head.map(q).join(",")];
+    Object.keys(Object.assign({}, PM, PL)).sort().forEach(d => {
+      const M = PM[d] || {}, H = Array.isArray(M.headers) ? M.headers : Object.values(M.headers || {}), R = (Array.isArray(M.rows) ? M.rows : Object.values(M.rows || {})).map(r => Array.isArray(r) ? r : Object.values(r || {}));
+      const iId = H.indexOf("Appointment Id"), ix = pick.map(h => H.indexOf(h)), A = (PL[d] && PL[d].assign) || {}, BY = (PL[d] && PL[d].bays) || {};
+      const ids = new Set(R.map(r => String(r[iId] || "")).filter(Boolean).concat(Object.keys(A)));
+      ids.forEach(id => {
+        const r = R.find(x => String(x[iId]) === id) || [], a = A[id] || {}, ds = DS[id] || {};
+        lines.push([d, id].concat(ix.map(i => (i >= 0 ? r[i] : "")), [a.f || "", BY[id] || a.b || "", a.h != null ? a.h + ":00" : "", ds.door || "", fmt(ds.at), ds.by || ""]).map(q).join(","));
+      });
+    });
+    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" }), u = URL.createObjectURL(blob), el = document.createElement("a");
+    el.href = u; el.download = `着車プラン_過去分_${from}_${to}.csv`; document.body.appendChild(el); el.click(); setTimeout(() => { URL.revokeObjectURL(u); el.remove(); }, 2000);
+    toast(`${lines.length - 1}便を書き出しました`);
+  } catch (e) { toast("書き出しに失敗: " + (e.message || e)); }
+}
 let gotSaved = false;
 function archiveMaster(M) {
   if (!fbDB || !M || !gotSaved) return;
@@ -631,8 +687,7 @@ function archiveMaster(M) {
   if (cur && (cur.savedAt || 0) >= (M.savedAt || 0)) return;   // 保存済みのほうが新しい（同じ）
   fbDB.ref(DOCK_ROOT + "/planMasters/" + d).set({ headers: M.headers, rows: M.rows, name: M.name || "", savedAt: M.savedAt || Date.now(), date: d })
     .catch(e => showMsg("当日分の保存に失敗: " + (e.message || e)));
-  const lim = ymd(new Date(Date.now() - 7 * 86400000));
-  Object.keys(S.masters.saved).filter(k => k < lim).forEach(k => fbDB.ref(DOCK_ROOT + "/planMasters/" + k).remove().catch(() => {}));
+  // 7日より前は archiveOld() が保管庫（dock/archive/planMasters）へ移す（消さない）
 }
 // 当日（off=0）など保存済みの日を表示
 function showSavedDay(off) {
@@ -2216,12 +2271,12 @@ function setupDB() {
     rebuildAppts(true); } };
   listen(dock.child("nextMaster"), "dock/nextMaster", s => { S.masters.next = normalizeMaster(s.val()); gotNext = true; archiveMaster(S.masters.next); if (S.date && S.src === "next") rebuildAppts(false); else first(); });
   listen(dock.child("planMasters"), "dock/planMasters", s => {
-    S.masters.saved = s.val() || {}; gotSaved = true;
+    S.masters.saved = s.val() || {}; gotSaved = true; setTimeout(archiveOld, 3000);
     archiveMaster(S.masters.next);   // いま入っている翌日分CSV（＝当日になった分）も保存しておく
     if (S.date && S.src === "saved") rebuildAppts(false); else if (S.date) markDseg(); else first();
   });
   listen(dock.child("master"), "dock/master", s => { S.masters.current = normalizeMaster(s.val()); gotCur = true; if (S.date && S.src === "current") rebuildAppts(false); else first(); });
-  listen(dock.child("doorState"), "dock/doorState", s => { S.doorNow = s.val() || {}; if (document.getElementById("dpModal").classList.contains("show") && !dpList.some(x => x.key)) { dpList = doorDiff().map(x => ({ ...x, key: null, sel: false })); renderDoorTab(); } });
+  listen(dock.child("doorState"), "dock/doorState", s => { S.doorNow = s.val() || {}; doorLoaded = true; setTimeout(archiveOld, 3000); if (document.getElementById("dpModal").classList.contains("show") && !dpList.some(x => x.key)) { dpList = doorDiff().map(x => ({ ...x, key: null, sel: false })); renderDoorTab(); } });
   listen(dock.child("doorOptions"), "dock/doorOptions", s => { const v = s.val() || {};
     S.doorOptsRaw = { list: Array.isArray(v.list) ? v.list.map(String) : [], at: v.at || 0, by: v.by || "" }; applyDoorOpts(); });
   listen(dock.child("settings"), "dock/settings", s => { const v = s.val() || {}; idxCode = String((v.idxRev && v.idxRev.code) || ""); });
