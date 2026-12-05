@@ -519,6 +519,13 @@ body.dragmode .tcol .lm{cursor:copy;}
 .nmc .nmr .tm{font-size:8.5px;color:#8796a5;flex:none;}
 .nmc .nme{font-size:10px;color:#b3bcc6;}
 body.dragmode .nmc{pointer-events:none;}
+
+/* 集計を上部のボタンの行へ */
+header .hstats{display:inline-flex;flex-wrap:wrap;gap:5px;padding:0;background:transparent;border:0;align-items:center;}
+header .hstats .stat{padding:3px 8px;font-size:11px;border-radius:6px;}
+header .hstats .stat b{font-size:12.5px;}
+header .hstats .legend{margin-left:6px;font-size:10px;gap:7px;}
+header .hstats .legend i{width:10px;height:10px;}
 </style>
 </head>
 <body>
@@ -548,7 +555,7 @@ body.dragmode .nmc{pointer-events:none;}
     <button class="btn" onclick="openDoorPush()" title="計画のバースをドックマスタのDock Door Numberへ反映">ドック反映</button>
     <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／全体＝全フロア・全時間を1画面に収めて動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="all" onclick="setDmView('all')">全体</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="フロアだけでカードを動かし、各フロアの配置（個人名）と見比べる">配置</button></span>
     <span class="dseg" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
-    <span class="dseg flsel" id="flSel" title="表示するフロア（押すと表示／非表示）"></span>
+    <span class="stats hstats" id="stats"></span>
     <span class="zoom-ctl" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
     <button class="btn danger" onclick="clearAssign()">割当解除</button>
     <button class="btn primary" onclick="makePDF()">PDF作成</button>
@@ -557,7 +564,7 @@ body.dragmode .nmc{pointer-events:none;}
   </header>
   <div class="test-bar">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません<button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
-  <div class="stats" id="stats"></div>
+
   <div class="grid-wrap" id="gridWrap"><div class="empty">読込中…</div></div>
 </div>
 
@@ -1334,6 +1341,7 @@ const DM = { ROW: 20, COLW: 110, UNW: 110, CAPW: 38, TIMEW: 44, TOTW: 46, HEAD1:
 const DM_FULL = { ROW: 20, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 44 };
 const DM_ALL  = { ROW: 12, TIMEW: 36, TOTW: 38, HEAD1: 30, HEAD2: 16, MINW: 18, MAXW: 64, LMW: 40 };
 // 「配置」＝全体と同じ大きさで、バースの列をなくしてフロアの枠だけにし、空いた幅に各フロアの配置（個人名）を出す
+CFG.hideF = [];   // フロアの絞り込みはやめた（ボタンなし）
 const isHaichi = () => CFG.dmView === "haichi";
 const isAll = () => CFG.dmView === "all" || isHaichi();
 function setDmView(v) { CFG.dmView = ["all", "haichi"].includes(v) ? v : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
@@ -1691,13 +1699,11 @@ function renderStats(R) {
     <span class="stat">IN LH<b>${fmt1(tlh)}</b></span>
     <span class="stat">能力<b>${fmt(tcap)}</b>U</span>
     <span class="stat ${noUph ? "alert" : ""}" title="フロア別に設定した場合はその加重平均。設定値は 日勤 ${fmt(uphOf("日勤"))} / 夜勤 ${fmt(uphOf("夜勤"))}">UPH<b>${fmt(Math.round(tlh > 0 ? tcap / tlh : uphOf("日勤")))}</b>${Object.keys(S.plan.uphF || {}).length ? "（フロア別）" : ""}</span>
-    <span class="stat" title="配置ダッシュボードの配置サマリ（${i.shift}）のIN HC・LHと同じ数え方">IN人員（${i.shift}）<b>${i.inCnt}</b>名${i.noTime ? `（時刻なし${i.noTime}＝標準時刻で配分）` : ""}${i.offFloor ? `（階不明${i.offFloor}）` : ""}</span>`;
-  if (alertN) h += `<span class="stat alert">能力不足<b>${alertN}</b>枠</span>`;
+    <span class="stat" title="配置ダッシュボードの配置サマリ（${i.shift}）のIN HC・LHと同じ数え方${i.noTime ? `\n時刻なし${i.noTime}名は標準時刻で配分` : ""}">IN人員<b>${i.inCnt}</b>名</span>`;
   if (overN) h += `<span class="stat alert">バース不足<b>${overN}</b>台</span>`;
   const ngN = S.appts.filter(ruleNg).length;
   if (ngN) h += `<span class="stat alert">ルール外<b>${ngN}</b>台</span>`;
   if (!i.total) h += `<span class="stat alert">配置ロスター未取得</span>`;
-  h += `<span class="stat">CSV<b style="font-size:12px">${M ? esc(M.name || "（名前なし）") : "なし"}</b></span>`;
   h += `<span class="legend"><span><i style="background:#34c27f"></i>処理可能</span><span><i style="background:#f5b400"></i>次の1時間で解消</span><span><i style="background:#ff9aa8"></i>LH不足</span><span><i style="background:#d32f2f"></i>LHゼロ</span></span>`;
   document.getElementById("stats").innerHTML = h;
 }
