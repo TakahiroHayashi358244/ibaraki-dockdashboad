@@ -2626,8 +2626,9 @@ function start() {
   on(root.child("idxMaster"), v => { D.idxMaster = v || null; });
   on(root.child("floors"), v => { D.floors = Array.isArray(v) ? v.filter(Boolean) : []; });
   on(root.child("nextMaster"), v => { D.nextMaster = v; buildPlan(); });
-  on(root.child("plans"), v => { D.plans = v || {}; buildPlan(); });
-  on(root.child("planMasters"), v => { D.planMasters = v || {}; buildPlan(); });
+  // 着車プラン・取込済みのCSVは直近の3日分だけ受け取る（何十日分もたまっているため。PC のドック画面と同じ）
+  on(root.child("plans").orderByKey().limitToLast(3), v => { D.plans = v || {}; buildPlan(); });
+  on(root.child("planMasters").orderByKey().limitToLast(3), v => { D.planMasters = v || {}; buildPlan(); });
   on(root.child("planRules"), v => { D.rules = v || {}; });
   on(root.child("doorCommands"), v => { D.doorCmds = v || {}; });
   on(root.child("doorState"), v => { D.doorNow = v || {}; });
