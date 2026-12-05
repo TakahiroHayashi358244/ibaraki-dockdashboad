@@ -473,6 +473,11 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmpop .pp-mvh b{font-size:12px;}
 .dmpop .pp-mv,.dmpop .pp-mvh{width:auto;height:auto;}
 #dmSimTip{display:none!important;}
+
+/* 全体モード：バース名は省略せず、カーソルを合わせると大きく */
+.dmall .dmh .b{text-overflow:clip;}
+.dmall .dmh .b:hover{overflow:visible;z-index:20;}
+.dmall .dmh .b:hover span{position:absolute;left:50%;top:-2px;transform:translateX(-50%);font-size:14px;font-weight:800;letter-spacing:0;line-height:20px;padding:0 7px;border-radius:5px;background:#fff;color:#1f2b38;box-shadow:0 0 0 1px rgba(0,0,0,.35);white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -1406,8 +1411,8 @@ function dmHTML(R, availW) {
     if (false) { hd += `<div class="b cap" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px" title="1時間ごとの負荷（前時間の持越＋着車 ÷ 能力）">負荷</div>`; return; }
     // 全体：605A → 05A、列が細いときは 5A（4182 → 82）。不足の列は「不1」
     let lab = c.label;
-    if (isAll()) { lab = c.k === "ex" ? "不" + String(c.label).replace(/\D/g, "") : String(c.label).replace(/^\d/, ""); if (c.w < 30 && c.k !== "ex") lab = lab.slice(-2); }
-    hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;height:${DM.HEAD2}px;line-height:${DM.HEAD2 - 1}px;--fc:${floorColor(c.fi)}" title="${esc(c.label)}">${esc(lab)}${c.rsv && !isAll() ? "<small>専用</small>" : ""}</div>`;
+    if (isAll()) { lab = c.k === "ex" ? "不" + String(c.label).replace(/\D/g, "") : String(c.label).replace(/^\d/, ""); lab = c.k === "ex" ? lab : c.label; }   // バース名は省略しない（カーソルを合わせると大きく出す）
+    hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;height:${DM.HEAD2}px;line-height:${DM.HEAD2 - 1}px;--fc:${floorColor(c.fi)}" title="${esc(c.label)}"><span>${esc(lab)}</span>${c.rsv && !isAll() ? "<small>専用</small>" : ""}</div>`;
   });
   // --- 左の時刻・時間ごとの合計 ---
   let tl = "";
