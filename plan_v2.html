@@ -386,6 +386,7 @@ header{flex-wrap:wrap!important;overflow-x:visible!important;row-gap:4px;}
 .dmc.dmx .mk.mv{background:#ffb74d;color:#3a2400;cursor:pointer;}
 .dmc.dmx .mk.fix{background:#fff;color:#1f3a5f;}
 .dseg.flsel button.on{background:var(--fc);}
+#gridWrap{touch-action:pan-x pan-y;}
 </style>
 </head>
 <body>
@@ -1374,7 +1375,11 @@ function zoomOf() { const z = +CFG.zoom; return z > 0 ? z : 1; }
 let FIT_Z = 1;
 function setZoom(d) {
   if (d === 0) { CFG.fit = true; saveCfg(); render(); return; }
-  let i = ZOOMS.indexOf(CFG.fit !== false ? (ZOOMS.find(z => z >= FIT_Z) || 1) : zoomOf()); if (i < 0) i = ZOOMS.indexOf(1);
+  const cur = CFG.fit !== false ? FIT_Z : zoomOf();
+  // 今の倍率の次に大きい／小さい段へ（ピンチで中途半端な倍率になっていても）
+  let i;
+  if (d > 0) { const j = ZOOMS.findIndex(z => z > cur + 0.001); i = (j < 0 ? ZOOMS.length : j) - 1; }
+  else { const j = ZOOMS.findIndex(z => z >= cur - 0.001); i = j < 0 ? ZOOMS.length : j; }
   CFG.fit = false; CFG.zoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))];
   saveCfg(); render();
 }
@@ -1594,6 +1599,43 @@ function pickFloor(R, a, ev) {
 }
 
 /* ---- ドラッグ（マウス・タッチ共通） ---- */
+/* ---- 表（ドックの部分）だけをピンチで拡大・縮小 ----
+   トラックパッドのピンチ（Chrome・Edge は Ctrl＋ホイールとして届く）、Safari のジェスチャー、タッチの2本指に対応。
+   指の位置を中心に拡大し、倍率は「固定」に切り替わる（倍率の表示を押すと幅合わせに戻る） */
+const PZ_MIN = 0.3, PZ_MAX = 2;
+const curZ = () => CFG.fit !== false ? FIT_Z : zoomOf();
+let pzSaveT = null;
+function zoomAt(nz, cx, cy) {
+  const wrap = document.getElementById("gridWrap"); const root = wrap && wrap.querySelector(".dm"); if (!root) return;
+  const oz = curZ(); nz = Math.max(PZ_MIN, Math.min(PZ_MAX, nz));
+  if (Math.abs(nz - oz) < 0.002) return;
+  const r = wrap.getBoundingClientRect();
+  const px = wrap.scrollLeft + (cx - r.left), py = wrap.scrollTop + (cy - r.top);
+  CFG.fit = false; CFG.zoom = Math.round(nz * 1000) / 1000;
+  root.style.zoom = CFG.zoom;
+  wrap.scrollLeft = px * CFG.zoom / oz - (cx - r.left);
+  wrap.scrollTop = py * CFG.zoom / oz - (cy - r.top);
+  const zv = document.getElementById("zoomVal"); zv.textContent = Math.round(CFG.zoom * 100) + "%"; zv.title = "クリックで画面の幅に合わせる";
+  clearTimeout(pzSaveT); pzSaveT = setTimeout(saveCfg, 400);
+}
+(function () {
+  const wrap = document.getElementById("gridWrap"); if (!wrap) return;
+  wrap.addEventListener("wheel", e => {
+    if (!e.ctrlKey) return;                       // 普通のスクロールはそのまま
+    e.preventDefault();
+    zoomAt(curZ() * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+  }, { passive: false });
+  let g0 = 1;
+  wrap.addEventListener("gesturestart", e => { e.preventDefault(); g0 = curZ(); });
+  wrap.addEventListener("gesturechange", e => { e.preventDefault(); zoomAt(g0 * e.scale, e.clientX, e.clientY); });
+  wrap.addEventListener("gestureend", e => e.preventDefault());
+  let t0 = null;
+  const dist = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  const mid = e => ({ x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 });
+  wrap.addEventListener("touchstart", e => { if (e.touches.length === 2) { if (drag) endDrag(); t0 = { d: dist(e) || 1, z: curZ() }; } }, { passive: true });
+  wrap.addEventListener("touchmove", e => { if (t0 && e.touches.length === 2) { e.preventDefault(); const c = mid(e); zoomAt(t0.z * dist(e) / t0.d, c.x, c.y); } }, { passive: false });
+  wrap.addEventListener("touchend", e => { if (e.touches.length < 2) t0 = null; });
+})();
 /* ---- ドラッグで計画を動かす ----
    横に動かす → 落とした列のバース（フロアの「負荷」列や「不足」列ならフロアだけ決めてバースは自動、未割当の列なら割当を外す）
    縦に動かす → 「時刻も」モードのときだけ、15分単位で時刻を動かす（予約時刻とずれた便は「時刻変更」） */
