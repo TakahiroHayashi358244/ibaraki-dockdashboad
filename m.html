@@ -2284,7 +2284,7 @@ function pkBuild(cols) {
   const cKey = t => { const m = pkMin(t); if (keys.has(String(m))) return true; return keys.has("p") && t && t < Date.now(); };
   const fl = PK.order && PK.order.floors || {}, DN = pkDoneMap(cKey);
   const ucols = cols.filter(c => c.passed || (c.t && c.t - Date.now() < 3600000)), ukeys = new Set(ucols.map(c => c.passed ? "p" : String(pkMin(c.t))));
-  const uKey = t => { if (ukeys.has(String(pkMin(t)))) return true; return ukeys.has("p") && t && t < Date.now(); };
+  const uKey = t => { if (t && ukeys.has(String(pkMin(t)))) return true; return ukeys.has("p") && (!t || t < Date.now()); };   // t＝0 は Passed（CPT を過ぎた分）
   PKF.forEach(f => {
     const X = F[f] = { od: 0, as: 0, un: 0, unOk: 0, np: 0, cells: {}, n: 0 }, rows = pkArr((fl[f] || {}).rows).map(pkArr);
     PKZ.forEach(z => { X.cells[z] = { od: 0, as: 0, un: 0, ps: [], res: [], areas: {} }; });
