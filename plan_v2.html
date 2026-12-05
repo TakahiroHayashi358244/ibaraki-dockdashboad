@@ -1291,11 +1291,11 @@ function render() {
   }
   wrap.innerHTML = dmHTML(R, wrap.clientWidth);
   const root = wrap.querySelector(".dm");
-  // 幅合わせ（既定）：PCの画面の大きさに合わせ、表全体（全フロア・全時間）が縦横とも収まる倍率にする
+  // 幅合わせ（既定）：PCの画面の横幅に合わせ、全フロアのバースが横に収まる倍率にする
   if (root && CFG.fit !== false && !isAll()) {
     root.style.zoom = 1;
     const nw = root.offsetWidth, nh = root.offsetHeight;
-    if (nw && nh) FIT_Z = Math.max(0.3, Math.min(1, (wrap.clientWidth - 4) / nw, (wrap.clientHeight - 4) / nh));
+    if (nw) FIT_Z = Math.max(0.3, Math.min(1, (wrap.clientWidth - 4) / nw));   // 横幅を基準に合わせる（縦はスクロール）
   }
   const z = CFG.fit !== false ? FIT_Z : zoomOf();
   if (root) root.style.zoom = z;
