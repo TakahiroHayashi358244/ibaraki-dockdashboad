@@ -455,6 +455,24 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmpop .pp-tg i{font-style:normal;font-size:10.5px;font-weight:700;background:#eef1f5;border-radius:5px;padding:1px 6px;}
 .dmpop .pp-n{padding:0 10px 8px;font-size:10.5px;color:#b35c00;}
 .dmpop .pp-tg,.dmpop .pp-h,.dmpop .pp-c,.dmpop .pp-t,.dmpop .pp-q,.dmpop .pp-l,.dmpop .pp-n{width:auto;height:auto;}
+
+/* ===== 全体モード：文字が切れないように ===== */
+.dmall .dmh .b{font-size:8.5px;letter-spacing:-.3px;overflow:hidden;white-space:nowrap;text-overflow:clip;border-left:1px solid rgba(255,255,255,.25);}
+.dmall .dmh .g .gn{font-size:11px;}
+.dmall .dmh .g .gn small{font-size:9px;}
+.dmall .tcol .lm{justify-content:center;padding-top:0;}
+.dmall .tcol .lm b{font-size:9px;letter-spacing:-.3px;white-space:nowrap;}
+.dmall .tcol .lm span{display:none!important;}
+.dmall .tcol .tt{font-size:8.5px;white-space:nowrap;}
+.dmall .tcol .tt b{font-size:10px;}
+.dmall .tcol .tm{font-size:9.5px;padding-right:3px;}
+.dmh .corner .lmh{white-space:nowrap;overflow:hidden;}
+/* ドラッグ中のポップアップ：移動先と負荷の見込み */
+.dmpop .pp-mv{border-top:1px solid #e3e8ee;padding:6px 10px 8px;background:#f4f8fb;font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums;}
+.dmpop .pp-mvh{color:var(--accent2);margin-bottom:2px;}
+.dmpop .pp-mvh b{font-size:12px;}
+.dmpop .pp-mv,.dmpop .pp-mvh{width:auto;height:auto;}
+#dmSimTip{display:none!important;}
 </style>
 </head>
 <body>
@@ -1217,7 +1235,10 @@ function pickHC() {
   else { txt = `配置：${hcLabel(nd)}分（翌日）`; cls = "nx"; if (S.date !== nd){ txt += `／計画日と違う日`; cls = "warn"; } }
   el.textContent = txt; el.className = "hc-src " + cls;
 }
+let renderLater = false;
 function render() {
+  if (drag && drag.started) { renderLater = true; return; }   // ドラッグ中に描き直すと持っているカードが消えて表示が乱れるので、離してから描く
+  renderLater = false;
   const wrap = document.getElementById("gridWrap");
   const R = LAST = compute();
   renderStats(R);
@@ -1248,7 +1269,7 @@ function render() {
 const DM = { ROW: 20, COLW: 110, UNW: 110, CAPW: 38, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 30 };
 /* 表示モード：「ドックマスター」＝ドックマスターと同じ大きさで見る／「全体」＝全フロア・全時間を1画面に収めて動かす */
 const DM_FULL = { ROW: 20, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 30 };
-const DM_ALL  = { ROW: 12, TIMEW: 34, TOTW: 34, HEAD1: 30, HEAD2: 16, MINW: 18, MAXW: 64, LMW: 26 };
+const DM_ALL  = { ROW: 12, TIMEW: 36, TOTW: 38, HEAD1: 30, HEAD2: 16, MINW: 18, MAXW: 64, LMW: 32 };
 const isAll = () => CFG.dmView === "all";
 function setDmView(v) { CFG.dmView = v === "all" ? "all" : "dm"; if (v === "all") CFG.fit = true; saveCfg(); render(); }
 function markDmView() { document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", (b.dataset.v === "all") === isAll())); }
@@ -1383,7 +1404,9 @@ function dmHTML(R, availW) {
   L.cols.forEach(c => {
     if (c.k === "un") return;
     if (false) { hd += `<div class="b cap" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px" title="1時間ごとの負荷（前時間の持越＋着車 ÷ 能力）">負荷</div>`; return; }
-    const lab = isAll() ? (c.k === "ex" ? "不" + String(c.label).replace(/\D/g, "") : String(c.label).replace(/^\d/, "")) : c.label;   // 全体：605A → 05A
+    // 全体：605A → 05A、列が細いときは 5A（4182 → 82）。不足の列は「不1」
+    let lab = c.label;
+    if (isAll()) { lab = c.k === "ex" ? "不" + String(c.label).replace(/\D/g, "") : String(c.label).replace(/^\d/, ""); if (c.w < 30 && c.k !== "ex") lab = lab.slice(-2); }
     hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;height:${DM.HEAD2}px;line-height:${DM.HEAD2 - 1}px;--fc:${floorColor(c.fi)}" title="${esc(c.label)}">${esc(lab)}${c.rsv && !isAll() ? "<small>専用</small>" : ""}</div>`;
   });
   // --- 左の時刻・時間ごとの合計 ---
@@ -1826,8 +1849,9 @@ document.addEventListener("pointermove", e => {
   if (!drag) return;
   if (!drag.started) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-    drag.started = true; popHide();
+    drag.started = true;
     const r = drag.el.getBoundingClientRect();
+    drag.top0 = r.top;
     const g = drag.el.cloneNode(true); g.classList.add("ghost"); g.style.left = "0"; g.style.top = "0"; g.style.width = r.width + "px"; g.style.height = r.height + "px";
     drag.off = { x: e.clientX - r.left, y: e.clientY - r.top };
     document.body.appendChild(g); drag.ghost = g;
@@ -1835,8 +1859,8 @@ document.addEventListener("pointermove", e => {
   }
   e.preventDefault();
   const tmode = CFG.dragMode === "time";
-  drag.ghost.style.transform = `translate(${e.clientX - drag.off.x}px,${tmode ? e.clientY - drag.off.y : drag.el.getBoundingClientRect().top}px)`;
-  { const tp = document.getElementById("dmSimTip"); if (tp) { tp.style.left = (e.clientX + 16) + "px"; tp.style.top = (e.clientY + 18) + "px"; } }
+  drag.ghost.style.transform = `translate(${e.clientX - drag.off.x}px,${tmode ? e.clientY - drag.off.y : drag.top0}px)`;
+  drag.cx = e.clientX; drag.cy = e.clientY;
   const t = drag.tg = dmTarget(e, drag);
   const pv = document.getElementById("dmPrev");
   if (pv) {
@@ -1847,7 +1871,9 @@ document.addEventListener("pointermove", e => {
       pv.style.top = dmY(t.s) + "px"; pv.style.height = Math.max(DM.ROW, dmY(t.s + t.len) - dmY(t.s)) + "px";
       const lbl = t.col.k === "un" ? "ドック外" : t.col.k === "bay" ? `${t.col.f} ${t.col.b}` : `${t.col.f}（バース自動）`;
       pv.hidden = t.col.k === "cap";
-      pv.textContent = `${lbl}・${hmm(t.s)}${dmSim(t)}`;
+      pv.textContent = "";
+      dmSim(t);
+      dragPop(t, lbl);
     }
   }
   const w = document.getElementById("gridWrap"), r = w.getBoundingClientRect();
@@ -1871,12 +1897,30 @@ function dmSim(t) {
   const a = part(f, Math.floor(t.s / 60)), b = cur.f && (cur.f !== f || cur.h !== Math.floor(t.s / 60)) ? part(cur.f, cur.h) : "";
   simTxt = a || b ? `\n${[a, b].filter(Boolean).join(" ／ ")}` : "";
   // 左の一覧に落とすときはプレビュー枠が出ないので、吹き出しで知らせる
-  const tipEl = document.getElementById("dmSimTip"); if (tipEl) { tipEl.textContent = (t.col.k === "cap" ? `${f}（バース自動）・${hmm(t.s)}\n` : "") + simTxt.trim(); tipEl.hidden = !tipEl.textContent; }
+
   return simTxt;
+}
+// ドラッグ中：持っている便の詳細と、移動先・負荷の見込みをポップアップに出し、カーソルについていく
+function dragPop(t, lbl) {
+  const p = document.getElementById("dmPop"); if (!p) return;
+  const k = `${simKey}|${lbl}`;
+  if (p.dataset.k !== k) {
+    p.dataset.k = k;
+    const lines = simTxt.trim().split(" ／ ").filter(Boolean);
+    p.innerHTML = popHTML(t.a) + `<div class="pp-mv"><div class="pp-mvh">移動先 <b>${esc(lbl)}・${hmm(t.s)}</b></div>${lines.map(x => `<div>${esc(x)}</div>`).join("")}</div>`;
+  }
+  p.hidden = false;
+  const pw = p.offsetWidth, ph = p.offsetHeight;
+  let x = drag.cx + 22, y = drag.cy + 16;
+  if (x + pw > innerWidth - 6) x = drag.cx - pw - 22;
+  if (y + ph > innerHeight - 6) y = innerHeight - ph - 6;
+  p.style.left = Math.max(6, x) + "px"; p.style.top = Math.max(6, y) + "px";
 }
 function endDrag() {
   if (!drag) return null;
   const d = drag; drag = null;
+  popHide(); const pp = document.getElementById("dmPop"); if (pp) pp.dataset.k = "";
+  if (renderLater) setTimeout(() => { if (!drag && renderLater) render(); }, 0);
   simKey = ""; const tp = document.getElementById("dmSimTip"); if (tp) tp.hidden = true;
   if (simOn) { simOn = false; setTimeout(() => { if (!drag) render(); }, 0); }
   if (d.ghost) d.ghost.remove();
