@@ -1292,11 +1292,14 @@ function render() {
   wrap.innerHTML = dmHTML(R, wrap.clientWidth);
   const root = wrap.querySelector(".dm");
   // 幅合わせ（既定）：PCの画面の横幅に合わせ、全フロアのバースが横に収まる倍率にする
-  if (root && CFG.fit !== false && !isAll()) {
+  // 横幅にちょうど収まる倍率（手で縮小するときも、ここで止める）
+  if (root) {
     root.style.zoom = 1;
-    const nw = root.offsetWidth, nh = root.offsetHeight;
-    if (nw) FIT_Z = Math.max(0.3, Math.min(1, (wrap.clientWidth - 4) / nw));   // 横幅を基準に合わせる（縦はスクロール）
+    const nw = root.offsetWidth;
+    if (nw) FITW = Math.max(0.3, Math.min(1, (wrap.clientWidth - 4) / nw));
+    if (CFG.fit !== false && !isAll()) FIT_Z = FITW;
   }
+  if (CFG.fit === false && zoomOf() < FITW) { CFG.zoom = FITW; }
   const z = CFG.fit !== false ? FIT_Z : zoomOf();
   if (root) root.style.zoom = z;
   const zv = document.getElementById("zoomVal");
@@ -1558,7 +1561,7 @@ function bayFits(a, floorName, ev) {
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 function zoomOf() { const z = +CFG.zoom; return z > 0 ? z : 1; }
 // 既定は「幅に合わせる」（画面の横幅に表全体を収める）。−／＋で倍率を固定、倍率の表示を押すと幅合わせに戻る
-let FIT_Z = 1;
+let FIT_Z = 1, FITW = 0.3;
 function setZoom(d) {
   if (d === 0) { CFG.fit = true; saveCfg(); render(); return; }
   const cur = CFG.fit !== false ? FIT_Z : zoomOf();
@@ -1566,7 +1569,8 @@ function setZoom(d) {
   let i;
   if (d > 0) { const j = ZOOMS.findIndex(z => z > cur + 0.001); i = (j < 0 ? ZOOMS.length : j) - 1; }
   else { const j = ZOOMS.findIndex(z => z >= cur - 0.001); i = j < 0 ? ZOOMS.length : j; }
-  CFG.fit = false; CFG.zoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))];
+  CFG.fit = false; CFG.zoom = i + d < 0 ? FITW : Math.max(FITW, ZOOMS[Math.min(ZOOMS.length - 1, i + d)]);
+  if (d < 0 && CFG.zoom <= FITW + 0.001) { CFG.fit = true; toast("横幅に収まる大きさです（これ以上は縮小しません）"); }
   saveCfg(); render();
 }
 // カードにカーソルを当てたときの表示：アポイントID・キャリア・Units
@@ -1805,7 +1809,7 @@ const curZ = () => CFG.fit !== false ? FIT_Z : zoomOf();
 let pzSaveT = null;
 function zoomAt(nz, cx, cy) {
   const wrap = document.getElementById("gridWrap"); const root = wrap && wrap.querySelector(".dm"); if (!root) return;
-  const oz = curZ(); nz = Math.max(PZ_MIN, Math.min(PZ_MAX, nz));
+  const oz = curZ(); nz = Math.max(Math.max(PZ_MIN, FITW), Math.min(PZ_MAX, nz));   // 横幅に収まる大きさより小さくしない
   if (Math.abs(nz - oz) < 0.002) return;
   const r = wrap.getBoundingClientRect();
   const px = wrap.scrollLeft + (cx - r.left), py = wrap.scrollTop + (cy - r.top);
