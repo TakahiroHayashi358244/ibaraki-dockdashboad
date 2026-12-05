@@ -405,6 +405,27 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmc.dmx.lv-alert{border:2px solid #ff5252;}
 .dmc.dmx.lv-warn{border:2px solid #ffb300;}
 .dmc.dmx.lv-alert.sched::after,.dmc.dmx.lv-alert.done::after{content:"";position:absolute;right:0;top:0;border:6px solid transparent;border-top-color:#ff5252;border-right-color:#ff5252;}
+
+/* ===== 全体（1画面）モード ===== */
+.dmall .dmh .g{padding:1px 4px;border-top-width:3px;}
+.dmall .dmh .g .gn{font-size:12px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dmall .dmh .g .gn small{font-size:9.5px;font-weight:600;opacity:.8;}
+.dmall .dmh .b{font-size:9px;padding:0;}
+.dmall .dmh .corner span{font-size:9px;padding-bottom:2px;}
+.dmall .dmh .corner .lmh{font-size:9px;}
+.dmall .tcol .tm{font-size:10px;}
+.dmall .tcol .tt{font-size:9px;padding-top:2px;line-height:1.2;}
+.dmall .tcol .tt b{font-size:10px;}
+.dmall .tcol .lm{padding-top:1px;font-size:8px;}
+.dmall .tcol .lm b{font-size:9.5px;}
+.dmc.dms{padding:0 2px;font-size:9px;line-height:10px;display:flex;flex-direction:column;align-items:flex-start;overflow:hidden;border-radius:2px;}
+.dmc.dms b{font-size:9.5px;letter-spacing:-.3px;}
+.dmc.dms span{font-size:8.5px;opacity:.9;}
+.dmc.dms.fl{background:color-mix(in srgb,var(--cc) 22%,#fff);border:1px solid var(--cc);color:#1f2b38;}
+.dmc.dms .rst{position:absolute;right:1px;bottom:0;font-style:normal;font-size:9px;font-weight:800;color:#ffb74d;cursor:pointer;}
+.dmc.dms.mvd{box-shadow:inset 0 -2px 0 #ffb74d;}
+.dmc.dms.ngc{outline:1px solid #ff8a65;}
+.dmc.dms:hover{z-index:6;min-width:64px;min-height:30px;}
 </style>
 </head>
 <body>
@@ -432,6 +453,7 @@ body.dragmode .tcol .lm{cursor:copy;}
     <button class="btn" onclick="autoAssign()">自動割当</button>
     <button class="btn" onclick="toggleSummary()">サマリ</button>
     <button class="btn" onclick="openDoorPush()" title="計画のバースをドックマスタのDock Door Numberへ反映">ドック反映</button>
+    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／全体＝全フロア・全時間を1画面に収めて動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="all" onclick="setDmView('all')">全体</button></span>
     <span class="dseg" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="dseg flsel" id="flSel" title="表示するフロア（押すと表示／非表示）"></span>
     <span class="zoom-ctl" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
@@ -1176,6 +1198,11 @@ function render() {
     return;
   }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
+  Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
+  if (isAll()) {   // 全体：時間の縦の長さも画面の高さに合わせる
+    const rows = (R.H.length || 1) * 4;
+    DM.ROW = Math.max(8, Math.min(16, Math.floor((wrap.clientHeight - DM.HEAD1 - DM.HEAD2 - 8) / rows)));
+  }
   wrap.innerHTML = dmHTML(R, wrap.clientWidth);
   const z = CFG.fit !== false ? FIT_Z : zoomOf();
   const root = wrap.querySelector(".dm"); if (root) root.style.zoom = z;
@@ -1189,6 +1216,12 @@ function render() {
    ・各フロアの左端の細い列 = その時間の能力に対する負荷（前時間の持越＋着車 ÷ 能力）
    ・カードをドラッグ：横でバース（フロア）、縦で時刻（「時刻も」モードのとき） */
 const DM = { ROW: 20, COLW: 110, UNW: 110, CAPW: 38, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 30 };
+/* 表示モード：「ドックマスター」＝ドックマスターと同じ大きさで見る／「全体」＝全フロア・全時間を1画面に収めて動かす */
+const DM_FULL = { ROW: 20, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 30 };
+const DM_ALL  = { ROW: 12, TIMEW: 34, TOTW: 34, HEAD1: 30, HEAD2: 16, MINW: 18, MAXW: 64, LMW: 26 };
+const isAll = () => CFG.dmView === "all";
+function setDmView(v) { CFG.dmView = v === "all" ? "all" : "dm"; if (v === "all") CFG.fit = true; saveCfg(); render(); }
+function markDmView() { document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", (b.dataset.v === "all") === isAll())); }
 const visFloors = () => S.floors.filter(f => !(CFG.hideF || []).includes(f.name));
 function toggleFloor(n) { const h = new Set(CFG.hideF || []); if (h.has(n)) h.delete(n); else { if (visFloors().length <= 1) { toast("フロアは1つ以上表示してください"); return; } h.add(n); } CFG.hideF = [...h]; saveCfg(); render(); }
 const dmStyle = () => CFG.cardStyle === "floor" ? "floor" : "dm";   // 既定はドックマスターと同じ色・中身
@@ -1204,7 +1237,7 @@ function dmCols(R, availW) {
     const fixed = DM.TIMEW + DM.TOTW + S.floors.length * DM.LMW;
     const w = Math.floor((availW - 6 - fixed) / nB);
     DM.COLW = Math.max(DM.MINW, Math.min(DM.MAXW, w));
-    FIT_Z = Math.max(0.55, Math.min(1, (availW - 6) / (fixed + DM.COLW * nB)));   // 読めなくなるほどは縮めない（それ以上は横スクロール・フロアの絞り込み）
+    FIT_Z = Math.max(isAll() ? 0.4 : 0.55, Math.min(1, (availW - 6) / (fixed + DM.COLW * nB)));   // 読めなくなるほどは縮めない（それ以上は横スクロール・フロアの絞り込み）
   }
   const cols = []; let x = 0;
   // 未割当：時間が重ならないように段（列）を分ける
@@ -1270,6 +1303,14 @@ function dmCard(a, x, w, bp, R) {
     + (over ? `<span class="tg ng">${bp.why === "lim" ? "同時上限超え" : bp.want ? esc(bp.want) + "使用中" : "バース不足"}</span>` : "")
     + (moved ? `<span class="tg mv rst" data-rst="${esc(a.key)}" title="クリックで予約時刻（${hmm(start0(a))}）に戻す">時刻変更 ↺</span>` : "");
   const tip = `${a.id}\n${a.carrier}\n${hmm(win.s)}〜${hmm(win.e)}${moved ? `（予約 ${hmm(start0(a))}〜）` : ""}\n${a.units == null ? "Units -" : fmt(a.units) + " Units"}${a.pallets != null ? " / " + fmt(a.pallets) + "P" : ""}${a.cartons != null ? " / " + fmt(a.cartons) + "C" : ""}${c.b ? `\nバース ${c.b}` : ""}`;
+  if (isAll()) {   // 全体：IDの下4桁とUだけ。印は枠の色と小さな点で
+    const tipAll = tip + (fixed ? "\n手動でバースを固定" : "") + (ng ? `\n${misuse ? "専用バースに対象外" : "ルール外"}` : "") + (over ? `\n${bp.why === "lim" ? "同時着車の上限超え" : "バース不足"}` : "") + (moved ? `\n時刻変更（予約 ${hmm(start0(a))}）` : "");
+    const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? barLvl(cl) : "";
+    return `<div class="dmc dmx dms ${dmStyle() === "dm" ? dmState(a) : "fl"}${lvc === "alert" ? " lv-alert" : lvc === "warn" ? " lv-warn" : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}${ng ? " ngc" : ""}" data-k="${esc(a.key)}"
+      style="--cc:${fi >= 0 ? floorColor(fi) : "#9aa8b8"};left:${x + 1}px;top:${y0 + 1}px;width:${w - 2}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(tipAll)}">
+      <b>${esc(String(a.id).slice(-4))}</b>${y1 - y0 >= DM.ROW * 2 ? `<span>${a.units == null ? "U?" : fmt(a.units)}</span>` : ""}${moved ? `<i class="rst" data-rst="${esc(a.key)}" title="予約時刻に戻す">↺</i>` : ""}
+    </div>`;
+  }
   if (dmStyle() === "dm") {
     const mk = (fixed ? `<i class="mk fix" title="手動でバースを固定">固</i>` : "")
       + (ng ? `<i class="mk ng" title="${misuse ? "専用バースに対象外の便" : "ルール外"}">${misuse ? "専" : "外"}</i>` : "")
@@ -1301,6 +1342,10 @@ function dmHTML(R, availW) {
     if (g.k === "un") { hd += `<div class="g un" style="left:${g.x}px;width:${g.w}px" title="ドックマスターのドアがバースに当てはまらない便"><div class="gn">ドック外</div><div class="gs"><b>${g.n}</b>台</div></div>`; return; }
     const t = R.F[g.f].tot, fr = floorRule(g.f);
     const tip = `着車 ${t.n}台 / ${fmt(t.u)}U\nIN HC ${t.hc}名 / LH ${fmt1(t.lh)}\n能力 ${fmt(t.cap)}U / 最終持越 ${fmt(t.end)}U` + rsTip(t);
+    if (isAll()) {
+      hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;height:${DM.HEAD1}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}"><div class="gn">${esc(g.f)} <small>${t.n}台 ${fmt(t.u)}U</small></div></div>`;
+      return;
+    }
     hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}">
       <div class="gn">${esc(g.f)}${fr.use ? "" : `<span class="off">使用しない</span>`}${fr.use && fr.prio !== 3 ? `<span class="pr">優先度 ${PRIO_LABEL[fr.prio]}</span>` : ""}</div>
       <div class="gs"><b>${t.n}</b>台 <b>${fmt(t.u)}</b>U ・能力 <b>${fmt(t.cap)}</b> ・持越 <b class="${t.end > 0 ? "w" : ""}">${fmt(t.end)}</b></div>
@@ -1309,18 +1354,20 @@ function dmHTML(R, availW) {
   L.cols.forEach(c => {
     if (c.k === "un") return;
     if (false) { hd += `<div class="b cap" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px" title="1時間ごとの負荷（前時間の持越＋着車 ÷ 能力）">負荷</div>`; return; }
-    hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;--fc:${floorColor(c.fi)}">${esc(c.label)}${c.rsv ? "<small>専用</small>" : ""}</div>`;
+    const lab = isAll() ? (c.k === "ex" ? "不" + String(c.label).replace(/\D/g, "") : String(c.label).replace(/^\d/, "")) : c.label;   // 全体：605A → 05A
+    hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;height:${DM.HEAD2}px;line-height:${DM.HEAD2 - 1}px;--fc:${floorColor(c.fi)}" title="${esc(c.label)}">${esc(lab)}${c.rsv && !isAll() ? "<small>専用</small>" : ""}</div>`;
   });
   // --- 左の時刻・時間ごとの合計 ---
   let tl = "";
   for (let m = a0; m < a1; m += 15) {
     const y = dmY(m);
-    tl += `<div class="tm${m % 60 === 0 ? " hr" : ""}" style="top:${y}px">${hmm(m)}</div>`;
+    if (isAll() && m % 60) continue;
+    tl += `<div class="tm${m % 60 === 0 ? " hr" : ""}" style="top:${y}px;height:${isAll() ? DM.ROW * 4 : DM.ROW}px;line-height:${DM.ROW}px">${hmm(m)}</div>`;
   }
   H.forEach(h => {
     const list = S.appts.filter(a => Math.floor(winOf(a).s / 60) === h);
     const u = list.reduce((s, a) => s + estU(a), 0);
-    tl += `<div class="tt" style="top:${dmY(h * 60)}px;height:${DM.ROW * 4}px" title="${hl(h)}台に始まる便：${list.length}台 / ${fmt(u)}U">${list.length ? `<b>${list.length}</b><br>${fmt(u)}` : ""}</div>`;
+    tl += `<div class="tt" style="top:${dmY(h * 60)}px;height:${DM.ROW * 4}px;width:${DM.TOTW}px;right:auto" title="${hl(h)}台に始まる便：${list.length}台 / ${fmt(u)}U">${list.length ? `<b>${list.length}</b><br>${fmt(u)}` : ""}</div>`;
   });
   // 時間×フロアの負荷（左の一覧）。カードをここへ落とすと、そのフロアの空いているバースに入る
   tl += lmHTML(R, H);
@@ -1332,7 +1379,7 @@ function dmHTML(R, availW) {
     if (e0 > s0) bg += `<div class="brk" style="top:${dmY(s0)}px;height:${dmY(e0) - dmY(s0)}px" title="休憩"></div>`;
   });
   // 空いている枠にバース名を薄く出す（ドックマスターと同じ見た目）
-  if (dmStyle() === "dm") {
+  if (dmStyle() === "dm" && !isAll()) {
     let lab = "";
     L.cols.filter(c => c.k === "bay").forEach(c => { for (let m = a0; m < a1; m += 15) lab += `<div class="cl" style="left:${c.x}px;width:${c.w}px;top:${dmY(m)}px">${esc(c.label)}</div>`; });
     bg += lab;
@@ -1348,7 +1395,7 @@ function dmHTML(R, availW) {
     const g = L.groups.find(x => x.k === "fl" && x.f === c.f); if (!g) return; const col = L.cols[g.first + bp.lane]; if (!col) return;
     cd += dmCard(a, col.x, col.w, bp, R);
   });
-  return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}" style="width:${LW + L.W}px">
+  return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}${isAll() ? " dmall" : ""}" style="width:${LW + L.W}px">
     <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px">台<br>U</span>${S.floors.map((f, i) => `<span class="lmh${(CFG.hideF || []).includes(f.name) ? " hid" : ""}" style="width:${DM.LMW}px;--fc:${floorColor(i)}" title="${esc(f.name)}の時間ごとの負荷（前時間の持越＋着車 ÷ 能力）。カードをここへ落とすと${esc(f.name)}の空いているバースへ">${esc(f.name)}</span>`).join("")}</div>
       <div class="area" style="width:${L.W}px">${hd}</div></div>
     <div class="dmb"><div class="tcol" style="width:${LW}px;height:${BH}px;--tw:${DM.TIMEW}px">${tl}</div>
