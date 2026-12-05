@@ -476,8 +476,8 @@ body.dragmode .tcol .lm{cursor:copy;}
 
 /* 全体モード：バース名は省略せず、カーソルを合わせると大きく */
 .dmall .dmh .b{text-overflow:clip;}
-.dmall .dmh .b:hover{overflow:visible;z-index:20;}
-.dmall .dmh .b:hover span{position:absolute;left:50%;top:-2px;transform:translateX(-50%);font-size:15px;font-weight:800;letter-spacing:0;line-height:20px;padding:0 4px;background:#37475a;color:#fff;white-space:nowrap;}
+.dmall .dmh .b:hover,.dmh .b.hot{overflow:visible;z-index:20;}
+.dmall .dmh .b:hover span,.dmh .b.hot span{position:absolute;left:50%;bottom:0;top:auto;transform:translateX(-50%);font-size:15px;font-weight:800;letter-spacing:0;line-height:20px;padding:0 4px;background:#37475a;color:#fff;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -1412,7 +1412,7 @@ function dmHTML(R, availW) {
     // 全体：605A → 05A、列が細いときは 5A（4182 → 82）。不足の列は「不1」
     let lab = c.label;
     if (isAll()) { lab = c.k === "ex" ? "不" + String(c.label).replace(/\D/g, "") : String(c.label).replace(/^\d/, ""); lab = c.k === "ex" ? lab : c.label; }   // バース名は省略しない（カーソルを合わせると大きく出す）
-    hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;height:${DM.HEAD2}px;line-height:${DM.HEAD2 - 1}px;--fc:${floorColor(c.fi)}" title="${esc(c.label)}"><span>${esc(lab)}</span>${c.rsv && !isAll() ? "<small>専用</small>" : ""}</div>`;
+    hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;height:${DM.HEAD2}px;line-height:${DM.HEAD2 - 1}px;--fc:${floorColor(c.fi)}" data-f="${esc(c.f)}" data-b="${esc(c.b || "")}" data-x="${c.x}"${isAll() ? "" : ` title="${esc(c.label)}"`}><span>${esc(lab)}</span>${c.rsv && !isAll() ? "<small>専用</small>" : ""}</div>`;
   });
   // --- 左の時刻・時間ごとの合計 ---
   let tl = "";
@@ -1869,7 +1869,7 @@ document.addEventListener("pointermove", e => {
   const t = drag.tg = dmTarget(e, drag);
   const pv = document.getElementById("dmPrev");
   if (pv) {
-    if (!t) pv.hidden = true;
+    if (!t) { pv.hidden = true; hotBay(null); }
     else {
       pv.hidden = false;
       pv.style.left = t.col.x + "px"; pv.style.width = t.col.w + "px";
@@ -1879,6 +1879,7 @@ document.addEventListener("pointermove", e => {
       pv.textContent = "";
       dmSim(t);
       dragPop(t, lbl);
+      hotBay(t.col);
     }
   }
   const w = document.getElementById("gridWrap"), r = w.getBoundingClientRect();
@@ -1921,8 +1922,15 @@ function dragPop(t, lbl) {
   if (y + ph > innerHeight - 6) y = innerHeight - ph - 6;
   p.style.left = Math.max(6, x) + "px"; p.style.top = Math.max(6, y) + "px";
 }
+// ドラッグ中：落とす先のバース名を大きく出す
+function hotBay(col) {
+  const want = col && (col.k === "bay" || col.k === "ex") ? String(col.x) : "";
+  document.querySelectorAll(".dmh .b.hot").forEach(el => { if (el.dataset.x !== want) el.classList.remove("hot"); });
+  if (want) { const el = document.querySelector(`.dmh .b[data-x="${want}"]`); if (el) el.classList.add("hot"); }
+}
 function endDrag() {
   if (!drag) return null;
+  hotBay(null);
   const d = drag; drag = null;
   popHide(); const pp = document.getElementById("dmPop"); if (pp) pp.dataset.k = "";
   if (renderLater) setTimeout(() => { if (!drag && renderLater) render(); }, 0);
