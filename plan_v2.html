@@ -345,7 +345,7 @@ body.dragmode .dmc:not(.ghost){pointer-events:none;}
 
 /* ===== テスト版：画面半分でも使えるように・ドックマスターの色 ===== */
 header{flex-wrap:wrap!important;overflow-x:visible!important;row-gap:4px;}
-.dmh .g{height:40px;padding:2px 6px;border-top-width:4px;}
+.dmh .g{height:52px;padding:2px 6px;border-top-width:4px;}
 .dmh .g .gn{font-size:14px;line-height:17px;}
 .dmh .g .gs{font-size:10px;overflow:hidden;text-overflow:ellipsis;}
 .dmh .b{height:22px;line-height:21px;font-size:11.5px;}
@@ -387,6 +387,24 @@ header{flex-wrap:wrap!important;overflow-x:visible!important;row-gap:4px;}
 .dmc.dmx .mk.fix{background:#fff;color:#1f3a5f;}
 .dseg.flsel button.on{background:var(--fc);}
 #gridWrap{touch-action:pan-x pan-y;}
+
+/* ===== 左の負荷の一覧・ドラッグ中の見込み・負荷でカードの色 ===== */
+.dmh .corner .lmh{font-size:10px;color:#fff;background:var(--fc);text-align:center;padding:3px 0;margin-bottom:2px;border-radius:3px 3px 0 0;align-self:flex-end;}
+.dmh .corner .lmh.hid{opacity:.4;}
+.tcol .lm{position:absolute;border-top:1px solid #c9d3dd;border-left:1px solid #fff;display:flex;flex-direction:column;align-items:center;padding-top:4px;font-size:9px;line-height:1.25;font-variant-numeric:tabular-nums;background:#e3f4e8;color:#3b5;overflow:hidden;}
+.tcol .lm b{font-size:10.5px;color:var(--ok);}
+.tcol .lm.warn{background:#fff3cc;} .tcol .lm.warn b{color:#9a7400;}
+.tcol .lm.alert{background:#fbd9d9;} .tcol .lm.alert b{color:var(--alert);}
+.tcol .lm span{color:var(--alert);font-weight:700;}
+.tcol .lm:not(.warn):not(.alert) span{display:none;}
+.tcol .lm.chg{outline:2px solid #00b0ff;outline-offset:-2px;z-index:1;}
+body.dragmode .tcol .lm{cursor:copy;}
+.dmprev{white-space:pre;}
+.simtip{position:fixed;z-index:1100;background:#232f3e;color:#fff;font-size:12px;font-weight:700;padding:6px 9px;border-radius:7px;white-space:pre;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.3);}
+.dmh .g .gs .bn{margin-left:6px;background:#ffb74d;color:#3a2400;border-radius:4px;padding:0 4px;font-weight:800;}
+.dmc.dmx.lv-alert{border:2px solid #ff5252;}
+.dmc.dmx.lv-warn{border:2px solid #ffb300;}
+.dmc.dmx.lv-alert.sched::after,.dmc.dmx.lv-alert.done::after{content:"";position:absolute;right:0;top:0;border:6px solid transparent;border-top-color:#ff5252;border-right-color:#ff5252;}
 </style>
 </head>
 <body>
@@ -430,6 +448,7 @@ header{flex-wrap:wrap!important;overflow-x:visible!important;row-gap:4px;}
 
 <div class="dropmask" id="dropMask">CSVをドロップして翌日分として読込</div>
 <div class="toast" id="toast"></div>
+<div class="simtip" id="dmSimTip" hidden></div>
 <div id="pdfRoot"></div>
 
 <div class="fwin" id="sumWin" hidden>
@@ -1169,7 +1188,7 @@ function render() {
    ・1行 = 15分。便は予約の長さ分の縦長カード
    ・各フロアの左端の細い列 = その時間の能力に対する負荷（前時間の持越＋着車 ÷ 能力）
    ・カードをドラッグ：横でバース（フロア）、縦で時刻（「時刻も」モードのとき） */
-const DM = { ROW: 20, COLW: 110, UNW: 110, CAPW: 38, TIMEW: 44, TOTW: 46, HEAD1: 40, HEAD2: 22, MINW: 74, MAXW: 120 };
+const DM = { ROW: 20, COLW: 110, UNW: 110, CAPW: 38, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 30 };
 const visFloors = () => S.floors.filter(f => !(CFG.hideF || []).includes(f.name));
 function toggleFloor(n) { const h = new Set(CFG.hideF || []); if (h.has(n)) h.delete(n); else { if (visFloors().length <= 1) { toast("フロアは1つ以上表示してください"); return; } h.add(n); } CFG.hideF = [...h]; saveCfg(); render(); }
 const dmStyle = () => CFG.cardStyle === "floor" ? "floor" : "dm";   // 既定はドックマスターと同じ色・中身
@@ -1182,7 +1201,7 @@ function dmCols(R, availW) {
   if (availW) {
     const nUn0 = (() => { const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s); const e = []; un.forEach(a => { const w = winOf(a); let i = e.findIndex(v => v <= w.s); if (i < 0) { i = e.length; e.push(0); } e[i] = w.e; }); return e.length; })();
     const nB = visFloors().reduce((n, f) => n + R.BY[f.name].lanes.length, 0) + nUn0;
-    const fixed = DM.TIMEW + DM.TOTW + visFloors().length * DM.CAPW;
+    const fixed = DM.TIMEW + DM.TOTW + S.floors.length * DM.LMW;
     const w = Math.floor((availW - 6 - fixed) / nB);
     DM.COLW = Math.max(DM.MINW, Math.min(DM.MAXW, w));
     FIT_Z = Math.max(0.55, Math.min(1, (availW - 6) / (fixed + DM.COLW * nB)));   // 読めなくなるほどは縮めない（それ以上は横スクロール・フロアの絞り込み）
@@ -1203,12 +1222,39 @@ function dmCols(R, availW) {
   S.floors.forEach((fl, fi) => {
     if ((CFG.hideF || []).includes(fl.name)) return;
     const B = R.BY[fl.name]; const g = { k: "fl", f: fl.name, fi, x };
-    cols.push({ k: "cap", f: fl.name, fi, x, w: DM.CAPW }); x += DM.CAPW;
     const first = cols.length;
     B.lanes.forEach((ln, j) => { cols.push({ k: j < B.nBays ? "bay" : "ex", f: fl.name, fi, b: j < B.nBays ? ln : "", label: ln, rsv: B.rsv.has(ln), x, w: DM.COLW }); x += DM.COLW; });
     g.first = first; g.w = x - g.x; groups.push(g);
   });
   return { cols, groups, unPos, W: x };
+}
+// 負荷の表示：％と色（緑＝処理可能／黄＝次の1時間で解消／赤＝能力不足）
+function lmPct(c) { return c.cap > 0 ? Math.round(c.ratio * 100) + "%" : (c.load > 0 ? "0人" : ""); }
+function lmTip(f, h, c) {
+  return `${f} ${hl(h)}\nHC ${c.hc} / LH ${fmt1(c.lh)} / 能力 ${fmt(c.cap)}U` + (usePU() ? `（Receive ${fmt(Math.round(c.capR))}・Stow ${fmt(Math.round(c.capS))}）` : "")
+    + `\n前時間の持越 ${fmt(c.inb)}U + 着車 ${fmt(c.units)}U = ${fmt(c.load)}U\n残（次の時間へ） ${fmt(c.backlog)}U`;
+}
+function lmHTML(R, H) {
+  let h = "";
+  S.floors.forEach((f, i) => {
+    const x = DM.TIMEW + DM.TOTW + i * DM.LMW;
+    H.forEach(hh => {
+      const c = R.F[f.name].cells[hh];
+      h += `<div class="lm ${barLvl(c)}" data-f="${esc(f.name)}" data-h="${hh}" style="left:${x}px;width:${DM.LMW}px;top:${dmY(hh * 60)}px;height:${DM.ROW * 4}px" title="${esc(lmTip(f.name, hh, c))}"><b>${lmPct(c)}</b>${c.backlog > 0 ? `<span>残${fmt(c.backlog)}</span>` : ""}</div>`;
+    });
+  });
+  return h;
+}
+// ドラッグ中：動かした後の負荷を左の一覧に出す（変わったところは枠で示す）
+function lmShow(R2) {
+  document.querySelectorAll(".tcol .lm[data-f]").forEach(el => {
+    const f = el.dataset.f, h = +el.dataset.h;
+    const c = R2.F[f] && R2.F[f].cells[h]; if (!c) return;
+    const o = LAST.F[f].cells[h];
+    const ch = Math.round((o.ratio || 0) * 100) !== Math.round((c.ratio || 0) * 100);
+    el.className = `lm ${barLvl(c)}${ch ? " chg" : ""}`;
+    el.innerHTML = `<b>${lmPct(c)}</b>${c.backlog > 0 ? `<span>残${fmt(c.backlog)}</span>` : ""}`;
+  });
 }
 function dmCard(a, x, w, bp, R) {
   const c = cellOf(a); const fi = c.f ? floorIdx(c.f) : -1; const win = winOf(a);
@@ -1229,7 +1275,8 @@ function dmCard(a, x, w, bp, R) {
       + (ng ? `<i class="mk ng" title="${misuse ? "専用バースに対象外の便" : "ルール外"}">${misuse ? "専" : "外"}</i>` : "")
       + (over ? `<i class="mk ng" title="${bp.why === "lim" ? "同時着車の上限を超えています" : "バースが足りません"}">不足</i>` : "")
       + (moved ? `<i class="mk mv rst" data-rst="${esc(a.key)}" title="時刻変更（予約 ${hmm(start0(a))}）。クリックで予約時刻に戻す">↺</i>` : "");
-    return `<div class="dmc dmx ${dmState(a)}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
+    const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? barLvl(cl) : "";
+    return `<div class="dmc dmx ${dmState(a)}${lvc === "alert" ? " lv-alert" : lvc === "warn" ? " lv-warn" : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
       style="left:${x + 1}px;top:${y0 + 1}px;width:${w - 2}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(tip)}">
       <div class="x1"><b>${esc(a.id)}</b>${mk ? `<span class="mks">${mk}</span>` : ""}</div>
       <div class="x2">${esc(a.code)}${a.code ? " " : ""}${esc(a.cname)}</div>
@@ -1247,7 +1294,7 @@ function dmCard(a, x, w, bp, R) {
 function dmHTML(R, availW) {
   const H = R.H; const a0 = H[0] * 60, a1 = (H[H.length - 1] + 1) * 60;
   const L = dmCols(R, availW); DMC = { cols: L.cols, a0, a1, W: L.W };
-  const BH = (a1 - a0) / 15 * DM.ROW, LW = DM.TIMEW + DM.TOTW;
+  const BH = (a1 - a0) / 15 * DM.ROW, LW = DM.TIMEW + DM.TOTW + S.floors.length * DM.LMW;
   // --- 見出し ---
   let hd = "";
   L.groups.forEach(g => {
@@ -1256,11 +1303,12 @@ function dmHTML(R, availW) {
     const tip = `着車 ${t.n}台 / ${fmt(t.u)}U\nIN HC ${t.hc}名 / LH ${fmt1(t.lh)}\n能力 ${fmt(t.cap)}U / 最終持越 ${fmt(t.end)}U` + rsTip(t);
     hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}">
       <div class="gn">${esc(g.f)}${fr.use ? "" : `<span class="off">使用しない</span>`}${fr.use && fr.prio !== 3 ? `<span class="pr">優先度 ${PRIO_LABEL[fr.prio]}</span>` : ""}</div>
-      <div class="gs"><b>${t.n}</b>台 <b>${fmt(t.u)}</b>U ・HC <b>${t.hc}</b> ・能力 <b>${fmt(t.cap)}</b> ・持越 <b class="${t.end > 0 ? "w" : ""}">${fmt(t.end)}</b></div></div>`;
+      <div class="gs"><b>${t.n}</b>台 <b>${fmt(t.u)}</b>U ・能力 <b>${fmt(t.cap)}</b> ・持越 <b class="${t.end > 0 ? "w" : ""}">${fmt(t.end)}</b></div>
+      <div class="gs">HC <b>${t.hc}</b>${usePU() ? ` ・Receive <b>${t.nR || 0}</b>名 ${fmt(Math.round(t.capR || 0))} ・Stow <b>${t.nS || 0}</b>名 ${fmt(Math.round(t.capS || 0))}${t.nR > 0 && t.nS > 0 ? `<span class="bn">${t.capR <= t.capS ? "R" : "S"}がボトルネック</span>` : ""}` : ` ・LH <b>${fmt1(t.lh)}</b>`}</div></div>`;
   });
   L.cols.forEach(c => {
     if (c.k === "un") return;
-    if (c.k === "cap") { hd += `<div class="b cap" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px" title="1時間ごとの負荷（前時間の持越＋着車 ÷ 能力）">負荷</div>`; return; }
+    if (false) { hd += `<div class="b cap" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px" title="1時間ごとの負荷（前時間の持越＋着車 ÷ 能力）">負荷</div>`; return; }
     hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;--fc:${floorColor(c.fi)}">${esc(c.label)}${c.rsv ? "<small>専用</small>" : ""}</div>`;
   });
   // --- 左の時刻・時間ごとの合計 ---
@@ -1274,6 +1322,8 @@ function dmHTML(R, availW) {
     const u = list.reduce((s, a) => s + estU(a), 0);
     tl += `<div class="tt" style="top:${dmY(h * 60)}px;height:${DM.ROW * 4}px" title="${hl(h)}台に始まる便：${list.length}台 / ${fmt(u)}U">${list.length ? `<b>${list.length}</b><br>${fmt(u)}` : ""}</div>`;
   });
+  // 時間×フロアの負荷（左の一覧）。カードをここへ落とすと、そのフロアの空いているバースに入る
+  tl += lmHTML(R, H);
   // --- 本体 ---
   let bg = "";
   L.cols.forEach(c => { bg += `<div class="col ${c.k}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px"></div>`; });
@@ -1287,15 +1337,6 @@ function dmHTML(R, availW) {
     L.cols.filter(c => c.k === "bay").forEach(c => { for (let m = a0; m < a1; m += 15) lab += `<div class="cl" style="left:${c.x}px;width:${c.w}px;top:${dmY(m)}px">${esc(c.label)}</div>`; });
     bg += lab;
   }
-  // 能力の列（1時間ごと）
-  L.cols.filter(c => c.k === "cap").forEach(c => {
-    H.forEach(h => {
-      const cell = R.F[c.f].cells[h]; const lv = barLvl(cell);
-      const pct = cell.cap > 0 ? Math.round(cell.ratio * 100) + "%" : (cell.load > 0 ? "人員0" : "");
-      const tip = `${c.f} ${hl(h)}\nHC ${cell.hc} / LH ${fmt1(cell.lh)} / 能力 ${fmt(cell.cap)}U` + (usePU() ? `（Receive ${fmt(Math.round(cell.capR))}・Stow ${fmt(Math.round(cell.capS))}）` : "") + `\n前時間の持越 ${fmt(cell.inb)}U + 着車 ${fmt(cell.units)}U = ${fmt(cell.load)}U\n残（次の時間へ） ${fmt(cell.backlog)}U`;
-      bg += `<div class="capc ${lv}" style="left:${c.x}px;width:${c.w}px;top:${dmY(h * 60)}px;height:${DM.ROW * 4}px" title="${esc(tip)}"><b>${pct}</b><span>HC${cell.hc}</span>${cell.backlog > 0 ? `<span class="bk">残${fmt(cell.backlog)}</span>` : ""}</div>`;
-    });
-  });
   // 今の時刻
   if (S.date === planToday()) { const n = new Date(); const m = n.getHours() * 60 + n.getMinutes(); if (m >= a0 && m < a1) bg += `<div class="now" style="top:${dmY(m)}px"></div>`; }
   // カード
@@ -1308,7 +1349,7 @@ function dmHTML(R, availW) {
     cd += dmCard(a, col.x, col.w, bp, R);
   });
   return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}" style="width:${LW + L.W}px">
-    <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px">台<br>U</span></div>
+    <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px">台<br>U</span>${S.floors.map((f, i) => `<span class="lmh${(CFG.hideF || []).includes(f.name) ? " hid" : ""}" style="width:${DM.LMW}px;--fc:${floorColor(i)}" title="${esc(f.name)}の時間ごとの負荷（前時間の持越＋着車 ÷ 能力）。カードをここへ落とすと${esc(f.name)}の空いているバースへ">${esc(f.name)}</span>`).join("")}</div>
       <div class="area" style="width:${L.W}px">${hd}</div></div>
     <div class="dmb"><div class="tcol" style="width:${LW}px;height:${BH}px;--tw:${DM.TIMEW}px">${tl}</div>
       <div class="area" id="dmArea" style="width:${L.W}px;height:${BH}px;--row:${DM.ROW}px">${bg}${cd}<div class="dmprev" id="dmPrev" hidden></div></div></div>
@@ -1655,7 +1696,9 @@ function dmTarget(e, d) {
   const ar = document.getElementById("dmArea"); if (!ar || !DMC) return null;
   const r = ar.getBoundingClientRect(); const z = r.width / ar.offsetWidth || 1;
   const px = (e.clientX - r.left) / z;
-  const col = DMC.cols.find(c => px >= c.x && px < c.x + c.w) || (px < 0 ? DMC.cols[0] : null);
+  const hit = document.elementFromPoint(e.clientX, e.clientY);
+  const lm = hit && hit.closest && hit.closest(".tcol .lm[data-f]");   // 左の負荷の一覧に落とす → そのフロア（バース自動）
+  const col = lm ? { k: "cap", f: lm.dataset.f, x: 0, w: 0 } : (DMC.cols.find(c => px >= c.x && px < c.x + c.w) || null);
   if (!col) return null;
   const a = S.appts.find(x => x.key === d.key); const w = winOf(a); const len = w.e - w.s;
   let s = w.s;
@@ -1685,6 +1728,7 @@ document.addEventListener("pointermove", e => {
   e.preventDefault();
   const tmode = CFG.dragMode === "time";
   drag.ghost.style.transform = `translate(${e.clientX - drag.off.x}px,${tmode ? e.clientY - drag.off.y : drag.el.getBoundingClientRect().top}px)`;
+  { const tp = document.getElementById("dmSimTip"); if (tp) { tp.style.left = (e.clientX + 16) + "px"; tp.style.top = (e.clientY + 18) + "px"; } }
   const t = drag.tg = dmTarget(e, drag);
   const pv = document.getElementById("dmPrev");
   if (pv) {
@@ -1693,17 +1737,40 @@ document.addEventListener("pointermove", e => {
       pv.hidden = false;
       pv.style.left = t.col.x + "px"; pv.style.width = t.col.w + "px";
       pv.style.top = dmY(t.s) + "px"; pv.style.height = Math.max(DM.ROW, dmY(t.s + t.len) - dmY(t.s)) + "px";
-      const lbl = t.col.k === "un" ? "未割当" : t.col.k === "bay" ? `${t.col.f} ${t.col.b}` : `${t.col.f}（バース自動）`;
-      pv.textContent = `${lbl}・${hmm(t.s)}`;
+      const lbl = t.col.k === "un" ? "ドック外" : t.col.k === "bay" ? `${t.col.f} ${t.col.b}` : `${t.col.f}（バース自動）`;
+      pv.hidden = t.col.k === "cap";
+      pv.textContent = `${lbl}・${hmm(t.s)}${dmSim(t)}`;
     }
   }
   const w = document.getElementById("gridWrap"), r = w.getBoundingClientRect();
   if (e.clientY > r.bottom - 50) w.scrollTop += 14; else if (e.clientY < r.top + 110) w.scrollTop -= 14;
   if (e.clientX > r.right - 50) w.scrollLeft += 14; else if (e.clientX < r.left + 140) w.scrollLeft -= 14;
 }, { passive: false });
+// 動かした後の負荷を計算して、左の一覧とプレビューに出す（同じ行き先なら計算し直さない）
+let simKey = "", simTxt = "", simOn = false;
+function dmSim(t) {
+  const f = t.col.k === "un" ? null : t.col.f;
+  const k = `${t.a.key}|${f}|${t.col.b || ""}|${t.s}`;
+  if (k === simKey) return simTxt;
+  simKey = k;
+  const key = t.a.key, keep = S.plan.assign[key];
+  const cur = cellOf(t.a), w = winOf(t.a);
+  const v = { f, h: Math.floor(t.s / 60) }; if (t.col.b) v.b = t.col.b; if (t.s !== start0(t.a)) v.t = t.s;
+  S.plan.assign[key] = v;
+  let R2; try { R2 = compute(); } finally { if (keep) S.plan.assign[key] = keep; else delete S.plan.assign[key]; }
+  lmShow(R2); simOn = true;
+  const part = (fl, h) => { if (!fl || !LAST.F[fl] || !LAST.F[fl].cells[h]) return ""; const o = LAST.F[fl].cells[h], n = R2.F[fl].cells[h]; return `${fl} ${hl(h)} ${lmPct(o) || "0%"}→${lmPct(n) || "0%"}`; };
+  const a = part(f, Math.floor(t.s / 60)), b = cur.f && (cur.f !== f || cur.h !== Math.floor(t.s / 60)) ? part(cur.f, cur.h) : "";
+  simTxt = a || b ? `\n${[a, b].filter(Boolean).join(" ／ ")}` : "";
+  // 左の一覧に落とすときはプレビュー枠が出ないので、吹き出しで知らせる
+  const tipEl = document.getElementById("dmSimTip"); if (tipEl) { tipEl.textContent = (t.col.k === "cap" ? `${f}（バース自動）・${hmm(t.s)}\n` : "") + simTxt.trim(); tipEl.hidden = !tipEl.textContent; }
+  return simTxt;
+}
 function endDrag() {
   if (!drag) return null;
   const d = drag; drag = null;
+  simKey = ""; const tp = document.getElementById("dmSimTip"); if (tp) tp.hidden = true;
+  if (simOn) { simOn = false; setTimeout(() => { if (!drag) render(); }, 0); }
   if (d.ghost) d.ghost.remove();
   d.el.classList.remove("dragging"); document.body.classList.remove("dragmode");
   const pv = document.getElementById("dmPrev"); if (pv) pv.hidden = true;
