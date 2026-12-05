@@ -654,7 +654,7 @@ body.dragmode .nmc{pointer-events:none;}
       <div class="sec-title">処理能力の計算</div>
       <div class="row-inp">
         <label class="chk"><input type="radio" name="capMode" value="person">配置した人の 過去30日UPH（Receive・Stow の少ない方）</label>
-        <label class="chk"><input type="radio" name="capMode" value="target">IN 全員の LH × 目標UPH（従来）</label>
+        <label class="chk"><input type="radio" name="capMode" value="target">IN 全員の LH × 目標UPH（配置ダッシュボードのサマリと同じ・既定）</label>
       </div>
       <div class="note" id="puNote"></div>
       <div class="sec-title">処理能力（IN 目標UPH）</div>
@@ -753,8 +753,10 @@ const S = {
   ],
   sel: null,
 };
-let CFG = { subsecOff: [], axS: null, axE: null, shift: "日勤", capMode: "person" };
+let CFG = { subsecOff: [], axS: null, axE: null, shift: "日勤", capMode: "target" };
 try { Object.assign(CFG, JSON.parse(localStorage.getItem(LS_KEY) || "{}")); } catch (e) {}
+// 2026-12：処理能力（TP）は配置ダッシュボードのサマリと同じ「目標UPH × LH」を既定にした（個人UPHは設定で選べる）
+if (!CFG.cmTarget) { CFG.capMode = "target"; CFG.cmTarget = 1; try { localStorage.setItem(LS_KEY, JSON.stringify(CFG)); } catch (e) {} }
 if (CFG.shift !== "日勤" && CFG.shift !== "夜勤") CFG.shift = "日勤";
 function saveCfg() { try { localStorage.setItem(LS_KEY, JSON.stringify(CFG)); } catch (e) {} }
 try { document.getElementById("shiftSel").value = CFG.shift; } catch (e) {}
@@ -1375,14 +1377,14 @@ function hcCols(R, availW) {
 }
 // 配置の名前の列：そのフロアのINの人（工程・時間）を並べる
 function hcNames(R, col) {
-  const list = (R.spans || []).filter(p => p.floor === col.f).sort((a, b) => String(a.sub).localeCompare(String(b.sub), "ja") || a.s - b.s);
+  const list = (R.spans || []).filter(p => p.floor === col.f).sort((a, b) => a.s - b.s || String(a.name).localeCompare(String(b.name), "ja"));
   const t = R.F[col.f].tot;
   const hh = v => { const h = Math.floor(v % 24), m = Math.round((v % 1) * 60); return h + (m ? ":" + String(m).padStart(2, "0") : ""); };
   let h = `<div class="nmc" style="left:${col.x}px;width:${col.w}px">`;
   h += `<div class="nmh">IN <b>${list.length}</b>名・LH <b>${fmt1(t.lh)}</b></div>`;
   list.forEach(p => {
     const cat = p.cat === "Receive" ? "R" : p.cat === "Stow" ? "S" : "";
-    h += `<div class="nmr" title="${esc(`${p.name}\n${p.sub}　${hh(p.s)}〜${hh(p.e)}　LH ${fmt1(p.lh)}${p.uph ? `　UPH ${fmt(p.uph)}` : ""}${p.est ? "（UPH推定）" : ""}`)}"><i class="c-${cat || "x"}">${cat || "-"}</i><span class="nm">${esc(p.name)}</span><span class="tm">${hh(p.s)}-${hh(p.e)}</span></div>`;
+    h += `<div class="nmr" title="${esc(`${p.name}\n${p.sub}　${hh(p.s)}〜${hh(p.e)}　LH ${fmt1(p.lh)}${p.uph ? `　UPH ${fmt(p.uph)}` : ""}`)}"><span class="nm">${esc(p.name)}</span></div>`;
   });
   if (!list.length) h += `<div class="nme">配置なし</div>`;
   return h + `</div>`;
@@ -2275,7 +2277,7 @@ function openSettings() {
   document.getElementById("uphDay").placeholder = (S.targetUPH.日勤 && S.targetUPH.日勤.in) || "未設定";
   document.getElementById("uphNight").placeholder = (S.targetUPH.夜勤 && S.targetUPH.夜勤.in) || "未設定";
   document.getElementById("uphNote").textContent = `空欄は配置ダッシュボードの目標UPH（IN）を使用：日勤 ${fmt(S.targetUPH.日勤.in)} / 夜勤 ${fmt(S.targetUPH.夜勤.in)}。入力するとこの日の計画にだけ保存されます。`;
-  document.querySelectorAll('input[name="capMode"]').forEach(x => x.checked = x.value === (CFG.capMode || "person"));
+  document.querySelectorAll('input[name="capMode"]').forEach(x => x.checked = x.value === (CFG.capMode || "target"));
   document.getElementById("puNote").textContent = PU.ok ? `個人のUPHを読込済み（${PU.people.length}名分）。目標UPHは「従来」を選んだときだけ使います。` : "個人のUPHをまだ読み込めていません（読み込めるまでは従来の計算になります）。";
   const subs = inSubsecs();
   document.getElementById("subsecBox").innerHTML = subs.length ? subs.map(s => `<label class="chk"><input type="checkbox" data-s="${esc(s)}" ${CFG.subsecOff.includes(s) ? "" : "checked"}>${esc(s)}</label>`).join("") : `<span class="note">IN工程が見つかりません</span>`;
