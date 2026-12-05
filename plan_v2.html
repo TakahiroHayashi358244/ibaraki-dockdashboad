@@ -483,6 +483,8 @@ body.dragmode .tcol .lm{cursor:copy;}
 .tcol .lm i{font-style:normal;font-size:8.5px;color:#5c6b79;white-space:nowrap;letter-spacing:-.2px;line-height:1.2;}
 .dmall .tcol .lm{justify-content:flex-start;padding-top:2px;}
 .dmall .tcol .lm i{font-size:8px;}
+.hc-src.click{cursor:pointer;}
+.hc-src.click:hover{filter:brightness(.95);}
 </style>
 </head>
 <body>
@@ -1234,16 +1236,21 @@ const HC = {cur:{roster:[], custom:{}, layout:{}, floorMove:{}}, nxt:{roster:[],
 const hcLabel = k => { if (!k) return ""; const [y, m, d] = k.split("-").map(Number); return `${m}/${d}(${WD[new Date(y, m - 1, d).getDay()]})`; };
 function pickHC() {
   const cd = HC.curDate || planToday();
-  const useNext = !!S.date && S.date > cd;
+  const later = !!S.date && S.date > cd;
+  // 翌日の計画でも、既定は「今の配置（当日の配置ダッシュボード）」でLHを出す。チップを押すと翌日分の配置に切り替え
+  const useNext = later && CFG.hcNext === true;
   const o = useNext ? HC.nxt : HC.cur;
   S.roster = o.roster; S.custom = o.custom; S.layout = o.layout; S.floorMove = o.floorMove;
   const el = document.getElementById("hcSrc"); if (!el) return;
   const nd = HC.nxtDate || ymd(new Date(new Date(cd + "T00:00:00").getTime() + 86400000));
   let txt, cls;
-  if (!useNext){ txt = `配置：${hcLabel(cd)}分（当日）`; cls = "td"; if (S.date && S.date !== cd){ txt += `／計画日と違う日`; cls = "warn"; } }
+  if (!useNext && later){ txt = `配置：今の配置（${hcLabel(cd)}）で計算`; cls = "td"; }
+  else if (!useNext){ txt = `配置：${hcLabel(cd)}分（当日）`; cls = "td"; if (S.date && S.date !== cd){ txt += `／計画日と違う日`; cls = "warn"; } }
   else if (!HC.nxtImported && !(HC.nxt.roster || []).length){ txt = `配置：翌日分（${hcLabel(nd)}）未取込`; cls = "warn"; }
   else { txt = `配置：${hcLabel(nd)}分（翌日）`; cls = "nx"; if (S.date !== nd){ txt += `／計画日と違う日`; cls = "warn"; } }
-  el.textContent = txt; el.className = "hc-src " + cls;
+  el.textContent = txt; el.className = "hc-src " + cls + (later ? " click" : "");
+  el.title = later ? (useNext ? "翌日分の配置でLHを計算しています。押すと今の配置で計算します" : "今の配置（当日の配置ダッシュボード）でLHを計算しています。押すと翌日分の配置で計算します") : "HC・LHに使っている配置ダッシュボードの日付";
+  el.onclick = later ? () => { CFG.hcNext = !useNext; saveCfg(); render(); toast(CFG.hcNext ? "翌日分の配置でLHを計算します" : "今の配置でLHを計算します"); } : null;
 }
 let renderLater = false;
 function render() {
