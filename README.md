@@ -55,12 +55,12 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 
 ## テスト版の進め方
 
-本番とテスト版は同じ `plan.html`。**開いた場所で自動的に切り替わる**（`plan.html` の `PROD_HOST`）。
+本番とテスト版は同じ `plan.html`。**開いた場所で自動的に切り替わる**（`plan.html` の `TEST_HOSTS`。配置ダッシュボードの `index.html` も同じ決め方）。
 
 | 開いた場所 | 動き |
 |---|---|
-| GitHub Pages（`takahirohayashi358244.github.io`） | 本番：計画は `/dock/plans`。ドック反映あり。テスト版の帯なし |
-| それ以外（raw.githack のテスト用URL・手元など） | テスト版：計画は `/dock/plansTest`。本番の計画・CSV・ルール・ドック反映には書き込まない。上に紫の「テスト版」の帯。最初に開いた日は本番の計画を写して始める |
+| テスト用のアドレス（`raw.githack.com`・`localhost`） | テスト版：計画は `/dock/plansTest`。本番の計画・CSV・ルール・ドック反映には書き込まない。上に紫の「テスト版」の帯。最初に開いた日は本番の計画を写して始める |
+| それ以外（GitHub Pages など） | 本番：計画は `/dock/plans`。ドック反映あり。テスト版の帯なし |
 
 1. `claude/plan-v2-mobile` ブランチで直す（ファイルのコピーは作らない）。
 2. テスト用URL（`https://raw.githack.com/TakahiroHayashi358244/ibaraki-dockdashboad/<コミット>/plan.html`）と `mobile-preview.html` で確認する。

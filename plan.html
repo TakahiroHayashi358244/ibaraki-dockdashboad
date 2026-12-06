@@ -753,7 +753,7 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-本番とテストを1ファイルに）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-本番とテストを1ファイルに</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-テスト版はテスト用URLだけ）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-テスト版はテスト用URLだけ</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -914,11 +914,11 @@ const FIREBASE_CONFIG = {
 };
 const DOCK_ROOT = "dock";
 /* 本番かテスト版かは「開いた場所」で決める（ファイルは1つ）。
-   本番＝GitHub Pages（takahirohayashi358244.github.io）で開いたとき。それ以外（raw.githack のテスト用URL・手元など）はテスト版：
+   テスト用のアドレス（raw.githack.com のテスト用URL・手元）で開いたときだけテスト版、それ以外はすべて本番（配置ダッシュボードと同じ決め方）。
    テスト版は計画を /dock/plansTest に保存し、本番の計画（/dock/plans）・翌日分CSV・ルール・ドック反映には書き込まない。
    最初に開いた日は本番の計画を写して始める */
-const PROD_HOST = "takahirohayashi358244.github.io";
-const TEST = location.hostname !== PROD_HOST;
+const TEST_HOSTS = ["raw.githack.com", "localhost", "127.0.0.1"];
+const TEST = TEST_HOSTS.includes(location.hostname);
 if (TEST) { document.documentElement.classList.add("test"); document.title = "【テスト】着車プラン"; }
 /* 閲覧専用（スマホの着車プラン）：?view=1 を付けて開いたとき（スマホの現場ビュー m.html が埋め込む）。
    本番の計画（/dock/plans）を読んで表示するだけで、どこにも書き込まない（操作の入口を止め、保存を止め、Firebaseへの書き込みも止める） */
