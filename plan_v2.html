@@ -716,7 +716,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-PCヘッダー2段）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-PCヘッダー2段</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-更新ボタン修正）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-更新ボタン修正</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -933,9 +933,18 @@ function fmt1(n) { return (Math.round((n || 0) * 10) / 10).toFixed(1); }
 const TB_REPO = "TakahiroHayashi358244/ibaraki-dockdashboad", TB_BRANCH = "claude/plan-v2-mobile";
 const tbSha = () => { const m = location.pathname.match(/^\/[^/]+\/[^/]+\/([0-9a-f]{40})\//); return m ? m[1] : ""; };
 async function latestSha() {
-  const r = await fetch(`https://api.github.com/repos/${TB_REPO}/commits/${encodeURIComponent(TB_BRANCH)}`, { headers: { Accept: "application/vnd.github.sha" }, cache: "no-store" });
-  if (!r.ok) throw new Error(r.status);
-  return (await r.text()).trim();
+  // 最新版はテスト用ブランチの latest.json（push のたびに更新）で調べる。GitHub の API は回数制限や社内ネットワークで止まることがあるので使わない
+  const srcs = [`https://raw.githack.com/${TB_REPO}/${TB_BRANCH}/latest.json`, `https://raw.githubusercontent.com/${TB_REPO}/${TB_BRANCH}/latest.json`];
+  let last = "";
+  for (const u of srcs) {
+    try {
+      const r = await fetch(`${u}?t=${Date.now()}`, { cache: "no-store" });
+      if (!r.ok) { last = r.status; continue; }
+      const j = await r.json(); if (j && /^[0-9a-f]{40}$/.test(j.sha)) return j.sha;
+      last = "形式";
+    } catch (e) { last = "通信"; }
+  }
+  throw new Error(last);
 }
 async function gotoLatest() {
   const b = document.getElementById("tbUpd"); if (b) b.disabled = true;
@@ -944,7 +953,7 @@ async function gotoLatest() {
     if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("sha");
     if (sha === tbSha()) { toast("最新版です"); return; }
     location.replace(`https://raw.githack.com/${TB_REPO}/${sha}${location.pathname.replace(/^\/[^/]+\/[^/]+\/[^/]+/, "")}${location.search}`);
-  } catch (e) { toast("最新版を確認できませんでした。少し待ってからもう一度押してください"); }
+  } catch (e) { toast(`最新版を確認できませんでした（${e.message}）。少し待ってからもう一度押してください`); }
   finally { if (b) b.disabled = false; }
 }
 if (/githack\.com$/.test(location.hostname) && tbSha()) {

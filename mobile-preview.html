@@ -138,9 +138,18 @@ let rz; window.addEventListener("resize", () => { if (st.zoom !== "fit") return;
 const REPO = "TakahiroHayashi358244/ibaraki-dockdashboad", BRANCH = "claude/plan-v2-mobile";
 const curSha = () => { const m = location.pathname.match(/^\/[^/]+\/[^/]+\/([0-9a-f]{40})\//); return m ? m[1] : ""; };
 async function latestSha() {
-  const r = await fetch(`https://api.github.com/repos/${REPO}/commits/${encodeURIComponent(BRANCH)}`, { headers: { Accept: "application/vnd.github.sha" }, cache: "no-store" });
-  if (!r.ok) throw new Error(r.status);
-  const s = (await r.text()).trim(); if (!/^[0-9a-f]{40}$/.test(s)) throw new Error("sha"); return s;
+  // 最新版はテスト用ブランチの latest.json（push のたびに更新）で調べる。GitHub の API は回数制限や社内ネットワークで止まることがあるので使わない
+  const srcs = [`https://raw.githack.com/${REPO}/${BRANCH}/latest.json`, `https://raw.githubusercontent.com/${REPO}/${BRANCH}/latest.json`];
+  let last = "";
+  for (const u of srcs) {
+    try {
+      const r = await fetch(`${u}?t=${Date.now()}`, { cache: "no-store" });
+      if (!r.ok) { last = r.status; continue; }
+      const j = await r.json(); if (j && /^[0-9a-f]{40}$/.test(j.sha)) return j.sha;
+      last = "形式";
+    } catch (e) { last = "通信"; }
+  }
+  throw new Error(last);
 }
 if (/githack\.com$/.test(location.hostname) && curSha()) {
   const b = $("latest"); b.hidden = false;
@@ -150,7 +159,7 @@ if (/githack\.com$/.test(location.hostname) && curSha()) {
       const sha = await latestSha();
       if (sha === curSha()) { render(); b.textContent = "最新版です"; setTimeout(() => { b.textContent = "最新版に更新"; b.classList.remove("new"); }, 1500); }
       else location.replace(`https://raw.githack.com/${REPO}/${sha}${location.pathname.replace(/^\/[^/]+\/[^/]+\/[^/]+/, "")}${location.search}`);
-    } catch (e) { b.textContent = "確認できませんでした"; setTimeout(() => b.textContent = "最新版に更新", 2000); }
+    } catch (e) { b.textContent = `確認できませんでした（${e.message}）`; setTimeout(() => b.textContent = "最新版に更新", 3000); }
     finally { b.disabled = false; }
   };
   latestSha().then(sha => { if (sha !== curSha()) { b.classList.add("new"); b.textContent = "新しい版あり・更新"; } }).catch(() => {});
