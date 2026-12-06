@@ -582,6 +582,49 @@ header .hstats .legend i{width:10px;height:10px;}
    上段は「着車プラン・計画日・当日／翌日・メニュー」だけ。それ以外（配置の日付・保存の状態・表示の切り替え・集計・各ボタン）は
    「メニュー」を押すと出る。表はフロアのタブで1フロアずつ、読める大きさで見る */
 .mmenu,.mfl,.tb-short,.mbr,.pcbr,.sp2{display:none;}
+/* ===== 閲覧専用（スマホの着車プラン：plan-m*.html） ===== */
+.vonly,.tb-view{display:none;}
+html.view .vonly{display:inline-flex;}
+html.view body header .o-csv,html.view body.mopen header .o-csv,html.view body header .o-src,html.view body.mopen header .o-src,html.view body header .o-auto,html.view body.mopen header .o-auto,html.view body header .o-clr,html.view body.mopen header .o-clr,html.view body header .o-more,html.view body.mopen header .o-more,html.view body header #dmMode,html.view body.mopen header #dmMode,html.view body header #saveSt,html.view body.mopen header #saveSt{display:none!important;}
+html.view .test-bar .tb-long,html.view .test-bar .tb-short,html.view .test-bar > button:not(#tbUpd){display:none!important;}
+html.view .test-bar .tb-view{display:inline;}
+html.view .test-bar:not(:has(#tbUpd:not([hidden]))){display:none;}
+html.view .test-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.vnav-btn{all:unset;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:inherit;color:inherit;}
+.vnav-btn .cr{font-size:10px;opacity:.65;}
+.vnav-menu{position:fixed;z-index:3000;min-width:200px;background:#fff;border:1px solid #d8e0e8;border-radius:12px;box-shadow:0 12px 34px rgba(20,35,50,.32);padding:5px;}
+.vnav-menu[hidden],.vnav-mask[hidden]{display:none;}
+.vnav-menu a{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:9px;color:#1f2b38;text-decoration:none;font-size:14px;font-weight:700;}
+.vnav-menu a .mk{width:7px;height:7px;border-radius:50%;flex:none;}
+.vnav-menu a.cur{color:#1f6f8b;} .vnav-menu a.cur .mk{background:#1f6f8b;}
+.vnav-mask{position:fixed;inset:0;z-index:2990;}
+.vsum{padding:7px 8px 14px;max-width:720px;margin:0 auto;}
+.vs-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;}
+.vs-kpi{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 9px 9px;}
+.vs-kpi span{display:block;font-size:11px;color:var(--sub);line-height:1.3;}
+.vs-kpi b{font-size:21px;line-height:1.3;font-variant-numeric:tabular-nums;}
+.vs-kpi.alert b{color:var(--alert,#d32f2f);}
+.vs-sec{font-weight:800;font-size:11.5px;color:var(--sub);margin:9px 3px 5px;}
+.vs-fl{background:#fff;border:1px solid var(--line);border-left:5px solid var(--sub);border-radius:10px;padding:5px 9px 6px;margin-bottom:5px;}
+.vs-fl .r1{display:flex;align-items:baseline;gap:8px;}
+.vs-fl .nm{font-weight:800;font-size:15px;}
+.vs-fl .n{font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;}
+.vs-fl .n small{font-weight:600;color:var(--sub);font-size:11px;}
+.vs-fl .u{margin-left:auto;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;}
+.vs-fl .r2{display:flex;gap:8px;margin-top:1px;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums;flex-wrap:wrap;}
+.vs-fl .r2 b{color:var(--ink);font-size:12px;}
+.vs-bar{height:5px;border-radius:3px;background:#eceff2;margin-top:4px;overflow:hidden;}
+.vs-bar i{display:block;height:100%;background:#34c27f;}
+.vs-bar i.warn{background:#f5b400;} .vs-bar i.alert{background:#d32f2f;}
+.vs-st{display:flex;gap:6px;margin-bottom:8px;}
+.vs-st div{flex:1;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 2px;text-align:center;}
+.vs-st b{display:block;font-size:17px;line-height:1.2;font-variant-numeric:tabular-nums;}
+.vs-st span{font-size:10px;color:var(--sub);}
+.vs-st .ok b{color:#2e7d32;} .vs-st .run b{color:#0277bd;} .vs-st .wait b{color:#b3790c;} .vs-st .ng b{color:#d32f2f;}
+.vs-st .ng.has{cursor:pointer;border-color:#f0b4b4;background:#fff7f7;}
+.vs-ng{background:#fff;border:1px solid #f0c9c9;border-left:4px solid #d32f2f;border-radius:9px;padding:6px 9px;margin-bottom:6px;font-size:11.5px;}
+.vs-ng div{color:var(--sub);margin-top:1px;}
+.vs-ft{color:var(--sub);font-size:10.5px;text-align:center;padding:8px 6px 0;}
 /* スマホ：「その他」の中身はメニューにそのまま並べる */
 @media (max-width:900px),(max-height:500px){
   header .o-more,header .morepop{display:contents;}
@@ -703,7 +746,7 @@ header .hstats .legend i{width:10px;height:10px;}
     <button class="btn mx o-auto" onclick="autoAssign()">自動割当</button>
     <button class="btn mx o-sum" onclick="toggleSummary()">サマリ</button>
     <!-- テスト版ではドック反映（ドックマスタのドア番号の書き換え）は使わない -->
-    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／配置＝全フロア・全時間を1画面に収め、各フロアの配置（個人名）と見比べながら動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="全フロア・全時間を1画面に収めて動かし、各フロアの配置（個人名）と見比べる">配置</button></span>
+    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／配置＝全フロア・全時間を1画面に収め、各フロアの配置（個人名）と見比べながら動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="全フロア・全時間を1画面に収めて動かし、各フロアの配置（個人名）と見比べる">配置</button><button type="button" data-v="sum" class="vonly" onclick="setDmView('sum')" title="予約・人員の合計、フロア別、ドックマスタへの反映状況">集計</button></span>
     <span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
     <span class="zoom-ctl mx o-zoom" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
@@ -716,7 +759,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-詳細が消えない）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-詳細が消えない</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-スマホ閲覧専用版）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-スマホ閲覧専用版</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -878,7 +921,12 @@ const DOCK_ROOT = "dock";
 /* テスト版：計画は /dock/plansTest に保存し、本番の計画（/dock/plans）・翌日分CSV・ルール・ドック反映には書き込まない。
    最初に開いた日は本番の計画を写して始める */
 const TEST = true;
-const PLANS = TEST ? "/plansTest/" : "/plans/";
+/* 閲覧専用（スマホの着車プラン）：このファイルを plan-m*.html という名前で開いたとき。
+   本番の計画（/dock/plans）を読んで表示するだけで、どこにも書き込まない（操作の入口を止め、保存を止め、Firebaseへの書き込みも止める） */
+const VIEW = /\/plan-m[^/]*\.html$/.test(location.pathname);
+const PLANS = VIEW ? "/plans/" : TEST ? "/plansTest/" : "/plans/";
+if (VIEW) { document.documentElement.classList.add("view"); document.title = "着車プラン"; }
+function roBlock() { if (!VIEW) return false; toast("閲覧専用です。変更はPCの着車プランから行ってください"); return true; }
 // ドックマスタの Dock Door Number（HFO1の編集画面で確認した一覧）。
 // IDX側の「ドア番号一覧を保存」を押すと /dock/doorOptions の値で置き換わる。
 const DOOR_LIST_DEFAULT = [
@@ -889,7 +937,7 @@ const DOOR_LIST_DEFAULT = [
   "6021", "6022", "6031", "6032", "6041", "6042",
 ];
 const ID_FIELD = "Appointment Id";
-const LS_KEY = "chakusha_plan_cfg";
+const LS_KEY = VIEW ? "chakusha_planm_cfg" : "chakusha_plan_cfg";
 const WD = ["日","月","火","水","木","金","土"];
 
 let fbDB = null, fbReady = false;
@@ -1502,6 +1550,7 @@ function render() {
     wrap.innerHTML = `<div class="empty">${dateLabel(S.date)} の予約がありません。<br>翌日分のCSVを「CSV読込」またはこの画面へドラッグ&ドロップしてください。<br>${S.outOfDate ? `（他の日付の予約 ${S.outOfDate}件は対象外）` : ""}</div>`;
     return;
   }
+  if (isSum()) { markDmView(); wrap.innerHTML = viewSumHTML(R); return; }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
   NMW = allNar() ? 46 : 64;   // 配置の名前の列：スマホの「全部」では細く
@@ -1570,7 +1619,7 @@ function applyMFl() {
 function setMFl(v) { CFG.mFl = v; saveCfg(); const w = document.getElementById("gridWrap"); if (w) w.scrollLeft = 0; render(); }
 function renderMFl(R) {
   const el = document.getElementById("mFl"); if (!el) return;
-  if (!isNarrow()) { el.innerHTML = ""; el.hidden = true; return; }
+  if (!isNarrow() || isSum()) { el.innerHTML = ""; el.hidden = true; return; }
   el.hidden = false;
   const m = curMFl();
   const t = f => R && R.F[f] ? R.F[f].tot.n : 0;
@@ -1584,8 +1633,9 @@ if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remo
 // 表示は「ドックマスター」と「配置」の2つ（「全体」は配置に統合。前に全体を選んでいた人は配置にする）
 const isHaichi = () => CFG.dmView === "haichi" || CFG.dmView === "all";
 const isAll = () => isHaichi();
-function setDmView(v) { CFG.dmView = ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
-function markDmView() { const v = isHaichi() ? "haichi" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); }
+const isSum = () => VIEW && CFG.dmView === "sum";   // 閲覧専用だけの「集計」
+function setDmView(v) { CFG.dmView = VIEW && v === "sum" ? "sum" : ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
+function markDmView() { const v = isSum() ? "sum" : isHaichi() ? "haichi" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); }
 const visFloors = () => S.floors.filter(f => !(CFG.hideF || []).includes(f.name));
 function toggleFloor(n) { const h = new Set(CFG.hideF || []); if (h.has(n)) h.delete(n); else { if (visFloors().length <= 1) { toast("フロアは1つ以上表示してください"); return; } h.add(n); } CFG.hideF = [...h]; saveCfg(); render(); }
 const dmStyle = () => CFG.cardStyle === "floor" ? "floor" : "dm";   // 既定はドックマスターと同じ色・中身
@@ -1979,6 +2029,49 @@ function cellHead(c) {
     <div class="ld" title="${esc(tip)}"><span class="bar"><i class="${lv === "ok" ? "" : lv}" style="width:${w}%"></i></span><span class="pct ${lv}">${pct}</span></div>
     ${c.trucks.length || c.backlog ? `<div class="ld"><span><b>${c.trucks.length}</b>台 <b>${fmt(c.units)}</b>U</span>${c.backlog > 0 ? `<span>残${fmt(c.backlog)}</span>` : ""}${c.over && CFG.view === "card" ? `<span class="tag alert">バース不足</span>` : ""}</div>` : ""}`;
 }
+/* ---- 閲覧専用の「集計」：予約・人員の合計、フロア別、ドックマスタへの反映状況（前のスマホ版と同じ内容） ---- */
+let vsNg = false;
+function vsToggleNg() { vsNg = !vsNg; render(); }
+function vsCmd(id) {
+  let best = null;
+  Object.values(S.doorCmds || {}).forEach(c => { if (c && c.id === id && Date.now() - (c.at || 0) <= DOOR_TTL && (!best || (c.at || 0) > (best.at || 0))) best = c; });
+  return best;
+}
+function vsState(a) {
+  const f = cellOf(a).f; if (!f) return null;   // 未割当は対象外
+  const d = curDoor(a), c = vsCmd(a.id);
+  if (c && c.state === "running") return "run";
+  if (c && c.state === "pending") return "wait";
+  if (d && floorDigit(f) && String(d)[0] === floorDigit(f)) return "ok";   // 計画どおりのフロアのドアなら反映済
+  if (c && c.state === "error") return "ng";
+  return "no";
+}
+function viewSumHTML(R) {
+  const tot = { u: 0, hc: 0, lh: 0, cap: 0 };
+  S.floors.forEach(f => { const t = R.F[f.name].tot; tot.u += t.u; tot.hc += t.hc || 0; tot.lh += t.lh; tot.cap += t.cap; });
+  const un = S.appts.filter(a => !cellOf(a).f).length;
+  const kpi = (l, v, al) => `<div class="vs-kpi${al ? " alert" : ""}"><span>${l}</span><b>${v}</b></div>`;
+  const fl = S.floors.map((f, i) => {
+    const t = R.F[f.name].tot, col = floorColor(i);
+    const ratio = t.cap > 0 ? t.u / t.cap : (t.u > 0 ? 9 : 0), lv = ratio > 1 ? "alert" : ratio > .85 ? "warn" : "";
+    const d = t.cap - t.u;
+    return `<div class="vs-fl" style="border-left-color:${col}"><div class="r1"><span class="nm" style="color:${col}">${esc(f.name)}</span><span class="n">${fmt(t.n)}<small>台</small></span><span class="u">${fmt(t.u)}U</span></div>
+      <div class="r2"><span>HC <b>${fmt(t.hc)}</b></span><span>LH <b>${fmt1(t.lh)}</b></span><span>UPH <b>${fmt(t.lh > 0 ? t.cap / t.lh : 0)}</b></span><span>処理可能 <b>${fmt(t.cap)}</b></span>
+      <span style="color:${d < 0 ? "var(--alert)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span></div>
+      <div class="vs-bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div></div>`;
+  }).join("");
+  const g = { ok: [], run: [], wait: [], ng: [], no: [] };
+  S.appts.forEach(a => { const st = vsState(a); if (st) g[st].push(a); });
+  const ng = g.ng.length;
+  return `<div class="vsum">
+    <div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div>
+    <div class="vs-sec">フロア別</div>${fl || `<div class="empty">フロア情報がありません</div>`}
+    <div class="vs-sec">ドックマスタへの反映</div>
+    <div class="vs-st"><div class="ok"><b>${g.ok.length}</b><span>反映済</span></div><div class="run"><b>${g.run.length}</b><span>実行中</span></div><div class="wait"><b>${g.wait.length}</b><span>待機中</span></div>
+      <div class="ng${ng ? " has" : ""}"${ng ? ' onclick="vsToggleNg()"' : ""}><b>${ng}</b><span>失敗${ng ? "（内容）" : ""}</span></div><div><b>${g.no.length}</b><span>未反映</span></div></div>
+    ${vsNg && ng ? g.ng.map(a => { const c = vsCmd(a.id) || {}; return `<div class="vs-ng"><b>${esc(a.id)}</b> ${esc(cellOf(a).f || "")} ／ 現在 ${esc(curDoor(a) || "—")}${c.door ? " → " + esc(c.door) : ""}<div>${esc(c.message || "理由の記録がありません")}</div></div>`; }).join("") : ""}
+    <div class="vs-ft">閲覧専用です。変更はPCの着車プランから行ってください。</div></div>`;
+}
 function renderStats(R) {
   const tu = S.appts.reduce((s, a) => s + (a.units || 0), 0);
   const assigned = S.appts.filter(a => cellOf(a).f).length;
@@ -2010,6 +2103,7 @@ function renderStats(R) {
 // 手で動かす前の位置を o に控えておき、詳細の「元位置」ボタンで戻せるようにする（最初に動かす前の位置を残す）
 const posKey = v => v && v.f ? [v.f, v.b || "", v.t == null ? "" : v.t].join("|") : "";
 function setAssign(key, f, bay, t) {
+  if (roBlock()) return;
   const a = S.appts.find(x => x.key === key); if (!a) return;
   pushUndo();
   const cur = S.plan.assign[key] || {};
@@ -2029,6 +2123,7 @@ function setAssign(key, f, bay, t) {
 }
 // テスト版：この日の計画を本番の内容で上書きし直す
 async function recopyPlan() {
+  if (roBlock()) return;
   if (!fbDB || !S.date) return;
   if (!(await askConfirm(`${dateLabel(S.date)} のテスト用の計画を、本番の着車プランの内容で上書きします。ここで動かした分は消えます。`, "本番の計画を写し直す"))) return;
   const v = (await fbDB.ref(DOCK_ROOT + "/plans/" + S.date).once("value")).val() || {};
@@ -2037,6 +2132,7 @@ async function recopyPlan() {
 }
 // 動かした時刻を予約時刻に戻す（フロア・バースはそのまま）
 function resetTime(key) {
+  if (roBlock()) return;
   const x = S.plan.assign[key]; const a = S.appts.find(y => y.key === key); if (!x || !a || x.t == null) return;
   pushUndo(); delete x.t; x.h = a.h0;
   if (!x.f) delete S.plan.assign[key];
@@ -2057,6 +2153,7 @@ function askConfirm(msg, title) {
 let undoStack = [];
 function pushUndo() { undoStack.push(JSON.stringify(S.plan.assign)); if (undoStack.length > 30) undoStack.shift(); }
 async function clearAssign() {
+  if (roBlock()) return;
   if (!Object.keys(S.plan.assign).length) return;
   if (!(await askConfirm("この日の割当をすべて解除して、ドックマスターのドアの位置に戻しますか？"))) return;
   pushUndo(); S.plan.assign = {}; seedDock(); render(); savePlan();
@@ -2109,6 +2206,7 @@ function scopeOptions(k, recommend) {
   ];
 }
 async function autoAssign() {
+  if (roBlock()) return;
   if (!S.appts.length) { toast("予約データがありません"); return; }
   const k = modeCounts();
   let mode = "un";
@@ -2230,7 +2328,7 @@ function popHTML(a) {
       const o = S.plan.assign[a.key] && S.plan.assign[a.key].o;
       const back = o !== undefined ? `<button type="button" data-back="${esc(a.key)}"${fixed ? " disabled" : ""} title="${esc(o && o.f ? `動かす前の位置：${o.f}${o.b ? " " + o.b : ""}` : "動かす前は未割当")}">元位置</button>` : "";
       const pin = c.f && ((bp && bp.bay) || c.b) ? `<button type="button" data-pin="${esc(a.key)}" class="${fixed ? "on" : ""}">${fixed ? "固定解除" : "固定"}</button>` : "";
-      return back || pin ? `<div class="pp-b">${back}${pin}</div>` : "";
+      return !VIEW && (back || pin) ? `<div class="pp-b">${back}${pin}</div>` : "";
     })()}<div class="pp-h ${lv}" style="background:${fi >= 0 ? floorColor(fi) : "#7b8a9a"}"><b>${esc(a.id)}</b><span>${c.f ? esc(c.f) + " " + esc((bp && bp.bay) || c.b || "") : "ドック外"}</span></div>
     <div class="pp-c">${esc(a.code)} ${esc(a.cname)}</div>
     <div class="pp-t">${hmm(w.s)}〜${hmm(w.e)}（${dur(w.e - w.s)}）</div>
@@ -2242,6 +2340,7 @@ function popHTML(a) {
 /* ---- バース固定：今のバースに固定する／解除する。固定したカードはドラッグで動かせない ---- */
 const isPinned = a => { const x = a && S.plan.assign[a.key]; return !!(x && x.f && x.bm); };
 function togglePin(key) {
+  if (roBlock()) return;
   const a = S.appts.find(x => x.key === key); if (!a) return;
   const cur = S.plan.assign[key]; const c = cellOf(a); if (!c.f) return;
   pushUndo();
@@ -2260,6 +2359,7 @@ function togglePin(key) {
 }
 // 元位置：手で動かす前の位置に戻す（固定中は戻さない）
 function restorePos(key) {
+  if (roBlock()) return;
   const a = S.appts.find(x => x.key === key); const cur = S.plan.assign[key];
   if (!a || !cur || cur.o === undefined) return;
   if (isPinned(a)) { toast("固定中は戻せません。先に「固定解除」してください"); return; }
@@ -2349,13 +2449,13 @@ document.addEventListener("pointerdown", e => {
   const rst = e.target.closest("[data-rst]"); if (rst) { e.preventDefault(); resetTime(rst.dataset.rst); return; }
   const el = e.target.closest(".dmc"); if (!el) return;
   const pa = S.appts.find(x => x.key === el.dataset.k);
-  drag = { key: el.dataset.k, x: e.clientX, y: e.clientY, el, started: false, ghost: null, tg: null, locked: isPinned(pa) };
+  drag = { key: el.dataset.k, x: e.clientX, y: e.clientY, el, started: false, ghost: null, tg: null, locked: VIEW || isPinned(pa) };
 });
 document.addEventListener("pointermove", e => {
   if (!drag) return;
   if (!drag.started) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-    if (drag.locked) { drag = null; toast("固定中のカードは動かせません。カードを押して「固定解除」してください"); return; }
+    if (drag.locked) { const v = VIEW; drag = null; if (v) roBlock(); else toast("固定中のカードは動かせません。カードを押して「固定解除」してください"); return; }
     drag.started = true;
     const r = drag.el.getBoundingClientRect();
     drag.top0 = r.top;
@@ -2505,7 +2605,7 @@ function renderSummary() {
     const d = t.cap - t.u;                                   // 処理可能数 − 処理予定数
     const pu = usePU();
     const uphCell = editable && !pu
-      ? `<input class="uph-in" type="number" min="0" step="1" value="${(S.plan.uphF && S.plan.uphF[nm]) || ""}" placeholder="${fmt(uphOf("日勤"))}" onchange="setFloorUph('${esc(nm)}',this.value)">`
+      ? VIEW ? `${(S.plan.uphF && S.plan.uphF[nm]) || "—"}` : `<input class="uph-in" type="number" min="0" step="1" value="${(S.plan.uphF && S.plan.uphF[nm]) || ""}" placeholder="${fmt(uphOf("日勤"))}" onchange="setFloorUph('${esc(nm)}',this.value)">`
       : `<b>${fmt(Math.round(t.lh > 0 ? t.cap / t.lh : 0))}</b>`;   // 合計は加重平均
     return `<tr${nm === "合計" ? ' class="tot"' : ""}><td><span class="fnm" style="color:${color}">${esc(nm)}</span></td>
       <td>${fmt(t.n)}</td><td>${fmt(t.hc)}</td><td>${fmt1(t.lh)}</td><td>${uphCell}</td>
@@ -2567,6 +2667,7 @@ const CLIENT_ID = (() => {
 let saveTimer = null, saving = false;
 function setSaveSt(t) { document.getElementById("saveSt").textContent = t; }
 function savePlan() {
+  if (VIEW) return;   // 閲覧専用：保存しない
   if (!fbDB) { setSaveSt("未保存（未接続）"); return; }
   setSaveSt("保存中…");
   clearTimeout(saveTimer);
@@ -2619,7 +2720,7 @@ function loadPlan() {
   planRef.on("value", s => {
     if (S.date !== date) return;
     // テスト版：その日のテスト用の計画がまだ無ければ、本番の計画を写して始める
-    if (TEST && !planGot && !s.exists() && !seeded) {
+    if (TEST && !VIEW && !planGot && !s.exists() && !seeded) {
       seeded = true;
       fbDB.ref(DOCK_ROOT + "/plans/" + date).once("value").then(p => {
         const v = p.val(); if (!v) { planGot = true; applyPlan({}, false); ready(); return; }
@@ -3334,6 +3435,13 @@ let dbStarted = false;
 function setupDB() {
   if (dbStarted) return; dbStarted = true;
   fbDB = firebase.database();
+  if (VIEW) {   // 閲覧専用：Firebaseへの書き込みをすべて止める（読込だけ）
+    const no = () => Promise.reject(new Error("閲覧専用のため書き込みません"));
+    const guard = r => { if (!r || r.__ro) return r; ["set", "update", "remove", "push", "transaction", "setPriority", "setWithPriority", "onDisconnect"].forEach(m => { if (typeof r[m] === "function") r[m] = no; });
+      const ch = r.child && r.child.bind(r); if (ch) r.child = c => guard(ch(c)); r.__ro = true; return r; };
+    const ref0 = fbDB.ref.bind(fbDB); fbDB.ref = p => guard(ref0(p));
+    fbDB.ref(DOCK_ROOT + "/doorCommands").on("value", s => { S.doorCmds = s.val() || {}; if (isSum()) render(); });
+  }
   // 読込エラー（権限など）を画面上部に表示
   const errs = {};
   const onErr = path => e => { errs[path] = e.message || String(e); showMsg("Firebaseの読込に失敗: " + Object.keys(errs).map(k => `${k}（${errs[k]}）`).join(" / ")); };
@@ -3391,6 +3499,24 @@ if (typeof firebase === "undefined") {
   render();
 } else initFirebase();
 </script>
-<script src="appnav.js" data-app="plan"></script>
+<script>
+/* 画面切替：PCは共通の appnav.js、閲覧専用（スマホ）はスマホ用の3画面 */
+(function () {
+  if (!VIEW) { const sc = document.createElement("script"); sc.src = "appnav.js"; sc.setAttribute("data-app", "plan"); document.body.appendChild(sc); return; }
+  const APPS = [{ id: "dock", name: "ドック状況", url: "m.html" }, { id: "plan", name: "着車プラン", url: "plan-m.html" }, { id: "haichi", name: "配置", url: "haichi-m.html" }];
+  const h1 = document.querySelector("header h1"); if (!h1) return;
+  const txt = [...h1.childNodes].find(n => n.nodeType === 3 && n.nodeValue.includes("着車プラン")); if (!txt) return;
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "vnav-btn"; btn.innerHTML = '着車プラン<span class="cr">▼</span>';
+  h1.replaceChild(btn, txt);
+  const menu = document.createElement("div"); menu.className = "vnav-menu"; menu.hidden = true;
+  const mask = document.createElement("div"); mask.className = "vnav-mask"; mask.hidden = true;
+  menu.innerHTML = APPS.map(a => a.id === "plan" ? `<a class="cur" href="#" onclick="return false"><span class="mk"></span>${a.name}</a>` : `<a href="${a.url}"><span class="mk"></span>${a.name}</a>`).join("");
+  document.body.append(mask, menu);
+  menu.querySelectorAll("a:not(.cur)").forEach(el => el.addEventListener("click", e => { e.preventDefault(); location.assign(el.getAttribute("href")); }));
+  const close = () => { menu.hidden = mask.hidden = true; };
+  btn.addEventListener("click", e => { e.stopPropagation(); const r = btn.getBoundingClientRect(); menu.style.left = Math.max(6, r.left) + "px"; menu.style.top = (r.bottom + 6) + "px"; const o = menu.hidden; menu.hidden = mask.hidden = !o; });
+  mask.addEventListener("click", close);
+})();
+</script>
 </body>
 </html>
