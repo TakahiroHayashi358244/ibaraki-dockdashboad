@@ -713,8 +713,51 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
   .mfl button{min-height:30px;flex-direction:row;gap:4px;}
 }
 </style>
+<script>
+/* パスワードロック（PC版だけ。閲覧専用 ?view=1 はかけない）
+   - 一度正しく入れると、その端末・ブラウザで30日は聞かない
+   - パスワードを変えるときは PW_HASH を差し替える（どの端末も入れ直しになる）
+     値は「chakusha-plan:」＋パスワード の SHA-256（例：printf 'chakusha-plan:新しいパスワード' | sha256sum）
+   - ページを見えなくして、Firebase への接続も解除まで始めない。ただし中身はブラウザに届いているので、強い守りではない */
+const PW_HASH = "8af5ee1fd8c2f79684cb2277d8ac145bffda4825039806735109e32774fb2549";
+const PW_KEY = "chakusha_plan_unlock", PW_DAYS = 30;
+window.PW_LOCKED = (() => {
+  if (/[?&]view=1/.test(location.search)) return false;
+  try { const v = JSON.parse(localStorage.getItem(PW_KEY) || "null"); if (v && v.h === PW_HASH && Date.now() - v.t < PW_DAYS * 864e5) return false; } catch (e) { /* 無視 */ }
+  return true;
+})();
+if (window.PW_LOCKED) document.documentElement.classList.add("pwlock");
+async function pwHash(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("chakusha-plan:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+async function pwTry(ev) {
+  ev.preventDefault();
+  const i = document.getElementById("pwIn"), m = document.getElementById("pwMsg");
+  let h = ""; try { h = await pwHash(i.value); } catch (e) { m.textContent = "このブラウザでは確認できません（https で開いてください）"; return; }
+  if (h !== PW_HASH) { m.textContent = "パスワードが違います"; i.value = ""; i.focus(); return; }
+  try { localStorage.setItem(PW_KEY, JSON.stringify({ h, t: Date.now() })); } catch (e) { /* 無視 */ }
+  window.PW_LOCKED = false; document.documentElement.classList.remove("pwlock"); document.getElementById("pwLock").remove();
+  if (window.PW_AFTER) { const f = window.PW_AFTER; window.PW_AFTER = null; f(); }
+}
+</script>
+<style>
+#pwLock{display:none}
+html.pwlock body>*:not(#pwLock){display:none !important}
+html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;background:var(--bg);z-index:99999}
+#pwLock form{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px 28px;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.08);font-family:inherit}
+#pwLock h2{margin:0 0 4px;font-size:18px;color:var(--ink)}
+#pwLock p{margin:0 0 14px;font-size:12px;color:var(--sub)}
+#pwLock input{width:100%;box-sizing:border-box;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px}
+#pwLock button{margin-top:10px;width:100%;padding:9px;font-size:14px;border:0;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}
+#pwMsg{min-height:18px;margin-top:6px;font-size:12px;color:var(--alert)}
+</style>
 </head>
 <body>
+<div id="pwLock"><form onsubmit="pwTry(event)" autocomplete="off">
+  <h2>着車プラン</h2>
+  <p>パスワードを入れてください（この端末では30日間は聞きません）</p>
+  <input id="pwIn" type="password" autofocus aria-label="パスワード">
+  <button type="submit">開く</button>
+  <div id="pwMsg"></div>
+</form></div>
 <div class="app">
   <header>
     <h1><span class="dot" id="syncDot"></span>着車プラン</h1>
@@ -753,7 +796,7 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-テスト版はテスト用URLだけ）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-テスト版はテスト用URLだけ</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-パスワード）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-パスワード</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -3416,7 +3459,8 @@ function showMsg(t) { const m = document.getElementById("msgBar"); m.textContent
 if (typeof firebase === "undefined") {
   showMsg("Firebaseを読み込めませんでした。ネット接続を確認して再読込してください（この状態では配置ロスター・保存が使えません）。");
   render();
-} else initFirebase();
+} else if (window.PW_LOCKED) window.PW_AFTER = initFirebase;   // パスワードを入れるまで接続しない
+else initFirebase();
 </script>
 <script>
 /* 画面切替：PCは共通の appnav.js（閲覧専用はスマホの現場ビューの中に表示するので不要） */
