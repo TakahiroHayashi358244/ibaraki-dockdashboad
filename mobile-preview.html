@@ -118,7 +118,7 @@ function render() {
   $("stage").innerHTML = list.map(d => {
     const rot = st.rot && !isPC(), w = rot ? d.h : d.w, h = rot ? d.w : d.h;
     return `<div class="dev"><div class="lbl">${isPC() ? `画面 ${esc(d.n)}（${esc(d.d)}）` : esc(d.n)} <span>${isPC() ? "ページ " : ""}${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%で表示` : ""}</span><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
-      <div class="frame${d.tab ? " tab" : ""}${isPC() ? " win" : ""}">${isPC() ? `<div class="tbar"><span class="tab">${esc(st.url)}</span><span class="ctl">–□×</span></div>` : ""}<div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
+      <div class="frame${d.tab ? " tab" : ""}${isPC() ? " win" : ""}">${isPC() ? `<div class="tbar"><span class="tab">${esc(U())}</span><span class="ctl">–□×</span></div>` : ""}<div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
         <iframe data-k="${d.k}" src="${esc(frameSrc())}" style="width:${w}px;height:${h}px;transform:scale(${z})" title="${esc(d.n)}"></iframe></div></div></div>`;
   }).join("");
 }
@@ -129,7 +129,7 @@ $("devs").addEventListener("click", e => {
   if (isPC()) st.onPc = nx; else st.on = nx;
   save(); renderChips(); render();
 });
-$("mode").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; st.mode = b.dataset.m; save(); renderChips(); render(); });
+$("mode").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; st.mode = b.dataset.m; save(); renderChips(); LIVE = ""; refresh(); });   // モバイル／PC で出すページが変わることがあるので、最新版を調べ直す
 $("rot").onclick = () => { st.rot = !st.rot; save(); renderChips(); render(); };
 $("zoom").onchange = e => { st.zoom = e.target.value; save(); render(); };
 $("url").onchange = e => { st.url = e.target.value.trim() || "plan_v2.html"; save(); LIVE = ""; refresh(); };   // ページを変えたら、そのページの最新版を調べ直す
@@ -170,22 +170,24 @@ async function latestSha(T) {
    「最新版で全部再読込」を押すたびに最新版を調べ直す。調べられないときはこの確認ページと同じ版を出す */
 const onGithack = /githack\.com$/.test(location.hostname) && !!curSha();
 let LIVE = "";   // 枠に読み込む版（コミット）
+// 枠に出すページ：モバイルで配置ダッシュボードを選んだときは、スマホ版（現場ビューの「配置」＝ m.html?v=haichi）を出す
+const U = () => !isPC() && tgt(st.url).key === "haichi" ? "m.html?v=haichi" : st.url;
 const frameSrc = () => {
-  if (/^[a-z]+:\/\//i.test(st.url)) return st.url;
-  const T = tgt(st.url);
+  if (/^[a-z]+:\/\//i.test(U())) return U();
+  const T = tgt(U());
   // 配置ダッシュボードは別のリポジトリなので、この確認ページをどこで開いていても raw.githack の最新版を読み込む
   if (LIVE && (onGithack || T.key === "haichi")) return `https://raw.githack.com/${T.repo}/${LIVE}/${T.path}`;
-  return T.key === "haichi" ? "about:blank" : st.url;
+  return T.key === "haichi" ? "about:blank" : U();
 };
 async function refresh() {
   const v = $("ver"), b = $("reload");
-  if (!onGithack && tgt(st.url).key !== "haichi") { LIVE = ""; render(); return; }
+  if (!onGithack && tgt(U()).key !== "haichi") { LIVE = ""; render(); return; }
   b.disabled = true; v.className = "ver"; v.textContent = "最新版を確認中…";
   try {
-    LIVE = await latestSha();
+    LIVE = await latestSha(tgt(U()));
     const t = new Date(); v.innerHTML = `版 <b>${LIVE.slice(0, 7)}</b>`; v.title = `${LATEST_SRC}で確認（${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}）${LATEST_SRC === "GitHub" ? "" : "。GitHub に聞けなかったので、push から数分遅れることがあります"}`; if (LATEST_SRC !== "GitHub") v.innerHTML += ` <small>(数分遅れあり)</small>`;
   } catch (e) {
-    LIVE = tgt(st.url).key === "dock" ? (LIVE || curSha()) : LIVE;
+    LIVE = tgt(U()).key === "dock" ? (LIVE || curSha()) : LIVE;
     v.className = "ver ng"; v.innerHTML = `確認できず <b>${LIVE.slice(0, 7)}</b>`; v.title = `最新版を確認できませんでした（${e.message}）。この版を表示しています`;
   }
   b.disabled = false; render();
