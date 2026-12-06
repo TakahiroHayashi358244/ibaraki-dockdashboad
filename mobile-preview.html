@@ -70,21 +70,20 @@ const DEVS = [
   { k: "mini", n: "iPad mini", w: 768, h: 1024, tab: true },
   { k: "ipad", n: "iPad", w: 820, h: 1180, tab: true },
 ];
-/* Windows ノートPC（HP など）：画面の解像度と表示の拡大率から、Chrome を最大化したときにページが使える大きさ
+/* Windows ノートPC（HP など）：画面の解像度（拡大100%）で Chrome を最大化したときにページが使える大きさ
    （タスクバーとChromeのタブ・アドレスバーの分、高さ約133を引く） */
 const PCS = [
-  { k: "hd", n: "1366×768", d: "HD・拡大100%", w: 1366, h: 635 },
-  { k: "fhd150", n: "1920×1080", d: "拡大150%", w: 1280, h: 587 },
-  { k: "fhd125", n: "1920×1080", d: "拡大125%（ノートの標準）", w: 1536, h: 731 },
-  { k: "fhd100", n: "1920×1080", d: "拡大100%", w: 1920, h: 947 },
-  { k: "hdp", n: "1600×900", d: "HD+・拡大100%", w: 1600, h: 767 },
+  { k: "wxga", n: "1280×800", d: "16:10・ノートPC", w: 1280, h: 667 },
+  { k: "hd", n: "1366×768", d: "16:9・HDノートPC", w: 1366, h: 635 },
+  { k: "hdp", n: "1600×900", d: "16:9・HD+", w: 1600, h: 767 },
 ];
 const isPC = () => st.mode === "pc";
 const curList = () => isPC() ? PCS : DEVS;
 const curOn = () => isPC() ? st.onPc : st.on;
 const KEY = "mobilePreview";
-let st = { url: "plan_v2.html", mode: "mob", on: ["se", "i13", "mini"], onPc: ["hd", "fhd125"], rot: false, zoom: "fit" };
+let st = { url: "plan_v2.html", mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit" };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+st.onPc = (st.onPc || []).filter(k => ["wxga", "hd", "hdp"].includes(k)); if (!st.onPc.length) st.onPc = ["wxga", "hd", "hdp"];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
