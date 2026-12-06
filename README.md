@@ -14,6 +14,7 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 | `prog.html` | 進捗管理 | PC | Firebase は使わず、`indirect-relay` から読む |
 | `monitor.html` | 進捗モニター | PC（大画面） | 同上 |
 | `appnav.js` | PC の画面切替メニュー | PC | 各ページが読み込む。ページのURLはここで一括管理 |
+| `plancore.js` | 着車プランの計算の共通部品 | PC・スマホ | HC・LH・処理能力（個人UPH／目標UPH）の数え方と、ドックマスタへの反映状況の判定。`plan.html`・`plan_v2.html`・`plan-m.html`・`m.html` が読む。**数え方を変えるときはここだけ直す** |
 | `m.html` | 現場ビュー（スマホ） | スマホ | ドック状況・着車プラン・配置・オーダー・Pick状況・Pack待ち・進捗・出勤者・打刻監視・間接・TOT の10画面。ホーム画面アプリ「HFO1」 |
 | `indirect-m.html` | 間接・TOT | スマホ | `m.html` の中に埋め込んで表示 |
 | `plan-m.html` | 着車プランのドックマスター／配置（閲覧専用） | スマホ | `m.html` の着車プランに埋め込んで表示。`plan_v2.html` から作る（下記）。単体で開くと `m.html?v=plan` へ移る |

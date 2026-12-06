@@ -613,7 +613,7 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
 .vs-st div{flex:1;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 2px;text-align:center;}
 .vs-st b{display:block;font-size:17px;line-height:1.2;font-variant-numeric:tabular-nums;}
 .vs-st span{font-size:10px;color:var(--sub);}
-.vs-st .ok b{color:#2e7d32;} .vs-st .run b{color:#0277bd;} .vs-st .wait b{color:#b3790c;} .vs-st .ng b{color:#d32f2f;}
+.vs-st .ok b{color:#2e7d32;} .vs-st .same b{color:#5c6b79;} .vs-st .run b{color:#0277bd;} .vs-st .wait b{color:#b3790c;} .vs-st .ng b{color:#d32f2f;}
 .vs-st .ng.has{cursor:pointer;border-color:#f0b4b4;background:#fff7f7;}
 .vs-ng{background:#fff;border:1px solid #f0c9c9;border-left:4px solid #d32f2f;border-radius:9px;padding:6px 9px;margin-bottom:6px;font-size:11.5px;}
 .vs-ng div{color:var(--sub);margin-top:1px;}
@@ -752,7 +752,7 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-スマホ閲覧専用版）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-スマホ閲覧専用版</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-計算の共通化）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-計算の共通化</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -894,6 +894,7 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="plancore.js"></script>
 <script>
 /* =====================================================================
    着車プラン
@@ -1026,8 +1027,8 @@ function hl(h) { return (h >= 24 ? "翌" : "") + (h % 24) + ":00"; }
 function hm(d) { return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); }
 function floorColor(i) { return `var(--f${i % 7})`; }
 function floorIdx(name) { return S.floors.findIndex(f => f.name === name); }
-function num(v) { const n = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isNaN(n) ? null : n; }
-function keyEnc(k) { return String(k).replace(/[.#$\[\]\/]/g, "_"); }
+function num(v) { return PlanCore.num(v); }
+function keyEnc(k) { return PlanCore.keyEnc(k); }
 
 /* ============ CSV ============ */
 function parseCSV(text) {
@@ -1266,31 +1267,13 @@ function rebuildAppts(resetDate) {
 function dateBase() { const [y, m, d] = S.date.split("-").map(Number); return new Date(y, m - 1, d); }
 
 /* ============ 人員（配置ダッシュボード） ============ */
-function uidEnc(p) { return String(p.no + "_" + p.name).replace(/[.#$\[\]\/]/g, "_"); }
-function pmasterOk() { return S.pmaster && ["OUT", "IN", "ICQA"].some(k => Array.isArray(S.pmaster[k]) && S.pmaster[k].length); }
-function locOf(p) {
-  const k = uidEnc(p), L = S.layout[k];
-  const valid = (pl, sub) => !pmasterOk() || (Array.isArray(S.pmaster[pl]) && S.pmaster[pl].includes(sub));
-  if (L !== undefined && L !== null) {
-    if (["WAIT", "ABSENT", "HOLIDAY", "other"].includes(L)) return L;
-    const pt = String(L).split("|");
-    return valid(pt[0], pt[1]) ? pt[0] + "|" + pt[1] : "WAIT";
-  }
-  return valid(p.section, p.subsec) ? p.section + "|" + p.subsec : "WAIT";
-}
-function floorOf(p) { const k = uidEnc(p); return S.floorMove[k] !== undefined ? S.floorMove[k] : p.floor; }
-function people() {
-  const list = Array.isArray(S.roster) ? S.roster.filter(Boolean).slice() : [];
-  Object.values(S.custom || {}).forEach(c => { if (c && !list.some(p => p.no === c.no)) list.push(c); });
-  return list; // 管理者は除外（サマリと同じ）
-}
-function tnum(v) {
-  if (v == null || v === "") return null;
-  if (typeof v === "number") return v < 1 ? v * 24 : v;
-  const m = String(v).match(/(\d{1,2})\s*[:：]\s*(\d{2})/); if (m) return +m[1] + m[2] / 60;
-  const n = parseFloat(v); if (!isNaN(n)) return n < 1 ? n * 24 : n;
-  return null;
-}
+// 数え方は plancore.js（PC版とスマホで共通）
+function uidEnc(p) { return PlanCore.uidEnc(p); }
+function pmasterOk() { return PlanCore.pmasterOk(S.pmaster); }
+function locOf(p) { return PlanCore.locOf(p, S); }
+function floorOf(p) { return PlanCore.floorOf(p, S); }
+function people() { return PlanCore.people(S); }
+function tnum(v) { return PlanCore.tnum(v); }
 function inSubsecs() {
   const s = new Set();
   if (pmasterOk() && Array.isArray(S.pmaster.IN)) S.pmaster.IN.forEach(x => s.add(x));
@@ -1311,57 +1294,13 @@ function uphFor(floor, shift) {
    処理能力を「配置した人それぞれの UPH × LH」で見る。IN は Receive と Stow の少ない方（ボトルネック）
    Receive＝receive・decant・prep など、Stow＝stow と IN の Fork。それ以外の IN 工程（Dock・CheckIN・INQA など）は能力に数えない
    UPH の実績がない人は、その工程の全員の平均（時間で重み付け）で見込む。名前で突き合わせる（配置ダッシュボードと同じ） */
-const PU_API = "https://indirect-relay-hfo1.takahiro884.workers.dev/api/fr/uphall?days=30&k=1540850d9c168e02e13c9c10c06d8bed";
-const PU = { by: new Map(), people: [], fb: {}, ok: false, cache: new Map() };
-const PU_IT = {"髙":"高","﨑":"崎","嵜":"崎","德":"徳","濵":"浜","濱":"浜","邊":"辺","邉":"辺","齋":"斎","齊":"斎","槇":"槙","冨":"富","櫻":"桜","澤":"沢","國":"国","廣":"広","眞":"真","實":"実","惠":"恵","瀨":"瀬"};
-const puNorm = s => String(s || "").normalize("NFKC").replace(/[髙﨑嵜德濵濱邊邉齋齊槇冨櫻澤國廣眞實惠瀨]/g, c => PU_IT[c] || c).replace(/[\s　・.,，]/g, "").toLowerCase();
-const puCo = s => String(s || "").normalize("NFKC").replace(/\s/g, "").toLowerCase();
-function loadPU() {
-  fetch(PU_API, { cache: "no-store" }).then(r => r.json()).then(j => {
-    if (!j || !j.ok) return;
-    const m = new Map(), dup = new Set();
-    for (const q of j.people || []) for (const n of [q.name, q.alias]) { const k = puNorm(n); if (!k) continue; if (m.has(k) && m.get(k) !== q.cats) dup.add(k); m.set(k, q.cats); }
-    dup.forEach(k => m.delete(k));
-    PU.by = m; PU.people = j.people || []; PU.cache = new Map(); PU.ok = true;
-    for (const k of ["Receive", "Stow"]) { let u = 0, h = 0; for (const q of PU.people) { const c = q.cats && q.cats[k]; if (c && c.uph != null) { u += c.uph * c.hrs; h += c.hrs; } } PU.fb[k] = h > 0 ? u / h : null; }
-    if (typeof render === "function" && S.floors && S.floors.length) render();
-  }).catch(e => console.warn("個人UPHの読込に失敗", e));
-}
-setTimeout(loadPU, 800); setInterval(loadPU, 30 * 60000);
-function puCats(p) {
-  const key = p.name + "|" + p.role;
-  if (PU.cache.has(key)) return PU.cache.get(key);
-  let c = PU.by.get(puNorm(p.name)) || null;
-  if (!c) {   // 外国籍の方：シフト表がフルネーム、打刻監視が呼び名のとき（同じ会社で「・」区切りの最後が一致する1人）
-    const a = String(p.name || "").normalize("NFKC").split(/[・･\s　]+/).filter(Boolean), co = puCo(p.role);
-    if (a.length > 1 && co) { const last = puNorm(a[a.length - 1]); const hit = PU.people.filter(q => { const qc = puCo(q.company); return qc && (qc.startsWith(co) || co.startsWith(qc)) && puNorm(q.name) === last; }); if (hit.length === 1) c = hit[0].cats; }
-  }
-  PU.cache.set(key, c);
-  return c;
-}
-function inCat(sub) { const s = String(sub || ""); return /fork|stow/i.test(s) ? "Stow" : /receiv|recive|rcv|decant|prep/i.test(s) ? "Receive" : null; }
+const PU = PlanCore.PU, puCats = PlanCore.puCats, inCat = PlanCore.inCat, bott = PlanCore.bott;
+PlanCore.startPU(() => { if (typeof render === "function" && S.floors && S.floors.length) render(); });
 const usePU = () => CFG.capMode !== "target" && PU.ok;
-// ボトルネック：その日のフロアに Receive・Stow の両方がいれば少ない方、片方しかいなければその工程
-function bott(r, s, hasR, hasS) { return hasR && hasS ? Math.min(r, s) : hasR ? r : hasS ? s : 0; }
 
 /* ---- 休憩（この時間は作業しない＝LHを積まず、後ろの時間へずれる） ---- */
 const BREAK_DEFAULT = "12:00-12:45,15:00-15:15";
-let brkCache = { src: null, list: [] };
-function breakRanges() {
-  const src = (RULES.breaks == null || RULES.breaks === "") ? BREAK_DEFAULT : String(RULES.breaks);
-  if (brkCache.src === src) return brkCache.list;
-  const list = [];
-  src.split(/[,、\s]+/).forEach(t => {
-    const m = String(t).match(/^(\d{1,2}):(\d{2})[-–~〜](\d{1,2}):(\d{2})$/);
-    if (!m) return;
-    let bs = +m[1] + +m[2] / 60, be = +m[3] + +m[4] / 60;
-    if (be <= bs) be += 24;
-    list.push([bs, be]);
-    list.push([bs + 24, be + 24]);      // 24時をまたぐ勤務にも同じ時刻で効かせる
-  });
-  brkCache = { src, list };
-  return list;
-}
+function breakRanges() { return PlanCore.breakRanges(RULES.breaks); }
 // 設定画面用：[["12:00","12:45"], ...]
 function breakList() {
   const src = RULES.breaks == null ? BREAK_DEFAULT : String(RULES.breaks);
@@ -1373,11 +1312,7 @@ function breakList() {
   return out.slice(0, 2);
 }
 // s〜e（時。小数可）のうち休憩にあたる長さ
-function breakOv(s, e) {
-  let m = 0;
-  breakRanges().forEach(r => { m += Math.max(0, Math.min(e, r[1]) - Math.max(s, r[0])); });
-  return Math.min(m, Math.max(0, e - s));
-}
+function breakOv(s, e) { return PlanCore.breakOv(s, e, RULES.breaks); }
 const hourHasBreak = h => breakOv(h, h + 1) > 0;
 // その1時間のうち、休憩にあたる範囲だけを薄く塗る（分単位の幅）
 const BRK_C = "rgba(36,80,106,.035)";       // 画面の色に合わせた青灰色
@@ -1403,36 +1338,25 @@ function brkBg(h, col) {
 //   選択シフトの人だけ／管理者は除外（adminsは読み込まない）／LH＝各人のLHの合計（未入力は0）
 //   出退勤時刻が無い人も人数・LHには数え、時間帯の配分は同じシフトで一番多い時刻を使う
 function inSpans() {
-  const out = [], info = { total: 0, inCnt: 0, noTime: 0, offFloor: 0, shift: CFG.shift, sum: {} };
-  const list = people().filter(p => (p.shift || "日勤") === CFG.shift);
+  const out = [];
+  const list = people().filter(p => PlanCore.inShift(p, CFG.shift));
   // 同じシフトで一番多い出勤・退勤時刻（時刻未入力の人の配分用）
   const mode = key => { const c = {}; list.forEach(p => { const v = tnum(p[key]); if (v != null) c[v] = (c[v] || 0) + 1; });
     const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return k == null ? null : +k; };
   const defS = mode("startT") ?? (CFG.shift === "夜勤" ? 21 : 8), defE = mode("endT") ?? (CFG.shift === "夜勤" ? 6 : 17);
-  list.forEach(p => {
-    info.total++;
-    const l = locOf(p);
-    if (!l.startsWith("IN|")) return;
-    if (CFG.subsecOff.includes(l.split("|")[1])) return;
-    info.inCnt++;
-    const fl = floorOf(p);
-    if (floorIdx(fl) < 0) { info.offFloor++; return; }
-    const lh = num(p.lh) > 0 ? num(p.lh) : 0;             // サマリと同じ（未入力は0）
-    const pu = usePU(), cat = pu ? inCat(l.split("|")[1]) : null;
-    let uph = uphFor(fl, p.shift || CFG.shift), est = false;
-    if (pu) { if (cat) { const c = puCats(p); uph = c && c[cat] ? c[cat].uph : null; if (uph == null) { uph = PU.fb[cat] || 0; est = true; } } else uph = 0; }
-    const sm = info.sum[fl] || (info.sum[fl] = { hc: 0, lh: 0, cap: 0, capR: 0, capS: 0, nR: 0, nS: 0, estN: 0 });
-    sm.hc++; sm.lh += lh; sm.cap += lh * uph;
-    if (cat === "Receive") { sm.capR += lh * uph; sm.nR++; } else if (cat === "Stow") { sm.capS += lh * uph; sm.nS++; }
-    if (est) sm.estN++;
-    let s = tnum(p.startT), e = tnum(p.endT);
-    if (s == null || e == null) { info.noTime++; s = defS; e = defE; }
-    if (e <= s) e += 24;
-    if (CFG.shift === "夜勤" && s < 12) { s += 24; e += 24; }
-    const dur = e - s;
-    const work = dur - breakOv(s, e);          // 休憩を除いた実働時間
-    out.push({ floor: fl, s, e, f: lh / (work > 0 ? work : dur), uph, shift: CFG.shift, lh, cat, name: p.name || "", sub: l.split("|")[1] || "", est });
-  });
+  let noTime = 0;
+  // フロアごとの HC・LH・能力は plancore.js（スマホと共通）。ここでは1人ずつの勤務時間（時間帯ごとの配分用）を足す
+  const r = PlanCore.floorSums(S, { shift: CFG.shift, floors: S.floors.map(f => f.name), usePU: CFG.capMode !== "target", uphFor, subsecOff: CFG.subsecOff,
+    each(p, l, fl, c) {
+      let s = tnum(p.startT), e = tnum(p.endT);
+      if (s == null || e == null) { noTime++; s = defS; e = defE; }
+      if (e <= s) e += 24;
+      if (CFG.shift === "夜勤" && s < 12) { s += 24; e += 24; }
+      const dur = e - s;
+      const work = dur - breakOv(s, e);          // 休憩を除いた実働時間
+      out.push({ floor: fl, s, e, f: c.lh / (work > 0 ? work : dur), uph: c.uph, shift: CFG.shift, lh: c.lh, cat: c.cat, name: p.name || "", sub: l.split("|")[1] || "", est: c.est });
+    } });
+  const info = { total: r.info.total, inCnt: r.info.inCnt, noTime, offFloor: r.info.offFloor, shift: CFG.shift, sum: r.sum };
   return { spans: out, info };
 }
 
@@ -2038,20 +1962,8 @@ function cellHead(c) {
 /* ---- 閲覧専用の「集計」：予約・人員の合計、フロア別、ドックマスタへの反映状況（前のスマホ版と同じ内容） ---- */
 let vsNg = false;
 function vsToggleNg() { vsNg = !vsNg; render(); }
-function vsCmd(id) {
-  let best = null;
-  Object.values(S.doorCmds || {}).forEach(c => { if (c && c.id === id && Date.now() - (c.at || 0) <= DOOR_TTL && (!best || (c.at || 0) > (best.at || 0))) best = c; });
-  return best;
-}
-function vsState(a) {
-  const f = cellOf(a).f; if (!f) return null;   // 未割当は対象外
-  const d = curDoor(a), c = vsCmd(a.id);
-  if (c && c.state === "running") return "run";
-  if (c && c.state === "pending") return "wait";
-  if (d && floorDigit(f) && String(d)[0] === floorDigit(f)) return "ok";   // 計画どおりのフロアのドアなら反映済
-  if (c && c.state === "error") return "ng";
-  return "no";
-}
+const vsCmd = id => PlanCore.latestCmd(id, S.doorCmds);
+const vsState = a => PlanCore.reflectState(a.id, cellOf(a).f, csvDoor(a), S.doorNow, S.doorCmds);
 function viewSumHTML(R) {
   const tot = { u: 0, hc: 0, lh: 0, cap: 0 };
   S.floors.forEach(f => { const t = R.F[f.name].tot; tot.u += t.u; tot.hc += t.hc || 0; tot.lh += t.lh; tot.cap += t.cap; });
@@ -2066,14 +1978,14 @@ function viewSumHTML(R) {
       <span style="color:${d < 0 ? "var(--alert)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span></div>
       <div class="vs-bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div></div>`;
   }).join("");
-  const g = { ok: [], run: [], wait: [], ng: [], no: [] };
+  const g = { ok: [], same: [], run: [], wait: [], ng: [], no: [] };
   S.appts.forEach(a => { const st = vsState(a); if (st) g[st].push(a); });
   const ng = g.ng.length;
   return `<div class="vsum">
     <div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div>
     <div class="vs-sec">フロア別</div>${fl || `<div class="empty">フロア情報がありません</div>`}
     <div class="vs-sec">ドックマスタへの反映</div>
-    <div class="vs-st"><div class="ok"><b>${g.ok.length}</b><span>反映済</span></div><div class="run"><b>${g.run.length}</b><span>実行中</span></div><div class="wait"><b>${g.wait.length}</b><span>待機中</span></div>
+    <div class="vs-st"><div class="ok"><b>${g.ok.length}</b><span>反映済</span></div><div class="same"><b>${g.same.length}</b><span>変更不要</span></div><div class="run"><b>${g.run.length}</b><span>実行中</span></div><div class="wait"><b>${g.wait.length}</b><span>待機中</span></div>
       <div class="ng${ng ? " has" : ""}"${ng ? ' onclick="vsToggleNg()"' : ""}><b>${ng}</b><span>失敗${ng ? "（内容）" : ""}</span></div><div><b>${g.no.length}</b><span>未反映</span></div></div>
     ${vsNg && ng ? g.ng.map(a => { const c = vsCmd(a.id) || {}; return `<div class="vs-ng"><b>${esc(a.id)}</b> ${esc(cellOf(a).f || "")} ／ 現在 ${esc(curDoor(a) || "—")}${c.door ? " → " + esc(c.door) : ""}<div>${esc(c.message || "理由の記録がありません")}</div></div>`; }).join("") : ""}
     <div class="vs-ft">閲覧専用です。変更はPCの着車プランから行ってください。</div></div>`;
@@ -3001,11 +2913,7 @@ function seedDock() {
   });
   return n;
 }
-function curDoor(a) {
-  const v = S.doorNow[a.id];
-  if (v && v.door && Date.now() - (v.at || 0) < DOORSTATE_TTL) return String(v.door);
-  return csvDoor(a);
-}
+function curDoor(a) { return PlanCore.curDoor(a.id, csvDoor(a), S.doorNow); }
 const doorFromIdx = a => { const v = S.doorNow[a.id]; return !!(v && v.door && Date.now() - (v.at || 0) < DOORSTATE_TTL && String(v.door) !== csvDoor(a)); };
 // IDXから届いたドア番号一覧（/dock/doorOptions）を使うか決める。
 // IDX側の保存で一部しか読めなかった一覧（例: 1件だけ）が入ることがあるため、

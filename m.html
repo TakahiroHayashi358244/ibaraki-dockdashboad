@@ -785,6 +785,7 @@ body[data-v="prog"] header{background:#0f766e;}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="plancore.js"></script>
 <script>
 /* ==========================================================
    HFO1 現場ビュー（スマホ用・閲覧専用）
@@ -886,6 +887,7 @@ function setView(v) {
   attActivate(v === "att");
   pmActivate(v === "punch");
   indActivate(v === "ind");
+  if (v === "plan") PlanCore.startPU(() => { if (view === "plan") render(); });   // 個人UPH（着車プランの処理能力用）
   OC.on = v === "order"; ocTab();
   pkTotesOn(v === "pack");
   render();
@@ -992,41 +994,11 @@ function closeSheet() { openId = null; document.getElementById("sheet").classLis
    ② 着車プラン
    ========================================================== */
 let planDate = "", planAssign = {}, planUph = null, planUphF = {}, planAppts = [];
-function breakRanges() {
-  const src = D.rules.breaks == null ? BREAK_DEFAULT : String(D.rules.breaks);
-  const out = [];
-  src.split(/[,、\s]+/).forEach(t => {
-    const m = String(t).match(/^(\d{1,2}):(\d{2})[-–~〜](\d{1,2}):(\d{2})$/);
-    if (!m) return;
-    let a = +m[1] + +m[2] / 60, b = +m[3] + +m[4] / 60;
-    if (b <= a) b += 24;
-    out.push([a, b], [a + 24, b + 24]);
-  });
-  return out;
-}
-function breakOv(s, e) {
-  let m = 0;
-  breakRanges().forEach(r => { m += Math.max(0, Math.min(e, r[1]) - Math.max(s, r[0])); });
-  return Math.min(m, Math.max(0, e - s));
-}
-const pmasterOk = () => D.pmaster && ["OUT", "IN", "ICQA"].some(k => Array.isArray(D.pmaster[k]) && D.pmaster[k].length);
-function people() {
-  const list = Array.isArray(D.roster) ? D.roster.filter(Boolean).slice() : [];
-  Object.values(D.custom || {}).forEach(c => { if (c && !list.some(p => p.no === c.no)) list.push(c); });
-  return list;
-}
-function locOf(p) {
-  const k = uidEnc(p.no + "_" + p.name), L = D.layout[k];
-  const valid = (pl, sub) => !pmasterOk() || (Array.isArray(D.pmaster[pl]) && D.pmaster[pl].includes(sub));
-  if (L !== undefined && L !== null) {
-    if (["WAIT", "ABSENT", "HOLIDAY", "ADMIN", "other"].includes(L)) return L;
-    const pt = String(L).split("|");
-    if (pt.length >= 2 && valid(pt[0], pt[1])) return pt[0] + "|" + pt[1];
-    return "WAIT";
-  }
-  return valid(p.section, p.subsec) ? p.section + "|" + p.subsec : "WAIT";
-}
-const floorOfP = p => { const k = uidEnc(p.no + "_" + p.name); return D.floorMove[k] !== undefined ? D.floorMove[k] : p.floor; };
+// 人員の数え方は plancore.js（PC版の着車プランと共通）
+const pmasterOk = () => PlanCore.pmasterOk(D.pmaster);
+const people = () => PlanCore.people(D);
+const locOf = p => PlanCore.locOf(p, D);
+const floorOfP = p => PlanCore.floorOf(p, D);
 const uphOf = sh => (planUph && planUph[sh] > 0) ? +planUph[sh] : (+D.targetUPH[sh] || 0);
 const uphFor = (f, sh) => (planUphF && +planUphF[f] > 0) ? +planUphF[f] : uphOf(sh);
 
@@ -1077,49 +1049,21 @@ function planCalc() {
     Object.assign(D, D.nx); planCalc.inner = true;
     try { return planCalc(); } finally { Object.assign(D, keep); planCalc.inner = false; }
   }
+  // HC・LH・処理能力は PC版と同じ計算（plancore.js）。処理能力は PC版の既定と同じく、配置した人それぞれの UPH × LH（読めるまでは目標UPH）
   const F = {};
-  D.floors.forEach(f => F[f.name] = { hc: 0, lh: 0, cap: 0, n: 0, u: 0 });
-  people().forEach(p => {
-    if (p.admin || p.shift !== shift) return;
-    if (!locOf(p).startsWith("IN|")) return;
-    const fl = F[floorOfP(p)]; if (!fl) return;
-    const lh = num(p.lh) > 0 ? num(p.lh) : 0;
-    fl.hc++; fl.lh += lh; fl.cap += lh * uphFor(floorOfP(p), shift);
-  });
+  const r = PlanCore.floorSums(D, { shift, floors: D.floors.map(f => f.name), usePU: true, uphFor });
+  D.floors.forEach(f => { const x = r.sum[f.name] || {}; F[f.name] = { hc: x.hc || 0, lh: x.lh || 0, cap: x.cap || 0, n: 0, u: 0 }; });
   planAppts.forEach(a => {
     const f = (planAssign[a.key] || {}).f;
     if (f && F[f]) { F[f].n++; F[f].u += (a.units != null ? a.units : (a.cartons ? a.cartons * 10 : 0)); }
   });
   return F;
 }
-const floorDigit = f => ((String(f).match(/(\d)/) || [])[1] || "");
-function curDoor(a) {
-  const v = D.doorNow[a.id];
-  if (v && v.door && Date.now() - (v.at || 0) < DOORSTATE_TTL) return String(v.door);
-  return a.dock || "";
-}
-function latestCmd(id) {
-  let best = null;
-  Object.values(D.doorCmds || {}).forEach(c => {
-    if (!c || c.id !== id || Date.now() - (c.at || 0) > DOOR_TTL) return;
-    if (!best || (c.at || 0) > (best.at || 0)) best = c;
-  });
-  return best;
-}
-function reflectState(a) {
-  const f = (planAssign[a.key] || {}).f;
-  if (!f) return null;
-  const d = curDoor(a);
-  const done = d && floorDigit(f) && String(d)[0] === floorDigit(f);
-  const c = latestCmd(a.id);
-  if (c && c.state === "running") return "run";
-  if (c && c.state === "pending") return "wait";
-  // CSVを取り込んだ時点で、もう計画のフロアのドアだった便は「変更不要」（ドック反映で動かした便とは分ける）
-  if (done && a.dock && String(a.dock)[0] === floorDigit(f)) return "same";
-  if (done) return "ok";
-  if (c && c.state === "error") return "ng";
-  return "no";
-}
+// ドックマスタへの反映状況は plancore.js（PC版と共通）
+const floorDigit = PlanCore.floorDigit;
+const curDoor = a => PlanCore.curDoor(a.id, a.dock, D.doorNow);
+const latestCmd = id => PlanCore.latestCmd(id, D.doorCmds);
+const reflectState = a => PlanCore.reflectState(a.id, (planAssign[a.key] || {}).f, a.dock, D.doorNow, D.doorCmds);
 function toggleNg() { showNg = !showNg; render(); }
 /* 着車プランの表示：dm＝ドックマスター／haichi＝配置（どちらも plan-m.html を埋め込む）／sum＝集計（この画面） */
 let planSub = (() => { try { return localStorage.getItem("mPlanSub") || "dm"; } catch (e) { return "dm"; } })(), planFrDate = "";
