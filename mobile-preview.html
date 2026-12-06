@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スマホ表示の確認</title>
+<style>
+/* スマホ用の画面を PC で確認する：スマホ・タブレットと同じ大きさの枠にページを入れて並べる */
+:root{--bg:#1f2b38;--bar:#fff;--ink:#1f2b38;--sub:#5c6b79;--line:#d5dce4;--accent:#1f6f8b;}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;min-height:100vh;}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;background:var(--bar);border-bottom:1px solid var(--line);}
+.bar h1{margin:0;font-size:15px;white-space:nowrap;}
+.bar label{display:inline-flex;align-items:center;gap:5px;color:var(--sub);white-space:nowrap;}
+.bar input[type=text]{width:min(360px,40vw);padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;color:var(--ink);}
+.btn{padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;}
+.btn:hover{background:#f1f4f7;}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn.new{background:#ffd54f;border-color:#ffd54f;color:#3d2d00;}
+.chips{display:inline-flex;flex-wrap:wrap;gap:4px;}
+.chip{padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);font:inherit;font-weight:700;cursor:pointer;}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;}
+select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;}
+.sp{flex:1;}
+.note{color:var(--sub);font-size:11.5px;}
+.stage{display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px;padding:22px;}
+.dev{display:flex;flex-direction:column;gap:6px;}
+.dev .lbl{display:flex;justify-content:space-between;gap:10px;color:#c9d3dd;font-size:12px;font-weight:700;}
+.dev .lbl span{color:#8fa0b1;font-weight:600;}
+.dev .lbl button{background:none;border:0;color:#8fa0b1;cursor:pointer;font:inherit;padding:0;}
+.dev .lbl button:hover{color:#fff;}
+.frame{position:relative;border-radius:22px;background:#0d141b;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);}
+.frame.tab{border-radius:16px;}
+.screen{position:relative;overflow:hidden;border-radius:12px;background:#fff;}
+.screen iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff;}
+.empty{color:#c9d3dd;padding:40px;}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>スマホ表示の確認</h1>
+  <label>ページ <input type="text" id="url" value="plan_v2.html" spellcheck="false" title="確認するページ。plan_v2.html のように書くと、この確認ページと同じ版のページを開く"></label>
+  <span class="chips" id="devs" aria-label="表示する端末"></span>
+  <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横向き</button>
+  <label>大きさ <select id="zoom"><option value="fit">画面に合わせる</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
+  <span class="sp"></span>
+  <button class="btn" id="reload" type="button" title="すべての枠を読み込み直す">全部再読込</button>
+  <button class="btn pri" id="latest" type="button" hidden>最新版に更新</button>
+  <span class="note">枠ごとに別々のページです（操作は本物と同じく保存されます）</span>
+</div>
+<div class="stage" id="stage"></div>
+<script>
+const DEVS = [
+  { k: "se", n: "iPhone SE", w: 375, h: 667 },
+  { k: "i13", n: "iPhone 13/14/15", w: 390, h: 844 },
+  { k: "max", n: "iPhone Pro Max", w: 430, h: 932 },
+  { k: "and", n: "Android", w: 360, h: 800 },
+  { k: "mini", n: "iPad mini", w: 768, h: 1024, tab: true },
+  { k: "ipad", n: "iPad", w: 820, h: 1180, tab: true },
+];
+const KEY = "mobilePreview";
+let st = { url: "plan_v2.html", on: ["se", "i13", "mini"], rot: false, zoom: "fit" };
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function renderChips() {
+  $("devs").innerHTML = DEVS.map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${st.on.includes(d.k)}">${esc(d.n)}</button>`).join("");
+  $("rot").setAttribute("aria-pressed", st.rot);
+  $("zoom").value = st.zoom; $("url").value = st.url;
+}
+function scaleFor(list) {
+  if (st.zoom !== "fit") return +st.zoom;
+  // 画面の高さに収まる倍率（大きくはしない）
+  const avail = window.innerHeight - $("stage").getBoundingClientRect().top - 110;   // 余白・端末名・枠の分
+  const maxH = Math.max(...list.map(d => st.rot ? d.w : d.h));
+  return Math.max(0.3, Math.min(1, avail / maxH));
+}
+function render() {
+  const list = DEVS.filter(d => st.on.includes(d.k));
+  if (!list.length) { $("stage").innerHTML = `<div class="empty">上で端末を選んでください</div>`; return; }
+  const z = scaleFor(list);
+  $("stage").innerHTML = list.map(d => {
+    const w = st.rot ? d.h : d.w, h = st.rot ? d.w : d.h;
+    return `<div class="dev"><div class="lbl">${esc(d.n)} <span>${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%` : ""}</span><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
+      <div class="frame${d.tab ? " tab" : ""}"><div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
+        <iframe data-k="${d.k}" src="${esc(st.url)}" style="width:${w}px;height:${h}px;transform:scale(${z})" title="${esc(d.n)}"></iframe></div></div></div>`;
+  }).join("");
+}
+$("devs").addEventListener("click", e => {
+  const b = e.target.closest("[data-k]"); if (!b) return;
+  const k = b.dataset.k; st.on = st.on.includes(k) ? st.on.filter(x => x !== k) : DEVS.map(d => d.k).filter(x => x === k || st.on.includes(x));
+  save(); renderChips(); render();
+});
+$("rot").onclick = () => { st.rot = !st.rot; save(); renderChips(); render(); };
+$("zoom").onchange = e => { st.zoom = e.target.value; save(); render(); };
+$("url").onchange = e => { st.url = e.target.value.trim() || "plan_v2.html"; save(); render(); };
+$("reload").onclick = () => render();
+$("stage").addEventListener("click", e => {
+  const b = e.target.closest("[data-re]"); if (!b) return;
+  const f = document.querySelector(`iframe[data-k="${b.dataset.re}"]`); if (f) f.src = f.src;
+});
+let rz; window.addEventListener("resize", () => { if (st.zoom !== "fit") return; clearTimeout(rz); rz = setTimeout(render, 200); });
+
+/* テスト用URL（raw.githack の版を固定したURL）で開いているとき：テスト用ブランチの最新版に、同じタブのまま切り替える */
+const REPO = "TakahiroHayashi358244/ibaraki-dockdashboad", BRANCH = "claude/plan-v2-mobile";
+const curSha = () => { const m = location.pathname.match(/^\/[^/]+\/[^/]+\/([0-9a-f]{40})\//); return m ? m[1] : ""; };
+async function latestSha() {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/commits/${encodeURIComponent(BRANCH)}`, { headers: { Accept: "application/vnd.github.sha" }, cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  const s = (await r.text()).trim(); if (!/^[0-9a-f]{40}$/.test(s)) throw new Error("sha"); return s;
+}
+if (/githack\.com$/.test(location.hostname) && curSha()) {
+  const b = $("latest"); b.hidden = false;
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const sha = await latestSha();
+      if (sha === curSha()) { render(); b.textContent = "最新版です"; setTimeout(() => { b.textContent = "最新版に更新"; b.classList.remove("new"); }, 1500); }
+      else location.replace(`https://raw.githack.com/${REPO}/${sha}${location.pathname.replace(/^\/[^/]+\/[^/]+\/[^/]+/, "")}${location.search}`);
+    } catch (e) { b.textContent = "確認できませんでした"; setTimeout(() => b.textContent = "最新版に更新", 2000); }
+    finally { b.disabled = false; }
+  };
+  latestSha().then(sha => { if (sha !== curSha()) { b.classList.add("new"); b.textContent = "新しい版あり・更新"; } }).catch(() => {});
+}
+renderChips(); render();
+</script>
+</body>
+</html>
