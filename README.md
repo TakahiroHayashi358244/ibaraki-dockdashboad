@@ -34,7 +34,7 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 
 | システム | 置き場所 | 役割 |
 |---|---|---|
-| 配置ダッシュボード | 別リポジトリ `ibaraki-haichi-dashboard`（`index.html`、テスト版 `index_v2.html`） | 人員の配置。Firebase の一番上（`roster`・`layout`・`custom`・`floorMove`・`next/…`・`master`・`targetUPH`・`orderData`・`pickLive` など）に書く |
+| 配置ダッシュボード | 別リポジトリ `ibaraki-haichi-dashboard`（`index.html`。本番とテスト版は同じこのファイルで、着車プランと同じく開いた場所で切り替わる） | 人員の配置。Firebase の一番上（`roster`・`layout`・`custom`・`floorMove`・`next/…`・`master`・`targetUPH`・`orderData`・`pickLive` など）に書く |
 | Firebase Realtime Database | プロジェクト `gworker-haichi` | すべてのページの共通データ。匿名ログイン |
 | `indirect-relay-hfo1` / `punch-relay-hfo1` / `radio-lending` | Cloudflare Workers（`takahiro884.workers.dev`） | 間接打刻・打刻漏れ監視・貸出管理 |
 | マスタPC の Tampermonkey | マスタPC | IDX（ドア番号の書換え・状況）、C4／Rodeo（オーダー）、Picking Console、打刻画面のデータを Firebase に送る |
