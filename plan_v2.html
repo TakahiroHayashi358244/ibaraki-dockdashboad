@@ -591,14 +591,6 @@ html.view .test-bar .tb-long,html.view .test-bar .tb-short,html.view .test-bar >
 html.view .test-bar .tb-view{display:inline;}
 html.view .test-bar:not(:has(#tbUpd:not([hidden]))){display:none;}
 html.view .test-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-.vnav-btn{all:unset;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:inherit;color:inherit;}
-.vnav-btn .cr{font-size:10px;opacity:.65;}
-.vnav-menu{position:fixed;z-index:3000;min-width:200px;background:#fff;border:1px solid #d8e0e8;border-radius:12px;box-shadow:0 12px 34px rgba(20,35,50,.32);padding:5px;}
-.vnav-menu[hidden],.vnav-mask[hidden]{display:none;}
-.vnav-menu a{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:9px;color:#1f2b38;text-decoration:none;font-size:14px;font-weight:700;}
-.vnav-menu a .mk{width:7px;height:7px;border-radius:50%;flex:none;}
-.vnav-menu a.cur{color:#1f6f8b;} .vnav-menu a.cur .mk{background:#1f6f8b;}
-.vnav-mask{position:fixed;inset:0;z-index:2990;}
 .vsum{padding:7px 8px 14px;max-width:720px;margin:0 auto;}
 .vs-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;}
 .vs-kpi{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 9px 9px;}
@@ -935,6 +927,8 @@ if (EMBED) {
   if (v0) { try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); c.dmView = v0; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ } }
   window.addEventListener("message", e => { const d = e.data || {}; if (d.planView === "dm" || d.planView === "haichi") setDmView(d.planView); });
 }
+// 単体で開いたとき（前の「着車プラン（スマホ）」をホーム画面に保存していた等）は、スマホの現場ビューの着車プランへ移す（確認用に ?direct=1 で単体表示）
+if (VIEW && !EMBED && !/[?&]direct=1/.test(location.search)) location.replace("m.html?v=plan");
 let embDate = null;
 function embPost() { if (EMBED && S.date !== embDate) { embDate = S.date; try { window.parent.postMessage({ planDate: S.date || "" }, "*"); } catch (e) { /* 無視 */ } } }
 function roBlock() { if (!VIEW) return false; toast("閲覧専用です。変更はPCの着車プランから行ってください"); return true; }
@@ -3512,23 +3506,8 @@ if (typeof firebase === "undefined") {
 } else initFirebase();
 </script>
 <script>
-/* 画面切替：PCは共通の appnav.js、閲覧専用（スマホ）はスマホ用の3画面 */
-(function () {
-  if (!VIEW) { const sc = document.createElement("script"); sc.src = "appnav.js"; sc.setAttribute("data-app", "plan"); document.body.appendChild(sc); return; }
-  const APPS = [{ id: "dock", name: "ドック状況", url: "m.html" }, { id: "plan", name: "着車プラン", url: "plan-m.html" }, { id: "haichi", name: "配置", url: "haichi-m.html" }];
-  const h1 = document.querySelector("header h1"); if (!h1) return;
-  const txt = [...h1.childNodes].find(n => n.nodeType === 3 && n.nodeValue.includes("着車プラン")); if (!txt) return;
-  const btn = document.createElement("button"); btn.type = "button"; btn.className = "vnav-btn"; btn.innerHTML = '着車プラン<span class="cr">▼</span>';
-  h1.replaceChild(btn, txt);
-  const menu = document.createElement("div"); menu.className = "vnav-menu"; menu.hidden = true;
-  const mask = document.createElement("div"); mask.className = "vnav-mask"; mask.hidden = true;
-  menu.innerHTML = APPS.map(a => a.id === "plan" ? `<a class="cur" href="#" onclick="return false"><span class="mk"></span>${a.name}</a>` : `<a href="${a.url}"><span class="mk"></span>${a.name}</a>`).join("");
-  document.body.append(mask, menu);
-  menu.querySelectorAll("a:not(.cur)").forEach(el => el.addEventListener("click", e => { e.preventDefault(); location.assign(el.getAttribute("href")); }));
-  const close = () => { menu.hidden = mask.hidden = true; };
-  btn.addEventListener("click", e => { e.stopPropagation(); const r = btn.getBoundingClientRect(); menu.style.left = Math.max(6, r.left) + "px"; menu.style.top = (r.bottom + 6) + "px"; const o = menu.hidden; menu.hidden = mask.hidden = !o; });
-  mask.addEventListener("click", close);
-})();
+/* 画面切替：PCは共通の appnav.js（閲覧専用はスマホの現場ビューの中に表示するので不要） */
+if (!VIEW) { const sc = document.createElement("script"); sc.src = "appnav.js"; sc.setAttribute("data-app", "plan"); document.body.appendChild(sc); }
 </script>
 </body>
 </html>
