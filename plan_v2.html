@@ -554,6 +554,9 @@ header .hstats .legend i{width:10px;height:10px;}
   .mbr{display:block;order:2!important;flex-basis:100%;height:0;}
   header #dmView,header #dmMode{display:inline-flex!important;order:3;}
   header #dmView button,header #dmMode button{padding:4px 9px;font-size:12.5px;}
+  /* 2段目は右端まで使う（ボタンを幅いっぱいに広げる） */
+  header #dmView{flex:3 1 auto;} header #dmMode{flex:2 1 auto;}
+  header #dmView button,header #dmMode button{flex:1 1 auto;}
   header h1,header .fld-date,header .dday{order:0;flex:none;}
   header h1{font-size:14px;margin-right:0;}
   header .fl-lbl{display:none;}
@@ -572,7 +575,7 @@ header .hstats .legend i{width:10px;height:10px;}
   header .hstats{align-items:center;}
   header .hstats .legend{flex:none;white-space:nowrap;}
   header .hstats .legend > span{white-space:nowrap;}   /* 計画日は上段の日付と同じなので出さない */
-  .test-bar{padding:3px 8px;font-size:11.5px;gap:8px;}
+  .test-bar{padding:3px 8px;font-size:11.5px;gap:8px;justify-content:space-between;}
   .tb-long{display:none;} .tb-short{display:inline;}
   /* フロアのタブ：横スクロールせず1行に収める（フロア名の下に台数） */
   .mfl{display:flex;gap:4px;padding:5px 6px;background:#fff;border-bottom:1px solid var(--line);}
