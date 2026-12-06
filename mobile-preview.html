@@ -137,17 +137,21 @@ let rz; window.addEventListener("resize", () => { if (st.zoom !== "fit") return;
 /* テスト用URL（raw.githack の版を固定したURL）で開いているとき：テスト用ブランチの最新版に、同じタブのまま切り替える */
 const REPO = "TakahiroHayashi358244/ibaraki-dockdashboad", BRANCH = "claude/plan-v2-mobile";
 const curSha = () => { const m = location.pathname.match(/^\/[^/]+\/[^/]+\/([0-9a-f]{40})\//); return m ? m[1] : ""; };
+let LATEST_SRC = "";
 async function latestSha() {
-  // 最新版はテスト用ブランチの latest.json（push のたびに更新）で調べる。GitHub の API は回数制限や社内ネットワークで止まることがあるので使わない
-  const srcs = [`https://raw.githack.com/${REPO}/${BRANCH}/latest.json`, `https://raw.githubusercontent.com/${REPO}/${BRANCH}/latest.json`];
+  // 1) GitHub の API（いつも最新）→ 2) latest.json（GitHub、最大5分の遅れ）→ 3) latest.json（raw.githack、遅れることがある）
   let last = "";
-  for (const u of srcs) {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/branches/${BRANCH}`, { cache: "no-store" });
+    if (r.ok) { const j = await r.json(); const s = j && j.commit && j.commit.sha; if (/^[0-9a-f]{40}$/.test(s || "")) { LATEST_SRC = "GitHub"; return s; } }
+    last = "API " + r.status;
+  } catch (e) { last = "API 通信"; }
+  for (const [u, nm] of [[`https://raw.githubusercontent.com/${REPO}/${BRANCH}/latest.json`, "latest.json"], [`https://raw.githack.com/${REPO}/${BRANCH}/latest.json`, "latest.json(githack)"]]) {
     try {
       const r = await fetch(`${u}?t=${Date.now()}`, { cache: "no-store" });
-      if (!r.ok) { last = r.status; continue; }
-      const j = await r.json(); if (j && /^[0-9a-f]{40}$/.test(j.sha)) return j.sha;
-      last = "形式";
-    } catch (e) { last = "通信"; }
+      if (!r.ok) { last += ` / ${nm} ${r.status}`; continue; }
+      const j = await r.json(); if (j && /^[0-9a-f]{40}$/.test(j.sha)) { LATEST_SRC = nm; return j.sha; }
+    } catch (e) { last += ` / ${nm} 通信`; }
   }
   throw new Error(last);
 }
@@ -157,7 +161,7 @@ if (/githack\.com$/.test(location.hostname) && curSha()) {
     b.disabled = true;
     try {
       const sha = await latestSha();
-      if (sha === curSha()) { render(); b.textContent = "最新版です"; setTimeout(() => { b.textContent = "最新版に更新"; b.classList.remove("new"); }, 1500); }
+      if (sha === curSha()) { render(); b.textContent = `最新版です（${sha.slice(0, 7)}・${LATEST_SRC}）`; setTimeout(() => { b.textContent = "最新版に更新"; b.classList.remove("new"); }, 3000); }
       else location.replace(`https://raw.githack.com/${REPO}/${sha}${location.pathname.replace(/^\/[^/]+\/[^/]+\/[^/]+/, "")}${location.search}`);
     } catch (e) { b.textContent = `確認できませんでした（${e.message}）`; setTimeout(() => b.textContent = "最新版に更新", 3000); }
     finally { b.disabled = false; }

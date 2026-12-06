@@ -716,7 +716,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-スマホDM忠実）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-スマホDM忠実</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-更新ボタン再修正）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-更新ボタン再修正</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -932,17 +932,23 @@ function fmt1(n) { return (Math.round((n || 0) * 10) / 10).toFixed(1); }
 /* テスト用URL（raw.githack の版を固定したURL）で開いているとき：テスト用ブランチの最新版に、同じタブのまま切り替える */
 const TB_REPO = "TakahiroHayashi358244/ibaraki-dockdashboad", TB_BRANCH = "claude/plan-v2-mobile";
 const tbSha = () => { const m = location.pathname.match(/^\/[^/]+\/[^/]+\/([0-9a-f]{40})\//); return m ? m[1] : ""; };
+let LATEST_SRC = "", LATEST_VER = "";
+const pageVer = () => { const e = document.querySelector(".tb-short small"); return e ? e.textContent.trim() : ""; };   // 帯の版の名前（latest.json の ver と比べる）
+const isCurrent = sha => sha === tbSha() || (LATEST_VER && LATEST_VER === pageVer());
 async function latestSha() {
-  // 最新版はテスト用ブランチの latest.json（push のたびに更新）で調べる。GitHub の API は回数制限や社内ネットワークで止まることがあるので使わない
-  const srcs = [`https://raw.githack.com/${TB_REPO}/${TB_BRANCH}/latest.json`, `https://raw.githubusercontent.com/${TB_REPO}/${TB_BRANCH}/latest.json`];
-  let last = "";
-  for (const u of srcs) {
+  // 1) GitHub の API（いつも最新）→ 2) latest.json（GitHub、最大5分の遅れ）→ 3) latest.json（raw.githack、遅れることがある）
+  let last = ""; LATEST_VER = "";
+  try {
+    const r = await fetch(`https://api.github.com/repos/${TB_REPO}/branches/${TB_BRANCH}`, { cache: "no-store" });
+    if (r.ok) { const j = await r.json(); const s = j && j.commit && j.commit.sha; if (/^[0-9a-f]{40}$/.test(s || "")) { LATEST_SRC = "GitHub"; return s; } }
+    last = "API " + r.status;
+  } catch (e) { last = "API 通信"; }
+  for (const [u, nm] of [[`https://raw.githubusercontent.com/${TB_REPO}/${TB_BRANCH}/latest.json`, "latest.json"], [`https://raw.githack.com/${TB_REPO}/${TB_BRANCH}/latest.json`, "latest.json(githack)"]]) {
     try {
       const r = await fetch(`${u}?t=${Date.now()}`, { cache: "no-store" });
-      if (!r.ok) { last = r.status; continue; }
-      const j = await r.json(); if (j && /^[0-9a-f]{40}$/.test(j.sha)) return j.sha;
-      last = "形式";
-    } catch (e) { last = "通信"; }
+      if (!r.ok) { last += ` / ${nm} ${r.status}`; continue; }
+      const j = await r.json(); if (j && /^[0-9a-f]{40}$/.test(j.sha)) { LATEST_SRC = nm; LATEST_VER = j.ver || ""; return j.sha; }
+    } catch (e) { last += ` / ${nm} 通信`; }
   }
   throw new Error(last);
 }
@@ -951,14 +957,14 @@ async function gotoLatest() {
   try {
     const sha = await latestSha();
     if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("sha");
-    if (sha === tbSha()) { toast("最新版です"); return; }
+    if (isCurrent(sha)) { toast(`最新版です（${sha.slice(0, 7)}・${LATEST_SRC}で確認）`); return; }
     location.replace(`https://raw.githack.com/${TB_REPO}/${sha}${location.pathname.replace(/^\/[^/]+\/[^/]+\/[^/]+/, "")}${location.search}`);
   } catch (e) { toast(`最新版を確認できませんでした（${e.message}）。少し待ってからもう一度押してください`); }
   finally { if (b) b.disabled = false; }
 }
 if (/githack\.com$/.test(location.hostname) && tbSha()) {
   const b = document.getElementById("tbUpd"); if (b) b.hidden = false;
-  latestSha().then(sha => { if (b && /^[0-9a-f]{40}$/.test(sha) && sha !== tbSha()) { b.classList.add("new"); b.textContent = "新しい版あり・更新"; } }).catch(() => {});
+  latestSha().then(sha => { if (b && /^[0-9a-f]{40}$/.test(sha) && !isCurrent(sha)) { b.classList.add("new"); b.textContent = "新しい版あり・更新"; } }).catch(() => {});
 }
 let tt; function toast(m) { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2600); }
 function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
