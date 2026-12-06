@@ -651,7 +651,7 @@ header .hstats .legend i{width:10px;height:10px;}
     <button class="btn mx" onclick="openSettings()">設定</button>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-全体改善）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-全体改善</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-全部タブ改善）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-全部タブ改善</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1402,7 +1402,8 @@ function render() {
   }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
-  if (allNar()) DM.LMW = 12;   // スマホの全体：負荷の一覧は色だけの細い帯
+  NMW = allNar() ? 46 : 64;   // 配置の名前の列：スマホの「全部」では細く
+  if (allNar()) { DM.LMW = 12; CFG.fit = true; }   // スマホの「全部」：負荷の一覧は色だけの細い帯・幅合わせ
   if (isAll()) {   // 全体：時間の縦の長さも画面の高さに合わせる
     const rows = (R.H.length || 1) * 4;
     DM.ROW = Math.max(8, Math.min(16, Math.floor((wrap.clientHeight - DM.HEAD1 - DM.HEAD2 - 8) / rows)));
@@ -1456,16 +1457,17 @@ const MQ_NARROW = window.matchMedia ? window.matchMedia("(max-width:900px),(max-
 const isNarrow = () => !!(MQ_NARROW && MQ_NARROW.matches);
 // 狭い画面で表示するフロア（"all" = 全部）。既定は先頭のフロア
 const curMFl = () => CFG.mFl === "all" ? "all" : (S.floors.some(f => f.name === CFG.mFl) ? CFG.mFl : (S.floors[0] && S.floors[0].name) || "all");
-const isAllOnly = () => CFG.dmView === "all";   // 「全体」（配置は含まない）
-const allNar = () => isAllOnly() && isNarrow();   // スマホの全体：全フロアを1画面に詰める
+// スマホでフロアのタブが「全部」：全フロアを1画面に詰める（丸のカード・色だけの負荷の帯・空きバースを細く・行を高く）
+const allNar = () => isNarrow() && curMFl() === "all";
+const isAllOnly = () => CFG.dmView === "all" || allNar();   // 空きバースを細くする表示（全体、スマホの「全部」）
 function applyMFl() {
   const m = curMFl();
-  CFG.hideF = isNarrow() && m !== "all" && !isAllOnly() ? S.floors.filter(f => f.name !== m).map(f => f.name) : [];   // 全体はスマホでも全フロア
+  CFG.hideF = isNarrow() && m !== "all" ? S.floors.filter(f => f.name !== m).map(f => f.name) : [];
 }
 function setMFl(v) { CFG.mFl = v; saveCfg(); const w = document.getElementById("gridWrap"); if (w) w.scrollLeft = 0; render(); }
 function renderMFl(R) {
   const el = document.getElementById("mFl"); if (!el) return;
-  if (!isNarrow() || isAllOnly()) { el.innerHTML = ""; el.hidden = true; return; }
+  if (!isNarrow()) { el.innerHTML = ""; el.hidden = true; return; }
   el.hidden = false;
   const m = curMFl();
   const t = f => R && R.F[f] ? R.F[f].tot.n : 0;
@@ -1475,9 +1477,9 @@ function renderMFl(R) {
 function toggleMMenu() { const on = document.body.classList.toggle("mopen"); const b = document.getElementById("mMenuBtn"); if (b) { b.setAttribute("aria-expanded", on); b.textContent = on ? "閉じる" : "メニュー"; } }
 if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remove("mopen"); if (S.appts.length || S.date) render(); }; MQ_NARROW.addEventListener ? MQ_NARROW.addEventListener("change", f) : MQ_NARROW.addListener(f); }
 const isHaichi = () => CFG.dmView === "haichi";
-const isAll = () => CFG.dmView === "all" || isHaichi();
+const isAll = () => CFG.dmView === "all" || isHaichi() || allNar();   // スマホの「全部」はドックマスター表示でも全体と同じ詰めた表示
 function setDmView(v) { CFG.dmView = ["all", "haichi"].includes(v) ? v : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
-function markDmView() { const v = isHaichi() ? "haichi" : isAll() ? "all" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); }
+function markDmView() { const v = isHaichi() ? "haichi" : CFG.dmView === "all" ? "all" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); }
 const visFloors = () => S.floors.filter(f => !(CFG.hideF || []).includes(f.name));
 function toggleFloor(n) { const h = new Set(CFG.hideF || []); if (h.has(n)) h.delete(n); else { if (visFloors().length <= 1) { toast("フロアは1つ以上表示してください"); return; } h.add(n); } CFG.hideF = [...h]; saveCfg(); render(); }
 const dmStyle = () => CFG.cardStyle === "floor" ? "floor" : "dm";   // 既定はドックマスターと同じ色・中身
@@ -1486,7 +1488,7 @@ function dmState(a) { return /CLOSED|CHECKED[_ -]?IN|ARRIVED|RECEIV/i.test(Strin
 let DMC = null;   // 直近の列の並び {cols, a0, a1}
 function dmY(m) { return (m - DMC.a0) / 15 * DM.ROW; }
 // 配置モード：フロアの中で時間が重ならないように段（列）を分ける。各フロアの左に配置の名前の列
-const NMW = 64;
+let NMW = 64;
 const lmFloors = () => isNarrow() ? visFloors() : S.floors;   // 狭い画面では表示中のフロアの分だけ
 const lmW = () => CFG.lmHide ? 0 : lmFloors().length * DM.LMW;   // 左の負荷の一覧の幅（−で隠せる）
 function toggleLm() { CFG.lmHide = !CFG.lmHide; saveCfg(); render(); }
