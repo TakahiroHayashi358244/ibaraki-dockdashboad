@@ -613,6 +613,16 @@ header .hstats .legend i{width:10px;height:10px;}
   header .hstats{gap:4px!important;}
   header .hstats .stat{padding:3px 7px!important;}
   header .hstats .legend{display:grid;grid-template-columns:auto auto;gap:0 8px;font-size:10px;line-height:13px;}   /* 色の見方は2段に畳んで幅を取らない */
+  /* 2段目は折り返さない：集計が入りきらないときは集計の部分だけ横にスクロールし、右のボタンは必ず同じ段に置く */
+  header #hcSrc,header .o-auto,header .o-clr,header .o-pdf,header .o-sum,header .o-more{flex:none;}
+  header .hstats{flex:1 1 0!important;min-width:0;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;}
+  header .hstats::-webkit-scrollbar{display:none;}
+  header .hstats > *{flex:none;}
+  header .hstats .stat.alert{order:-1;}   /* 警告（バース不足・ルール外など）は先頭に出して、隠れないようにする */
+  header .sp2{display:none!important;}
+  header .hstats .stat.saved{display:none;}   /* 「保存済みの予約を表示中」は1段目の予約の選択と同じなので出さない */
+  /* 1段目も折り返さない（狭いときは予約の選択を縮める） */
+  header .o-src select{max-width:150px;}
   header .hstats .st-date{display:none;}   /* 計画日は1段目の日付と同じなので出さない */
   header .hstats .legend{margin-left:10px;}
 }
@@ -706,7 +716,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-固定ボタン低く）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-固定ボタン低く</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-PCヘッダー2段）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-PCヘッダー2段</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
