@@ -570,10 +570,10 @@ header .hstats .legend i{width:10px;height:10px;}
   header .hstats .legend > span{white-space:nowrap;}   /* 計画日は上段の日付と同じなので出さない */
   .test-bar{padding:3px 8px;font-size:11.5px;gap:8px;}
   .tb-long{display:none;} .tb-short{display:inline;}
-  .mfl{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;background:#fff;border-bottom:1px solid var(--line);scrollbar-width:none;}
-  .mfl::-webkit-scrollbar{display:none;}
-  .mfl button{flex:none;min-height:36px;min-width:52px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--fc,var(--ink));cursor:pointer;}
-  .mfl button small{font-size:11px;font-weight:600;color:var(--sub);margin-left:4px;}
+  /* フロアのタブ：横スクロールせず1行に収める（フロア名の下に台数） */
+  .mfl{display:flex;gap:4px;padding:5px 6px;background:#fff;border-bottom:1px solid var(--line);}
+  .mfl button{flex:1 1 0;min-width:0;min-height:40px;padding:2px 0;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:14px;font-weight:800;line-height:1.1;color:var(--fc,var(--ink));cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;}
+  .mfl button small{font-size:10.5px;font-weight:600;color:var(--sub);margin:1px 0 0;}
   .mfl button.on{background:var(--fc,var(--accent));border-color:var(--fc,var(--accent));color:#fff;}
   .mfl button.on small{color:rgba(255,255,255,.85);}
   .fwin{min-width:0!important;left:6px!important;right:6px;width:auto!important;}
@@ -581,8 +581,8 @@ header .hstats .legend i{width:10px;height:10px;}
 }
 @media (max-height:500px){
   header{padding:3px 8px!important;}
-  .mfl{padding:3px 8px;}
-  .mfl button{min-height:30px;}
+  .mfl{padding:3px 6px;}
+  .mfl button{min-height:30px;flex-direction:row;gap:4px;}
 }
 </style>
 </head>
@@ -1429,7 +1429,7 @@ function renderMFl(R) {
   if (!isNarrow()) { el.innerHTML = ""; return; }
   const m = curMFl();
   const t = f => R && R.F[f] ? R.F[f].tot.n : 0;
-  el.innerHTML = `<button type="button" class="${m === "all" ? "on" : ""}" onclick="setMFl('all')">全部</button>`
+  el.innerHTML = `<button type="button" class="${m === "all" ? "on" : ""}" onclick="setMFl('all')">全部<small>${S.appts.length}台</small></button>`
     + S.floors.map((f, i) => `<button type="button" class="${m === f.name ? "on" : ""}" style="--fc:${floorColor(i)}" onclick="setMFl('${esc(f.name)}')">${esc(f.name)}<small>${t(f.name)}台</small></button>`).join("");
 }
 function toggleMMenu() { const on = document.body.classList.toggle("mopen"); const b = document.getElementById("mMenuBtn"); if (b) { b.setAttribute("aria-expanded", on); b.textContent = on ? "閉じる" : "メニュー"; } }
