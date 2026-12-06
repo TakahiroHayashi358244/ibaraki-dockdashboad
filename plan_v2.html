@@ -437,7 +437,6 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmc.dpill .pl{position:absolute;left:0;right:0;top:0;height:min(100%,var(--d,100%));display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05;font-weight:800;color:#fff;letter-spacing:-.2px;pointer-events:none;white-space:nowrap;overflow:hidden;}
 .dmc.dpill.lv-warn .pl{color:#3d2d00;}
 .dmc.dpill.fx .pl{align-items:flex-end;padding-bottom:12%;}
-.dmc.dpill.mvd::after{top:auto;bottom:2px;margin-top:0;width:4px;height:4px;margin-left:-2px;}
 .dmall .dmh .b.emp{color:rgba(255,255,255,.45);}
 .mfl[hidden]{display:none!important;}
 .dmh .g.hcf{cursor:pointer;}
@@ -702,7 +701,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-ヘッダー整理）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-ヘッダー整理</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-丸の文字なし）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-丸の文字なし</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1712,8 +1711,7 @@ function dmCard(a, x, w, bp, R) {
     const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? lvOf(cl) : "none";
     const d = Math.max(8, Math.min(allNar() ? w - 2 : Math.round(w * 0.72), DM.ROW * 2 - 2));   // 丸の直径＝30分の高さ。列が細いときは列の7割の幅
     const hgt = Math.max(d, y1 - y0 - 2);
-    const ku = a.units == null ? "" : a.units >= 1000 ? (a.units / 1000).toFixed(a.units >= 10000 ? 0 : 1) + "k" : String(a.units);
-    const lbl = d >= (allNar() ? 14 : 18) ? `<span class="pl" style="font-size:${Math.max(allNar() ? 7 : 6, Math.min(11, Math.round(d * 0.3)))}px">${esc(a.code || String(a.cname || "").slice(0, 2))}${d >= 24 && ku ? `<br>${ku}` : ""}</span>` : "";
+    const lbl = "";   // 丸の中には何も書かない（詳細はカードを押して見る）
     return `<div class="dmc dpill lv-${lvc}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}${fixed ? " fx" : ""}" data-k="${esc(a.key)}"
       style="left:${x + (w - d) / 2}px;top:${y0 + 1}px;width:${d}px;height:${hgt}px;border-radius:${d / 2}px;--d:${d}px">${lbl}</div>`;
   }
