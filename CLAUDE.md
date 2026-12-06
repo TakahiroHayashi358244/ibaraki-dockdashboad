@@ -1,0 +1,68 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 概要
+
+HFO1（茨城）の入荷ドックまわりの業務用 Web 画面集。GitHub Pages（`https://takahirohayashi358244.github.io/ibaraki-dockdashboad/`）でそのまま公開している。
+
+- ビルド・パッケージ管理・テスト・リンターは無い。各ページは **HTML 1ファイルで完結**（CSS・JS をインライン）し、push するとそのまま本番になる。
+- 外部ライブラリは CDN から読む（Firebase compat 10.12.2、html2canvas、jsPDF）。
+- 画面の文言・コード中のコメントはすべて日本語。利用者は現場の人なので、専門用語より「何が起きるか」が分かる言い方にする。
+
+## ページ構成
+
+| ファイル | 役割 |
+|---|---|
+| `index.html` | ドックダッシュボード（PC）。予約CSVの取込、着車・完了の管理、IDX 連携 |
+| `plan.html` | 着車プラン（PC）。翌日の予約をフロア×時間×バースに割り当てる。**本番とテスト版は同じこのファイル**で、開いた場所（`TEST_HOSTS`）で切り替わる。`?view=1` で閲覧専用（`m.html` が埋め込む） |
+| `plancore.js` | 着車プランの計算の共通部品（HC・LH・処理能力・ドックマスタへの反映状況）。`plan.html` と `m.html` が読む。**数え方を変えるときはここだけ直す** |
+| `m.html` | 現場ビュー（スマホ・閲覧専用）。ドック状況／着車プラン／配置など10画面を1ページで切替 |
+| `indirect-m.html` | 間接・TOT（スマホ）。`m.html` に埋め込む |
+| `plan_v2.html` / `plan-m.html` / `haichi-m.html` | 前のURLのために残しているだけの転送ページ。中身を足さない |
+| `prog.html` / `monitor.html` | 進捗管理・進捗モニター（Workers の API を読むだけ） |
+| `appnav.js` | 全アプリ共通の画面切替メニュー。各ページの `</body>` 直前で `data-app="<id>"` を付けて読み込む。アプリの URL 一覧はこのファイルの `APPS` だけで管理する |
+| `version.json` | `version` / `date` / `notes`（更新内容の説明）。このリポジトリ内のページからは参照していない |
+
+## データの流れ（複数ファイルにまたがる部分）
+
+### Firebase Realtime Database（プロジェクト `gworker-haichi`）
+匿名認証で接続する。**このプロジェクトは別リポジトリ `ibaraki-haichi-dashboard`（配置ダッシュボード）と共有**しており、ルート直下はそちらのデータ。
+
+- 配置ダッシュボード側のデータ（読むだけ）：
+  - 当日分はルート直下：`roster` / `custom` / `layout` / `floorMove` / `dayMeta`
+  - 翌日分は `next/` の下：`next/roster` など、`next/meta`
+  - 共通：`master`（工程マスタ）、`targetUPH`
+- このリポジトリのデータは `dock/` の下：
+  - `dock/master`：ドックで表示中の予約
+  - `dock/nextMaster`：翌日分の予約CSV
+  - `dock/planMasters/<日付>`：取込済みのCSVを日付ごとに保存
+  - `dock/plans/<YYYY-MM-DD>`：着車プランの計画（本番）。テスト版は `dock/plansTest/`
+  - `dock/planRules`：割当ルール（休憩時間もここ）
+  - `dock/floors`：フロアとバースの定義
+  - `dock/archive/...`：古いデータの保管先。1日1回、最初に開いた PC が移す（消さない）
+- 着車プランは計画を保存すると、自動で決まったバースも `bays` に書く。ドックダッシュボードはこれを計画バッジとして表示する。
+
+### IDX（ドックマスタ）との連携
+IDX 側の Tampermonkey スクリプトとは、Firebase を介してやり取りする。
+
+- ページ側が `dock/idxCommands` や `dock/doorCommands` に指示を積む。
+- IDX を開いた「マスターPC」が指示を1件ずつ実行し、`state`（`pending` → `running` → `done`/`error`）を書き戻す。
+- 結果は `dock/idxStatus`、`dock/doorState`、`dock/idxDaily` などに届く。
+- 指示には連携コード（`dock/settings/idxRev.code`）と `site: "HFO1"` を付ける。
+
+### Cloudflare Workers の API
+`indirect-relay-hfo1.takahiro884.workers.dev` から、個人UPH・進捗・間接打刻を取得する。
+
+- URL に付いている `k=` は**閲覧専用の鍵で、公開されることを前提にしている**（`indirect-m.html` のコメントを参照）。
+- それ以外の書き込み用の鍵をページに入れてはいけない。
+
+## 開発ルール
+
+- **着車プランはファイルを複製しない。** テスト用ブランチ（`claude/plan-v2-mobile`）で `plan.html` を直し、テスト用URL（`https://raw.githack.com/TakahiroHayashi358244/ibaraki-dockdashboad/<コミット>/plan.html`）で確認する。`raw.githack.com`・`localhost`・`127.0.0.1` で開くとテスト版、それ以外は本番。本番に出すときはテスト用ブランチを main に取り込むだけ。
+- テスト版は本番の `dock/plans`・`dock/nextMaster`・`dock/planRules` やドック反映に書き込まない。`TEST` フラグで分岐している箇所を壊さないこと。閲覧専用（`VIEW`）では Firebase への書き込みをすべて止めている。
+- **動作確認で本番の Firebase に接続しない。** ページを開くだけでも保管処理やCSVの保存が走ることがある。ブラウザで確認するときは、Playwright で `gstatic.com/firebasejs` の読み込みを偽の `firebase` オブジェクトに差し替え、サンプルデータで開く。
+- **main への push はユーザーの OK をもらってから行う。** push した時点で本番に出る。テスト用ブランチへの push はかまわない。
+- 日付はローカル時刻で扱う（`ymd()` を使う。`toISOString()` は使わない）。
+- HTML に値を入れるときは `esc()` を通す。
+- スマホ用ページは閲覧専用。変更操作は PC 版に置く。
