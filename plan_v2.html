@@ -442,17 +442,18 @@ body.dragmode .tcol .lm{cursor:copy;}
 .mfl[hidden]{display:none!important;}
 .dmh .g.hcf{cursor:pointer;}
 .dmh .g .hcn{display:inline-block;margin-top:4px;font-size:10px;font-weight:800;color:#fff;background:var(--fc);border-radius:6px;padding:1px 5px;white-space:nowrap;}
-.hcpop{position:fixed;z-index:1250;width:min(240px,calc(100vw - 8px));max-height:60vh;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 0 0 1px rgba(20,30,40,.2),0 8px 24px rgba(20,30,40,.25);overflow:hidden;cursor:pointer;color:#1f2b38;}
-.hcpop .hp-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 10px;background:var(--fc);color:#fff;font-size:12px;}
-.hcpop .hp-h b{font-size:14px;}
-.hcpop .hp-l{overflow:auto;padding:4px 10px;}
-.hcpop .hp-r{display:flex;align-items:center;gap:6px;font-size:13px;line-height:24px;border-bottom:1px solid #eef1f5;}
+.hcpop{position:fixed;z-index:1250;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 0 0 1px rgba(20,30,40,.2),0 8px 24px rgba(20,30,40,.25);overflow:hidden;cursor:pointer;color:#1f2b38;}
+.hcpop .hp-h{display:flex;align-items:baseline;gap:8px;padding:4px 10px;background:var(--fc);color:#fff;font-size:11.5px;flex:none;}
+.hcpop .hp-h b{font-size:13px;}
+.hcpop .hp-h em{margin-left:auto;font-style:normal;font-size:10px;opacity:.85;}
+.hcpop .hp-l{overflow:auto;padding:3px 8px 5px;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));column-gap:10px;}
+.hcpop .hp-r{display:flex;align-items:center;gap:4px;font-size:12px;line-height:20px;border-bottom:1px solid #eef1f5;min-width:0;}
 .hcpop .hp-r i{font-style:normal;font-size:10px;font-weight:800;width:16px;height:16px;line-height:16px;text-align:center;border-radius:4px;color:#fff;background:#9aa5b1;flex:none;}
 .hcpop .hp-r i.c-R{background:#1f6f8b;} .hcpop .hp-r i.c-S{background:#2e8b57;}
 .hcpop .hp-r .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.hcpop .hp-r .tm{font-size:11px;color:#8796a5;flex:none;}
+.hcpop .hp-r .tm{font-size:9.5px;color:#8796a5;flex:none;}
 .hcpop .hp-e{padding:10px;color:#8796a5;font-size:13px;}
-.hcpop .hp-f{padding:5px 10px;font-size:10.5px;color:#8796a5;text-align:center;border-top:1px solid #eef1f5;}
+
 .anar .tcol .lm i,.anar .tcol .lm span{display:none!important;}
 .anar .dmh .corner .lmh{font-size:0!important;}
 .anar .dmh .b.emp span{display:none;}
@@ -664,7 +665,7 @@ header .hstats .legend i{width:10px;height:10px;}
     <button class="btn mx" onclick="openSettings()">設定</button>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-配置ポップアップ）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-配置ポップアップ</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-配置ヘッダー表示）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-配置ヘッダー表示</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1537,7 +1538,8 @@ function hcCols(R, availW) {
   return { cols, groups, unPos, flPos: pos, W: x };
 }
 // 配置の名前の列：そのフロアのINの人（工程・時間）を並べる
-// スマホの「全部」の配置：フロアの見出しの下に、そのフロアの配置（名前）をポップアップ。ポップアップを押すと閉じる
+// スマホの「全部」の配置：表の見出しより上（ページのヘッダー）に被せて、そのフロアの配置（名前）を出す。
+// バース枠は隠さないので、名前を見ながらカードを動かせる。ポップアップを押すと閉じる
 function showHcPop(f, el) {
   hideHcPop();
   const R = LAST; if (!R || !R.F[f]) return;
@@ -1548,16 +1550,16 @@ function showHcPop(f, el) {
   d.style.setProperty("--fc", floorColor(floorIdx(f)));
   d.innerHTML = `<div class="hp-h"><b>${esc(f)} の配置</b><span>IN ${list.length}名・LH ${fmt1(t.lh)}</span></div>`
     + (list.length ? `<div class="hp-l">${list.map(p => { const cat = p.cat === "Receive" ? "R" : p.cat === "Stow" ? "S" : ""; return `<div class="hp-r">${cat ? `<i class="c-${cat}">${cat}</i>` : "<i></i>"}<span class="nm">${esc(p.name)}</span><span class="tm">${hh(p.s)}〜${hh(p.e)}</span></div>`; }).join("")}</div>` : `<div class="hp-e">配置なし</div>`)
-    + `<div class="hp-f">タップで閉じる</div>`;
+    ;
+  d.querySelector(".hp-h").insertAdjacentHTML("beforeend", `<em>タップで閉じる</em>`);
   document.body.appendChild(d);
-  const r = el.getBoundingClientRect(), W = d.offsetWidth, H = d.offsetHeight;
-  const x = Math.max(4, Math.min(window.innerWidth - W - 4, r.left + r.width / 2 - W / 2));
-  const y = Math.min(r.bottom + 4, window.innerHeight - H - 4);
-  d.style.left = x + "px"; d.style.top = Math.max(4, y) + "px";
+  const dh = document.querySelector("#gridWrap .dmh");
+  const top = dh ? dh.getBoundingClientRect().top : 160;   // 表の見出し（フロア名・n名▾）の上まで
+  d.style.left = "4px"; d.style.right = "4px"; d.style.top = "4px";
+  d.style.maxHeight = Math.max(90, top - 8) + "px";
   d.dataset.f = f;
 }
 function hideHcPop() { const d = document.getElementById("hcPop"); if (d) d.remove(); }
-document.addEventListener("scroll", e => { if (e.target && e.target.id === "gridWrap") hideHcPop(); }, true);
 document.addEventListener("click", e => {
   const p = e.target.closest && e.target.closest("#hcPop"); if (p) { hideHcPop(); return; }
   const h = e.target.closest && e.target.closest("[data-hcf]");
