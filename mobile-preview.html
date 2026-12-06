@@ -55,7 +55,7 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
 <div class="bar">
   <h1 title="枠ごとに別々のページです（操作は本物と同じく保存されます）。PCの大きさは Chrome を最大化したときの目安">表示の確認</h1>
   <span class="seg" id="mode" aria-label="確認する端末の種類"><button type="button" data-m="mob">モバイル</button><button type="button" data-m="pc" title="Windows ノートPC">PC</button></span>
-  <label title="確認するページ"><input type="text" id="url" value="plan_v2.html" spellcheck="false" list="urlList" title="確認するページ。plan_v2.html のように書くと、テスト用ブランチの最新版を開く。haichi/index_v2.html のように haichi/ を付けると、配置ダッシュボードのテスト用ブランチの最新版を開く"><datalist id="urlList"><option value="plan_v2.html">着車プラン（テスト版）</option><option value="haichi/index_v2.html">配置ダッシュボード（テスト版）</option></datalist></label>
+  <label title="確認するページ（テスト版）"><select id="url"><option value="plan_v2.html">着車プラン</option><option value="haichi/index_v2.html">配置ダッシュボード</option></select></label>
   <span class="chips" id="devs" aria-label="表示する端末"></span>
   <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横</button>
   <label title="表示の大きさ"><select id="zoom"><option value="fit">合わせる</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
@@ -95,7 +95,10 @@ function renderChips() {
   $("devs").innerHTML = curList().map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${curOn().includes(d.k)}" title="${esc(d.d ? `画面 ${d.n}（${d.d}）→ ページの大きさ ${d.w}×${d.h}` : `${d.n} ${d.w}×${d.h}`)}">${esc(d.s || d.n)}${d.d ? `<small>${esc(d.d.split("・")[0])}</small>` : ""}</button>`).join("");
   $("rot").setAttribute("aria-pressed", st.rot); $("rot").hidden = isPC();
   document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === (isPC() ? "pc" : "mob")));
-  $("zoom").value = st.zoom; $("url").value = st.url;
+  $("zoom").value = st.zoom;
+  // 一覧にないページ（前に手で書いたもの）を開いていたときは、その名前も選べるように足す
+  if (![...$("url").options].some(o => o.value === st.url)) $("url").add(new Option(st.url, st.url));
+  $("url").value = st.url;
 }
 function scaleFor(list) {
   if (st.zoom !== "fit") return +st.zoom;
