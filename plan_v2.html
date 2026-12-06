@@ -542,6 +542,39 @@ header .hstats .legend i{width:10px;height:10px;}
 .dmh .corner .lmtg:hover{background:#4a5c70;}
 .dm:not(.dmlook) .dmh .corner .lmtg{background:#fff;color:#1f2b38;border-color:#c9d3dd;}
 #dmArea .spare{position:absolute;background:rgba(52,194,127,.12);pointer-events:none;}
+
+/* ===== スマホ・タブレット・横向きのスマホ（画面が狭い／低いとき） =====
+   上部はよく使うものだけ出し、残りは「メニュー」の中へ。表はフロアを1つずつ切り替えて、読める大きさで見る */
+.mmenu,.mfl,.tb-short{display:none;}
+@media (max-width:900px),(max-height:500px){
+  header{gap:6px!important;padding:6px 8px!important;}
+  header .mx{display:none!important;}
+  body.mopen header .mx{display:inline-flex!important;}
+  .mmenu{display:inline-flex;}
+  body.mopen .mmenu{background:var(--accent);border-color:var(--accent);color:#fff;}
+  header .hstats{order:20;flex-wrap:nowrap!important;overflow-x:auto;width:100%;scrollbar-width:none;}
+  header .hstats::-webkit-scrollbar{display:none;}
+  header .hstats .stat{flex:none;}
+  header .hstats .legend{display:none;}
+  body.mopen header .hstats .legend{display:flex;flex:none;}
+  .test-bar{padding:3px 8px;font-size:11.5px;gap:8px;}
+  .tb-long{display:none;} .tb-short{display:inline;}
+  .mfl{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;background:#fff;border-bottom:1px solid var(--line);scrollbar-width:none;}
+  .mfl::-webkit-scrollbar{display:none;}
+  .mfl button{flex:none;min-height:36px;min-width:52px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--fc,var(--ink));cursor:pointer;}
+  .mfl button small{font-size:11px;font-weight:600;color:var(--sub);margin-left:4px;}
+  .mfl button.on{background:var(--fc,var(--accent));border-color:var(--fc,var(--accent));color:#fff;}
+  .mfl button.on small{color:rgba(255,255,255,.85);}
+  .fwin{min-width:0!important;left:6px!important;right:6px;width:auto!important;}
+  .modal{max-height:86vh;}
+}
+@media (max-height:500px){
+  header{padding:3px 8px!important;}
+  header .hstats{display:none!important;}
+  body.mopen header .hstats{display:flex!important;}
+  .mfl{padding:3px 8px;}
+  .mfl button{min-height:30px;}
+}
 </style>
 </head>
 <body>
@@ -549,10 +582,10 @@ header .hstats .legend i{width:10px;height:10px;}
   <header>
     <h1><span class="dot" id="syncDot"></span>着車プラン</h1>
     <label class="fld">計画日 <input type="date" id="planDate"></label>
-    <label class="fld" title="配置ダッシュボードの配置サマリと同じく、選んだシフトのIN人員だけで計算します">シフト
+    <label class="fld mx" title="配置ダッシュボードの配置サマリと同じく、選んだシフトのIN人員だけで計算します">シフト
       <select id="shiftSel" onchange="setShift(this.value)"><option value="日勤">日勤</option><option value="夜勤">夜勤</option></select>
     </label>
-    <label class="fld">予約
+    <label class="fld mx">予約
       <select id="srcSel">
         <option value="next">翌日分CSV</option>
         <option value="saved">保存済み（日付で切替）</option>
@@ -560,26 +593,28 @@ header .hstats .legend i{width:10px;height:10px;}
       </select>
     </label>
     <span class="dseg" title="翌日分を組み直している間も、保存しておいた当日分を確認できます"><button type="button" id="dsToday" onclick="showSavedDay(0)">当日</button><button type="button" id="dsNext" onclick="showNextCsv()">翌日</button></span>
-    <span class="hc-src" id="hcSrc" title="HC・LHに使っている配置ダッシュボードの日付"></span>
-    <button class="btn" onclick="document.getElementById('csvFile').click()">CSV読込</button>
+    <span class="hc-src mx" id="hcSrc" title="HC・LHに使っている配置ダッシュボードの日付"></span>
+    <button class="btn mx" onclick="document.getElementById('csvFile').click()">CSV読込</button>
     <span class="save-st" id="saveSt"></span>
     <span class="sp"></span>
-    <button class="btn" onclick="exportPast()" title="過去の便・着車プラン・ドアの記録を期間を選んで CSV に書き出す（振り返りの分析用）">過去分を書き出す</button>
-    <button class="btn" onclick="openRules()">ルール</button>
-    <button class="btn" onclick="autoAssign()">自動割当</button>
-    <button class="btn" onclick="toggleSummary()">サマリ</button>
+    <button class="btn mmenu" type="button" id="mMenuBtn" onclick="toggleMMenu()" aria-expanded="false">メニュー</button>
+    <button class="btn mx" onclick="exportPast()" title="過去の便・着車プラン・ドアの記録を期間を選んで CSV に書き出す（振り返りの分析用）">過去分を書き出す</button>
+    <button class="btn mx" onclick="openRules()">ルール</button>
+    <button class="btn mx" onclick="autoAssign()">自動割当</button>
+    <button class="btn mx" onclick="toggleSummary()">サマリ</button>
     <!-- テスト版ではドック反映（ドックマスタのドア番号の書き換え）は使わない -->
     <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／全体＝全フロア・全時間を1画面に収めて動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="all" onclick="setDmView('all')">全体</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="フロアだけでカードを動かし、各フロアの配置（個人名）と見比べる">配置</button></span>
-    <span class="dseg" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
+    <span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
-    <span class="zoom-ctl" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
-    <button class="btn danger" onclick="clearAssign()">割当解除</button>
-    <button class="btn primary" onclick="makePDF()">PDF作成</button>
-    <button class="btn" onclick="openSettings()">設定</button>
+    <span class="zoom-ctl mx" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
+    <button class="btn danger mx" onclick="clearAssign()">割当解除</button>
+    <button class="btn primary mx" onclick="makePDF()">PDF作成</button>
+    <button class="btn mx" onclick="openSettings()">設定</button>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません<button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません</span><span class="tb-short">テスト版（本番には反映されません）</span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
+  <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
   <div class="grid-wrap" id="gridWrap"><div class="empty">読込中…</div></div>
 </div>
@@ -1316,8 +1351,10 @@ function render() {
   if (drag && drag.started) { renderLater = true; return; }   // ドラッグ中に描き直すと持っているカードが消えて表示が乱れるので、離してから描く
   renderLater = false;
   const wrap = document.getElementById("gridWrap");
+  applyMFl();
   const R = LAST = compute();
   renderStats(R);
+  renderMFl(R);
   renderSummary();
   markDragMode();
   if (!S.appts.length && !(S.src === "next" && nextStale())) {
@@ -1337,7 +1374,7 @@ function render() {
   if (root) {
     root.style.zoom = 1;
     const nw = parseFloat(root.style.width) || root.offsetWidth;   // 表そのものの幅（画面幅に引き伸ばす前）
-    if (nw) FITW = Math.max(0.3, Math.min(2.5, (wrap.clientWidth - 4) / nw));   // 横幅にちょうど合う倍率（拡大もする）
+    if (nw) FITW = Math.max(ZMIN(), Math.min(2.5, (wrap.clientWidth - 4) / nw));   // 横幅にちょうど合う倍率（拡大もする）
     if (CFG.fit !== false) FIT_Z = FITW;
   }
   if (CFG.fit === false && zoomOf() < FITW) { CFG.zoom = FITW; }
@@ -1348,7 +1385,8 @@ function render() {
     // 縦のスクロールバーが出て横幅が減ったときなど、まだはみ出していれば合わせ直す
     if (CFG.fit !== false) {
       for (let k = 0; k < 2 && wrap.scrollWidth > wrap.clientWidth + 1; k++) {
-        FITW = Math.max(0.3, FITW * (wrap.clientWidth - 4) / wrap.scrollWidth); FIT_Z = FITW; root.style.zoom = FIT_Z;
+        const nz = Math.max(ZMIN(), FITW * (wrap.clientWidth - 4) / wrap.scrollWidth); if (nz >= FITW - 0.001) break;
+        FITW = nz; FIT_Z = FITW; root.style.zoom = FIT_Z;
       }
       const zv2 = document.getElementById("zoomVal"); if (zv2) zv2.textContent = "幅合わせ";
     }
@@ -1367,7 +1405,26 @@ const DM = { ROW: 20, COLW: 110, UNW: 110, CAPW: 38, TIMEW: 44, TOTW: 46, HEAD1:
 const DM_FULL = { ROW: 20, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, MAXW: 120, LMW: 44 };
 const DM_ALL  = { ROW: 12, TIMEW: 36, TOTW: 38, HEAD1: 30, HEAD2: 16, MINW: 18, MAXW: 64, LMW: 40 };
 // 「配置」＝全体と同じ大きさで、バースの列をなくしてフロアの枠だけにし、空いた幅に各フロアの配置（個人名）を出す
-CFG.hideF = [];   // フロアの絞り込みはやめた（ボタンなし）
+CFG.hideF = [];   // フロアの絞り込みはやめた（ボタンなし）。スマホなど狭い画面では、上のフロアのタブで1フロアずつ表示する（applyMFl）
+const MQ_NARROW = window.matchMedia ? window.matchMedia("(max-width:900px),(max-height:500px)") : null;
+const isNarrow = () => !!(MQ_NARROW && MQ_NARROW.matches);
+// 狭い画面で表示するフロア（"all" = 全部）。既定は先頭のフロア
+const curMFl = () => CFG.mFl === "all" ? "all" : (S.floors.some(f => f.name === CFG.mFl) ? CFG.mFl : (S.floors[0] && S.floors[0].name) || "all");
+function applyMFl() {
+  const m = curMFl();
+  CFG.hideF = isNarrow() && m !== "all" ? S.floors.filter(f => f.name !== m).map(f => f.name) : [];
+}
+function setMFl(v) { CFG.mFl = v; saveCfg(); const w = document.getElementById("gridWrap"); if (w) w.scrollLeft = 0; render(); }
+function renderMFl(R) {
+  const el = document.getElementById("mFl"); if (!el) return;
+  if (!isNarrow()) { el.innerHTML = ""; return; }
+  const m = curMFl();
+  const t = f => R && R.F[f] ? R.F[f].tot.n : 0;
+  el.innerHTML = `<button type="button" class="${m === "all" ? "on" : ""}" onclick="setMFl('all')">全部</button>`
+    + S.floors.map((f, i) => `<button type="button" class="${m === f.name ? "on" : ""}" style="--fc:${floorColor(i)}" onclick="setMFl('${esc(f.name)}')">${esc(f.name)}<small>${t(f.name)}台</small></button>`).join("");
+}
+function toggleMMenu() { const on = document.body.classList.toggle("mopen"); const b = document.getElementById("mMenuBtn"); if (b) { b.setAttribute("aria-expanded", on); b.textContent = on ? "閉じる" : "メニュー"; } }
+if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remove("mopen"); if (S.appts.length || S.date) render(); }; MQ_NARROW.addEventListener ? MQ_NARROW.addEventListener("change", f) : MQ_NARROW.addListener(f); }
 const isHaichi = () => CFG.dmView === "haichi";
 const isAll = () => CFG.dmView === "all" || isHaichi();
 function setDmView(v) { CFG.dmView = ["all", "haichi"].includes(v) ? v : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
@@ -1381,7 +1438,8 @@ let DMC = null;   // 直近の列の並び {cols, a0, a1}
 function dmY(m) { return (m - DMC.a0) / 15 * DM.ROW; }
 // 配置モード：フロアの中で時間が重ならないように段（列）を分ける。各フロアの左に配置の名前の列
 const NMW = 64;
-const lmW = () => CFG.lmHide ? 0 : S.floors.length * DM.LMW;   // 左の負荷の一覧の幅（−で隠せる）
+const lmFloors = () => isNarrow() ? visFloors() : S.floors;   // 狭い画面では表示中のフロアの分だけ
+const lmW = () => CFG.lmHide ? 0 : lmFloors().length * DM.LMW;   // 左の負荷の一覧の幅（−で隠せる）
 function toggleLm() { CFG.lmHide = !CFG.lmHide; saveCfg(); render(); }
 function hcCols(R, availW) {
   const pos = {}, nL = {};
@@ -1470,7 +1528,7 @@ function lmInner(c) {
 }
 function lmHTML(R, H) {
   let h = "";
-  S.floors.forEach((f, i) => {
+  lmFloors().forEach((f, i) => {
     const x = DM.TIMEW + DM.TOTW + i * DM.LMW;
     H.forEach(hh => {
       const c = R.F[f.name].cells[hh];
@@ -1610,7 +1668,7 @@ function dmHTML(R, availW) {
     cd += dmCard(a, col.x, col.w, bp, R);
   });
   return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}${isAll() ? " dmall" : ""}" style="width:${LW + L.W}px">
-    <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px;position:relative">台<br>U<button class="lmtg" onclick="toggleLm()" title="${CFG.lmHide ? "負荷の一覧を出す" : "負荷の一覧を隠す"}">${CFG.lmHide ? "＋" : "−"}</button></span>${CFG.lmHide ? "" : S.floors.map((f, i) => `<span class="lmh${(CFG.hideF || []).includes(f.name) ? " hid" : ""}" style="width:${DM.LMW}px;--fc:${floorColor(i)}" title="${esc(f.name)}の時間ごとの負荷（前時間の持越＋着車 ÷ 能力）。カードをここへ落とすと${esc(f.name)}の空いているバースへ">${esc(f.name)}</span>`).join("")}</div>
+    <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px;position:relative">台<br>U<button class="lmtg" onclick="toggleLm()" title="${CFG.lmHide ? "負荷の一覧を出す" : "負荷の一覧を隠す"}">${CFG.lmHide ? "＋" : "−"}</button></span>${CFG.lmHide ? "" : lmFloors().map(f => { const i = floorIdx(f.name); return `<span class="lmh${(CFG.hideF || []).includes(f.name) ? " hid" : ""}" style="width:${DM.LMW}px;--fc:${floorColor(i)}" title="${esc(f.name)}の時間ごとの負荷（前時間の持越＋着車 ÷ 能力）。カードをここへ落とすと${esc(f.name)}の空いているバースへ">${esc(f.name)}</span>`; }).join("")}</div>
       <div class="area" style="width:${L.W}px">${hd}</div></div>
     <div class="dmb"><div class="tcol" style="width:${LW}px;height:${BH}px;--tw:${DM.TIMEW}px">${tl}</div>
       <div class="area" id="dmArea" style="width:${L.W}px;height:${BH}px;--row:${DM.ROW}px">${bg}${nmHTML}${cd}<div class="dmprev" id="dmPrev" hidden></div></div></div>
@@ -1675,6 +1733,9 @@ const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 function zoomOf() { const z = +CFG.zoom; return z > 0 ? z : 1; }
 // 既定は「幅に合わせる」（画面の横幅に表全体を収める）。−／＋で倍率を固定、倍率の表示を押すと幅合わせに戻る
 let FIT_Z = 1, FITW = 0.3;
+// 縮小の下限。狭い画面で1フロアを見ているときは文字が読める大きさで止め、はみ出す分は横にスクロールする（時刻の列は左に残る）
+// 「全部」のときは従来どおり全体を幅に合わせて縮める（一覧として見る）
+const ZMIN = () => isNarrow() && curMFl() !== "all" && CFG.dmView !== "all" && CFG.dmView !== "haichi" ? 0.9 : 0.3;
 function setZoom(d) {
   if (d === 0) { CFG.fit = true; saveCfg(); render(); return; }
   const cur = CFG.fit !== false ? FIT_Z : zoomOf();
