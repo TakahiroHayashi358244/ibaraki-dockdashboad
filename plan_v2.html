@@ -716,7 +716,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-更新ボタン修正）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-更新ボタン修正</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-スマホDM忠実）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-スマホDM忠実</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1555,7 +1555,7 @@ const isNarrow = () => !!(MQ_NARROW && MQ_NARROW.matches);
 // 狭い画面で表示するフロア（"all" = 全部）。既定は先頭のフロア
 const curMFl = () => CFG.mFl === "all" ? "all" : (S.floors.some(f => f.name === CFG.mFl) ? CFG.mFl : (S.floors[0] && S.floors[0].name) || "all");
 // スマホでフロアのタブが「全部」：全フロアを1画面に詰める（丸のカード・色だけの負荷の帯・空きバースを細く・行を高く）
-const allNar = () => isNarrow() && curMFl() === "all";
+const allNar = () => isNarrow() && curMFl() === "all" && isHaichi();   // 配置のときだけ（ドックマスターはスマホでもドックマスターと同じ見た目）
 const isAllOnly = () => isHaichi() || allNar();   // 空きバースを細くする表示（配置、スマホの「全部」）
 function applyMFl() {
   const m = curMFl();
@@ -1577,7 +1577,7 @@ function toggleMMenu() { const on = document.body.classList.toggle("mopen"); con
 if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remove("mopen"); if (S.appts.length || S.date) render(); }; MQ_NARROW.addEventListener ? MQ_NARROW.addEventListener("change", f) : MQ_NARROW.addListener(f); }
 // 表示は「ドックマスター」と「配置」の2つ（「全体」は配置に統合。前に全体を選んでいた人は配置にする）
 const isHaichi = () => CFG.dmView === "haichi" || CFG.dmView === "all";
-const isAll = () => isHaichi() || allNar();   // スマホの「全部」はドックマスター表示でも全体と同じ詰めた表示
+const isAll = () => isHaichi();
 function setDmView(v) { CFG.dmView = ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
 function markDmView() { const v = isHaichi() ? "haichi" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); }
 const visFloors = () => S.floors.filter(f => !(CFG.hideF || []).includes(f.name));
