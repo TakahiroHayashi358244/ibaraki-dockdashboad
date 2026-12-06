@@ -37,7 +37,7 @@ body[data-v="haichi"] header{background:#2e7d5b;}
 body[data-v="att"] header{background:#111;}
 body[data-v="punch"] header{background:#3b1d5e;}
 body[data-v="ind"] header{background:#334155;}
-/* 着車プラン：ドックマスター・配置は PC 版と同じ画面（plan-m.html）を埋め込む。集計はこのページの中身 */
+/* 着車プラン：ドックマスター・配置は PC 版と同じ画面（plan.html?view=1）を埋め込む。集計はこのページの中身 */
 #v-plan.fr{overflow:hidden;} #v-plan.fr > .wrap{display:none;} #v-plan:not(.fr) > iframe{display:none;}
 #v-plan > iframe{display:block;width:100%;height:100%;border:0;background:var(--bg);}
 #v-ind{overflow:hidden;} #v-ind iframe{display:block;width:100%;height:100%;border:0;background:var(--bg);}
@@ -1065,7 +1065,7 @@ const curDoor = a => PlanCore.curDoor(a.id, a.dock, D.doorNow);
 const latestCmd = id => PlanCore.latestCmd(id, D.doorCmds);
 const reflectState = a => PlanCore.reflectState(a.id, (planAssign[a.key] || {}).f, a.dock, D.doorNow, D.doorCmds);
 function toggleNg() { showNg = !showNg; render(); }
-/* 着車プランの表示：dm＝ドックマスター／haichi＝配置（どちらも plan-m.html を埋め込む）／sum＝集計（この画面） */
+/* 着車プランの表示：dm＝ドックマスター／haichi＝配置（どちらも plan.html?view=1＝閲覧専用 を埋め込む）／sum＝集計（この画面） */
 let planSub = (() => { try { return localStorage.getItem("mPlanSub") || "dm"; } catch (e) { return "dm"; } })(), planFrDate = "";
 function setPlanSub(v) { planSub = v; try { localStorage.setItem("mPlanSub", v); } catch (e) { /* 無視 */ } planFrame(); render(); }
 function planFrame() {
@@ -1073,7 +1073,7 @@ function planFrame() {
   box.classList.toggle("fr", fr);
   if (!fr) return;
   let f = box.querySelector("iframe");
-  if (!f) { f = document.createElement("iframe"); f.title = "着車プラン"; f.src = "plan-m.html?embed=1&v=" + planSub; box.appendChild(f); }
+  if (!f) { f = document.createElement("iframe"); f.title = "着車プラン"; f.src = "plan.html?view=1&embed=1&v=" + planSub; box.appendChild(f); }
   else if (f.contentWindow) f.contentWindow.postMessage({ planView: planSub }, "*");
 }
 window.addEventListener("message", e => { const d = e.data || {}; if (d.planDate == null) return; planFrDate = d.planDate; if (view === "plan" && planSub !== "sum") render(); });

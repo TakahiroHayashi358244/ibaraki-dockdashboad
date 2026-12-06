@@ -55,7 +55,7 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
 <div class="bar">
   <h1 title="枠ごとに別々のページです（操作は本物と同じく保存されます）。PCの大きさは Chrome を最大化したときの目安">表示の確認</h1>
   <span class="seg" id="mode" aria-label="確認する端末の種類"><button type="button" data-m="mob">モバイル</button><button type="button" data-m="pc" title="Windows ノートPC">PC</button></span>
-  <label title="確認するページ（テスト版）"><select id="url"><option value="plan_v2.html">着車プラン</option><option value="m.html?v=plan">着車プラン（スマホの現場ビュー）</option><option value="haichi/index_v2.html">配置ダッシュボード</option></select></label>
+  <label title="確認するページ（テスト版）"><select id="url"><option value="plan.html">着車プラン</option><option value="m.html?v=plan">着車プラン（スマホの現場ビュー）</option><option value="haichi/index_v2.html">配置ダッシュボード</option></select></label>
   <span class="chips" id="devs" aria-label="表示する端末"></span>
   <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横</button>
   <label title="表示の大きさ"><select id="zoom"><option value="fit">合わせる</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
@@ -84,7 +84,7 @@ const isPC = () => st.mode === "pc";
 const curList = () => isPC() ? PCS : DEVS;
 const curOn = () => isPC() ? st.onPc : st.on;
 const KEY = "mobilePreview";
-let st = { url: "plan_v2.html", mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit" };
+let st = { url: "plan.html", mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit" };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 st.onPc = (st.onPc || []).filter(k => ["wxga", "hd", "hdp"].includes(k)); if (!st.onPc.length) st.onPc = ["wxga", "hd", "hdp"];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
@@ -132,7 +132,7 @@ $("devs").addEventListener("click", e => {
 $("mode").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; st.mode = b.dataset.m; save(); renderChips(); LIVE = ""; refresh(); });   // モバイル／PC で出すページが変わることがあるので、最新版を調べ直す
 $("rot").onclick = () => { st.rot = !st.rot; save(); renderChips(); render(); };
 $("zoom").onchange = e => { st.zoom = e.target.value; save(); render(); };
-$("url").onchange = e => { st.url = e.target.value.trim() || "plan_v2.html"; save(); LIVE = ""; refresh(); };   // ページを変えたら、そのページの最新版を調べ直す
+$("url").onchange = e => { st.url = e.target.value.trim() || "plan.html"; save(); LIVE = ""; refresh(); };   // ページを変えたら、そのページの最新版を調べ直す
 $("reload").onclick = () => refresh();
 $("stage").addEventListener("click", e => {
   const b = e.target.closest("[data-re]"); if (!b) return;

@@ -10,14 +10,14 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 | ファイル | 画面 | 使う場所 | 備考 |
 |---|---|---|---|
 | `index.html` | ドックダッシュボード | PC | 予約CSVの取込、ドック状況、IDX連携 |
-| `plan.html` | 着車プラン | PC | 着車の計画を作る。ドックマスタへの反映（ドア番号の書換え指示） |
+| `plan.html` | 着車プラン | PC | 着車の計画を作る。ドックマスタへの反映（ドア番号の書換え指示）。**本番とテスト版は同じこのファイル**（下記「テスト版の進め方」）。`?view=1` を付けると閲覧専用（スマホの現場ビューが埋め込む） |
 | `prog.html` | 進捗管理 | PC | Firebase は使わず、`indirect-relay` から読む |
 | `monitor.html` | 進捗モニター | PC（大画面） | 同上 |
 | `appnav.js` | PC の画面切替メニュー | PC | 各ページが読み込む。ページのURLはここで一括管理 |
-| `plancore.js` | 着車プランの計算の共通部品 | PC・スマホ | HC・LH・処理能力（個人UPH／目標UPH）の数え方と、ドックマスタへの反映状況の判定。`plan.html`・`plan_v2.html`・`plan-m.html`・`m.html` が読む。**数え方を変えるときはここだけ直す** |
+| `plancore.js` | 着車プランの計算の共通部品 | PC・スマホ | HC・LH・処理能力（個人UPH／目標UPH）の数え方と、ドックマスタへの反映状況の判定。`plan.html`・`m.html` が読む。**数え方を変えるときはここだけ直す** |
 | `m.html` | 現場ビュー（スマホ） | スマホ | ドック状況・着車プラン・配置・オーダー・Pick状況・Pack待ち・進捗・出勤者・打刻監視・間接・TOT の10画面。ホーム画面アプリ「HFO1」 |
 | `indirect-m.html` | 間接・TOT | スマホ | `m.html` の中に埋め込んで表示 |
-| `plan-m.html` | 着車プランのドックマスター／配置（閲覧専用） | スマホ | `m.html` の着車プランに埋め込んで表示。`plan_v2.html` から作る（下記）。単体で開くと `m.html?v=plan` へ移る |
+| `plan-m.html` | （前のスマホ版「着車プラン」） | — | 前のURLのために残しているだけ。`m.html?v=plan`（埋め込みのときは `plan.html?view=1`）へ移る |
 | `haichi-m.html` | （前のスマホ版「配置」） | — | ホーム画面に保存したURLのために残しているだけ。`m.html?v=haichi` へ移る |
 | `app.webmanifest`, `icon-*.png` | ホーム画面アプリの設定 | スマホ | `m.html`・`indirect-m.html` が読む |
 
@@ -25,7 +25,7 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 
 | ファイル | 内容 |
 |---|---|
-| `plan_v2.html` | 着車プランのテスト版。計画は `/dock/plansTest` に保存し、本番の計画・CSV・ルール・ドック反映には書き込まない（`const TEST = true`） |
+| `plan_v2.html` | （前のテスト版）。前のURLのために残しているだけ。`plan.html` へ移る |
 | `mobile-preview.html` | スマホ・PC の画面サイズで並べて表示を確認するページ |
 | `latest.json` | テスト用ブランチの最新コミット（テスト版の「最新版に更新」ボタンが読む） |
 | `version.json` | 版の記録 |
@@ -45,8 +45,8 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 |---|---|---|
 | `nextMaster`（翌日分CSV）・`master`（ドック表示中） | `index.html`、`plan.html`（CSV読込） | 全ページ |
 | `planMasters/<日付>` | `plan.html` | `plan.html`、`m.html` |
-| `plans/<日付>`（本番の計画） | `plan.html` | `index.html`、`m.html`、`plan-m.html` |
-| `plansTest/<日付>` | `plan_v2.html` | `plan_v2.html` |
+| `plans/<日付>`（本番の計画） | `plan.html`（本番） | `index.html`、`m.html`、`plan.html?view=1` |
+| `plansTest/<日付>` | `plan.html`（テスト版） | `plan.html`（テスト版） |
 | `planRules`・`floors` | `plan.html`・`index.html` | 着車プラン系 |
 | `doorCommands`（ドア番号の書換え指示） | `plan.html` → IDX の Tampermonkey | `plan.html`、`m.html` |
 | `doorState`・`idxStatus`・`idxMaster` | IDX の Tampermonkey | `plan.html`、`m.html`、`index.html` |
@@ -55,8 +55,14 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 
 ## テスト版の進め方
 
-1. `claude/plan-v2-mobile` ブランチで `plan_v2.html` を直す。
-2. テスト用URL（raw.githack のコミット固定URL）と `mobile-preview.html` で確認する。
-3. 本番に出すときは、`plan_v2.html` を `plan.html` に写し `const TEST = false` にする。
-   スマホ用の `plan-m.html` は `plan_v2.html` に、ホーム画面用の `<meta>` を足して作る（ファイル名が `plan-m…` だと閲覧専用で動く）。
+本番とテスト版は同じ `plan.html`。**開いた場所で自動的に切り替わる**（`plan.html` の `PROD_HOST`）。
+
+| 開いた場所 | 動き |
+|---|---|
+| GitHub Pages（`takahirohayashi358244.github.io`） | 本番：計画は `/dock/plans`。ドック反映あり。テスト版の帯なし |
+| それ以外（raw.githack のテスト用URL・手元など） | テスト版：計画は `/dock/plansTest`。本番の計画・CSV・ルール・ドック反映には書き込まない。上に紫の「テスト版」の帯。最初に開いた日は本番の計画を写して始める |
+
+1. `claude/plan-v2-mobile` ブランチで直す（ファイルのコピーは作らない）。
+2. テスト用URL（`https://raw.githack.com/TakahiroHayashi358244/ibaraki-dockdashboad/<コミット>/plan.html`）と `mobile-preview.html` で確認する。
+3. 本番に出すときは、テスト用ブランチを main に取り込むだけ（書き換えは不要）。
 4. main への push は、確認が済んでから行う。
