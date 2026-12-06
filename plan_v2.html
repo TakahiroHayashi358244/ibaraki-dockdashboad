@@ -434,6 +434,18 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmc.dpill.lv-alert{background:#ff5a5a;}
 .dmc.dpill.lv-none{background:#9aa8b8;}
 .dmc.dpill.un{opacity:.7;}
+.dmc.dpill .pl{position:absolute;left:0;right:0;top:0;height:min(100%,var(--d,100%));display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05;font-weight:800;color:#fff;letter-spacing:-.2px;pointer-events:none;white-space:nowrap;overflow:hidden;}
+.dmc.dpill.lv-warn .pl{color:#3d2d00;}
+.dmc.dpill.fx .pl{align-items:flex-end;padding-bottom:12%;}
+.dmc.dpill.mvd::after{top:auto;bottom:2px;margin-top:0;width:4px;height:4px;margin-left:-2px;}
+.dmall .dmh .b.emp{color:rgba(255,255,255,.45);}
+.mfl[hidden]{display:none!important;}
+.anar .tcol .lm i,.anar .tcol .lm span{display:none!important;}
+.anar .dmh .corner .lmh{font-size:0!important;}
+.anar .dmh .b.emp span{display:none;}
+.anar .dmh .g{padding:1px 2px;}
+.anar .dmh .g .gn{text-overflow:clip;letter-spacing:-.3px;}
+.anar .dmh .g .gn::before{display:none;}
 .dmc.dpill:hover{transform:scale(1.15);transform-origin:50% 0;box-shadow:none;z-index:6;}
 .dmc.dpill.sel{box-shadow:0 0 0 1px #00b0ff;}
 .dmc.dpill.unf{box-shadow:0 0 0 1px #fff,0 0 0 2px #ff5a5a;}
@@ -1390,6 +1402,7 @@ function render() {
   }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
+  if (allNar()) DM.LMW = 12;   // スマホの全体：負荷の一覧は色だけの細い帯
   if (isAll()) {   // 全体：時間の縦の長さも画面の高さに合わせる
     const rows = (R.H.length || 1) * 4;
     DM.ROW = Math.max(8, Math.min(16, Math.floor((wrap.clientHeight - DM.HEAD1 - DM.HEAD2 - 8) / rows)));
@@ -1418,6 +1431,12 @@ function render() {
       const zv2 = document.getElementById("zoomVal"); if (zv2) zv2.textContent = "幅合わせ";
     }
   }
+  // スマホの全体：縮小で縦が余るので、時間の行を高くして画面の高さいっぱいに使う
+  if (root && allNar()) {
+    const zz = parseFloat(root.style.zoom) || 1, rows = (R.H.length || 1) * 4;
+    const want = Math.min(48, Math.floor((wrap.clientHeight / zz - DM.HEAD1 - DM.HEAD2 - 8) / rows));
+    if (want > DM.ROW) { DM.ROW = want; wrap.innerHTML = dmHTML(R, wrap.clientWidth); const r2 = wrap.querySelector(".dm"); if (r2) { r2.style.minWidth = "0"; r2.style.zoom = zz; } }
+  }
   const zv = document.getElementById("zoomVal");
   zv.textContent = CFG.fit !== false ? "幅合わせ" : Math.round(z * 100) + "%";
   zv.title = CFG.fit !== false ? "画面の幅に合わせて表示中（−／＋で倍率を固定）" : "クリックで画面の幅に合わせる";
@@ -1437,14 +1456,17 @@ const MQ_NARROW = window.matchMedia ? window.matchMedia("(max-width:900px),(max-
 const isNarrow = () => !!(MQ_NARROW && MQ_NARROW.matches);
 // 狭い画面で表示するフロア（"all" = 全部）。既定は先頭のフロア
 const curMFl = () => CFG.mFl === "all" ? "all" : (S.floors.some(f => f.name === CFG.mFl) ? CFG.mFl : (S.floors[0] && S.floors[0].name) || "all");
+const isAllOnly = () => CFG.dmView === "all";   // 「全体」（配置は含まない）
+const allNar = () => isAllOnly() && isNarrow();   // スマホの全体：全フロアを1画面に詰める
 function applyMFl() {
   const m = curMFl();
-  CFG.hideF = isNarrow() && m !== "all" ? S.floors.filter(f => f.name !== m).map(f => f.name) : [];
+  CFG.hideF = isNarrow() && m !== "all" && !isAllOnly() ? S.floors.filter(f => f.name !== m).map(f => f.name) : [];   // 全体はスマホでも全フロア
 }
 function setMFl(v) { CFG.mFl = v; saveCfg(); const w = document.getElementById("gridWrap"); if (w) w.scrollLeft = 0; render(); }
 function renderMFl(R) {
   const el = document.getElementById("mFl"); if (!el) return;
-  if (!isNarrow()) { el.innerHTML = ""; return; }
+  if (!isNarrow() || isAllOnly()) { el.innerHTML = ""; el.hidden = true; return; }
+  el.hidden = false;
   const m = curMFl();
   const t = f => R && R.F[f] ? R.F[f].tot.n : 0;
   el.innerHTML = `<button type="button" class="${m === "all" ? "on" : ""}" onclick="setMFl('all')">全部<small>${S.appts.length}台</small></button>`
@@ -1510,11 +1532,16 @@ function hcNames(R, col) {
   if (!list.length) h += `<div class="nme">配置なし</div>`;
   return h + `</div>`;
 }
+let EMPR = 0.35;
+const usedLane = (R, f, j) => Object.values(R.BY[f].pos).some(p => p.lane === j);
 function dmCols(R, availW) {
   // 列の幅：画面の幅に収まる幅（MINW〜MAXW）。MINW でも収まらないときは全体を縮小（幅合わせ）
   if (availW) {
     const nUn0 = (() => { const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s); const e = []; un.forEach(a => { const w = winOf(a); let i = e.findIndex(v => v <= w.s); if (i < 0) { i = e.length; e.push(0); } e[i] = w.e; }); return e.length; })();
-    const nB = visFloors().reduce((n, f) => n + R.BY[f.name].lanes.length, 0) + nUn0;
+    // 全体：カードのないバースは細く（EMPR 倍）して、使っているバースを広く見せる
+    EMPR = allNar() ? 0.12 : 0.35;
+    const nE = isAllOnly() ? visFloors().reduce((n, f) => n + R.BY[f.name].lanes.filter((ln, j) => !usedLane(R, f.name, j)).length, 0) : 0;
+    const nB = visFloors().reduce((n, f) => n + R.BY[f.name].lanes.length, 0) + nUn0 - nE + nE * EMPR;
     const fixed = DM.TIMEW + DM.TOTW + lmW() + (isHaichi() ? visFloors().length * NMW : 0);
     const w = Math.floor((availW - 6 - fixed) / nB);
     DM.COLW = Math.max(DM.MINW, Math.min(DM.MAXW, w));
@@ -1538,7 +1565,13 @@ function dmCols(R, availW) {
     const B = R.BY[fl.name]; const g = { k: "fl", f: fl.name, fi, x };
     if (isHaichi()) { cols.push({ k: "nm", f: fl.name, fi, x, w: NMW }); x += NMW; }   // 配置モード：フロアの左に配置の名前
     const first = cols.length;
-    B.lanes.forEach((ln, j) => { cols.push({ k: j < B.nBays ? "bay" : "ex", f: fl.name, fi, b: j < B.nBays ? ln : "", label: ln, rsv: B.rsv.has(ln), x, w: DM.COLW }); x += DM.COLW; });
+    B.lanes.forEach((ln, j) => {
+      const emp = isAllOnly() && !usedLane(R, fl.name, j);
+      const cw = emp ? Math.max(allNar() ? 3 : 8, Math.round(DM.COLW * EMPR)) : DM.COLW;
+      cols.push({ k: j < B.nBays ? "bay" : "ex", f: fl.name, fi, b: j < B.nBays ? ln : "", label: ln, rsv: B.rsv.has(ln), emp, x, w: cw }); x += cw;
+    });
+    const GMIN = allNar() ? 40 : 90;
+    if (isAllOnly() && x - g.x < GMIN && cols.length > first) { const lc = cols[cols.length - 1]; lc.w += g.x + GMIN - x; x = g.x + GMIN; }   // 見出し（フロア名・台数）が読める幅は残す
     g.first = first; g.w = x - g.x; groups.push(g);
   });
   return { cols, groups, unPos, W: x };
@@ -1591,10 +1624,12 @@ function dmCard(a, x, w, bp, R) {
   const tip = `${a.id}\n${a.carrier}\n${hmm(win.s)}〜${hmm(win.e)}${moved ? `（予約 ${hmm(start0(a))}〜）` : ""}\n${a.units == null ? "Units -" : fmt(a.units) + " Units"}${a.pallets != null ? " / " + fmt(a.pallets) + "P" : ""}${a.cartons != null ? " / " + fmt(a.cartons) + "C" : ""}${c.b ? `\nバース ${c.b}` : ""}`;
   if (isAll()) {   // 全体：30分＝丸、長い便は縦に長い丸。色はその時間の処理能力（緑・黄・赤）。詳細はカーソルを合わせて出す
     const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? lvOf(cl) : "none";
-    const d = Math.max(8, Math.min(Math.round(w * 0.72), DM.ROW * 2 - 2));   // 丸の直径＝30分の高さ。列が細いときは列の7割の幅
+    const d = Math.max(8, Math.min(allNar() ? w - 2 : Math.round(w * 0.72), DM.ROW * 2 - 2));   // 丸の直径＝30分の高さ。列が細いときは列の7割の幅
     const hgt = Math.max(d, y1 - y0 - 2);
+    const ku = a.units == null ? "" : a.units >= 1000 ? (a.units / 1000).toFixed(a.units >= 10000 ? 0 : 1) + "k" : String(a.units);
+    const lbl = d >= (allNar() ? 14 : 18) ? `<span class="pl" style="font-size:${Math.max(allNar() ? 7 : 6, Math.min(11, Math.round(d * 0.3)))}px">${esc(a.code || String(a.cname || "").slice(0, 2))}${d >= 24 && ku ? `<br>${ku}` : ""}</span>` : "";
     return `<div class="dmc dpill lv-${lvc}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}${fixed ? " fx" : ""}" data-k="${esc(a.key)}"
-      style="left:${x + (w - d) / 2}px;top:${y0 + 1}px;width:${d}px;height:${hgt}px;border-radius:${d / 2}px"></div>`;
+      style="left:${x + (w - d) / 2}px;top:${y0 + 1}px;width:${d}px;height:${hgt}px;border-radius:${d / 2}px;--d:${d}px">${lbl}</div>`;
   }
   if (dmStyle() === "dm") {
     const mk = (fixed ? `<i class="mk fix" title="手動でバースを固定">固</i>` : "")
@@ -1628,7 +1663,7 @@ function dmHTML(R, availW) {
     const t = R.F[g.f].tot, fr = floorRule(g.f);
     const tip = `着車 ${t.n}台 / ${fmt(t.u)}U\nIN HC ${t.hc}名 / LH ${fmt1(t.lh)}\n能力 ${fmt(t.cap)}U / 最終持越 ${fmt(t.end)}U` + rsTip(t);
     if (isAll()) {
-      hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;height:${DM.HEAD1}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}"><div class="gn">${esc(g.f)} <small>${t.n}台 ${fmt(t.u)}U ・TP ${fmt(Math.round(t.cap))}</small></div></div>`;
+      hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;height:${DM.HEAD1}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}"><div class="gn">${esc(g.f)} <small>${allNar() ? `${t.n}台` : `${t.n}台 ${fmt(t.u)}U ・TP ${fmt(Math.round(t.cap))}`}</small></div></div>`;
       return;
     }
     hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}">
@@ -1644,7 +1679,7 @@ function dmHTML(R, availW) {
     // 全体：605A → 05A、列が細いときは 5A（4182 → 82）。不足の列は「不1」
     let lab = c.label;
     if (isAll()) { lab = c.k === "ex" ? "不" + String(c.label).replace(/\D/g, "") : String(c.label).replace(/^\d/, ""); lab = c.k === "ex" ? lab : c.label; }   // バース名は省略しない（カーソルを合わせると大きく出す）
-    hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;height:${DM.HEAD2}px;line-height:${DM.HEAD2 - 1}px;--fc:${floorColor(c.fi)}" data-f="${esc(c.f)}" data-b="${esc(c.b || "")}" data-x="${c.x}"${isAll() ? "" : ` title="${esc(c.label)}"`}><span>${esc(lab)}</span>${c.rsv && !isAll() ? "<small>専用</small>" : ""}</div>`;
+    hd += `<div class="b${c.k === "ex" ? " ex" : ""}${c.rsv ? " rsv" : ""}${c.emp ? " emp" : ""}" style="left:${c.x}px;width:${c.w}px;top:${DM.HEAD1}px;height:${DM.HEAD2}px;line-height:${DM.HEAD2 - 1}px;--fc:${floorColor(c.fi)}" data-f="${esc(c.f)}" data-b="${esc(c.b || "")}" data-x="${c.x}"${isAll() ? "" : ` title="${esc(c.label)}"`}><span>${esc(lab)}</span>${c.rsv && !isAll() ? "<small>専用</small>" : ""}</div>`;
   });
   // --- 左の時刻・時間ごとの合計 ---
   let tl = "";
@@ -1694,7 +1729,7 @@ function dmHTML(R, availW) {
     const g = L.groups.find(x => x.k === "fl" && x.f === c.f); if (!g) return; const col = L.cols[g.first + bp.lane]; if (!col) return;
     cd += dmCard(a, col.x, col.w, bp, R);
   });
-  return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}${isAll() ? " dmall" : ""}" style="width:${LW + L.W}px">
+  return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}${isAll() ? " dmall" : ""}${allNar() ? " anar" : ""}" style="width:${LW + L.W}px">
     <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px;position:relative">台<br>U<button class="lmtg" onclick="toggleLm()" title="${CFG.lmHide ? "負荷の一覧を出す" : "負荷の一覧を隠す"}">${CFG.lmHide ? "＋" : "−"}</button></span>${CFG.lmHide ? "" : lmFloors().map(f => { const i = floorIdx(f.name); return `<span class="lmh${(CFG.hideF || []).includes(f.name) ? " hid" : ""}" style="width:${DM.LMW}px;--fc:${floorColor(i)}" title="${esc(f.name)}の時間ごとの負荷（前時間の持越＋着車 ÷ 能力）。カードをここへ落とすと${esc(f.name)}の空いているバースへ">${esc(f.name)}</span>`; }).join("")}</div>
       <div class="area" style="width:${L.W}px">${hd}</div></div>
     <div class="dmb"><div class="tcol" style="width:${LW}px;height:${BH}px;--tw:${DM.TIMEW}px">${tl}</div>
