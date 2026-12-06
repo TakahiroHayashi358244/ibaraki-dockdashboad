@@ -716,7 +716,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-更新ボタン再修正）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-更新ボタン再修正</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-DM枠線なし）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-DM枠線なし</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1772,8 +1772,8 @@ function dmCard(a, x, w, bp, R) {
       + (ng ? `<i class="mk ng" title="${misuse ? "専用バースに対象外の便" : "ルール外"}">${misuse ? "専" : "外"}</i>` : "")
       + (over ? `<i class="mk ng" title="${bp.why === "lim" ? "同時着車の上限を超えています" : "バースが足りません"}">不足</i>` : "")
       + (moved ? `<i class="mk mv rst" data-rst="${esc(a.key)}" title="時刻変更（予約 ${hmm(start0(a))}）。クリックで予約時刻に戻す">↺</i>` : "");
-    const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? lvOf(cl) : "";
-    return `<div class="dmc dmx ${dmState(a)}${lvc && lvc !== "ok" ? " lv-" + lvc : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
+    // ドックマスター表示では、負荷（LH不足など）の枠線は出さない（ドックマスターと同じ見た目）
+    return `<div class="dmc dmx ${dmState(a)}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
       style="left:${x + 1}px;top:${y0 + 1}px;width:${w - 2}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(tip)}">
       <div class="x1"><b>${esc(a.id)}</b>${mk ? `<span class="mks">${mk}</span>` : ""}</div>
       <div class="x2">${esc(a.code)}${a.code ? " " : ""}${esc(a.cname)}</div>
