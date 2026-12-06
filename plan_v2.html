@@ -440,6 +440,19 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmc.dpill.mvd::after{top:auto;bottom:2px;margin-top:0;width:4px;height:4px;margin-left:-2px;}
 .dmall .dmh .b.emp{color:rgba(255,255,255,.45);}
 .mfl[hidden]{display:none!important;}
+.dmh .g.hcf{cursor:pointer;}
+.dmh .g .hcn{display:inline-block;margin-top:4px;font-size:10px;font-weight:800;color:#fff;background:var(--fc);border-radius:6px;padding:1px 5px;white-space:nowrap;}
+.hcpop{position:fixed;z-index:1250;width:min(240px,calc(100vw - 8px));max-height:60vh;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 0 0 1px rgba(20,30,40,.2),0 8px 24px rgba(20,30,40,.25);overflow:hidden;cursor:pointer;color:#1f2b38;}
+.hcpop .hp-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 10px;background:var(--fc);color:#fff;font-size:12px;}
+.hcpop .hp-h b{font-size:14px;}
+.hcpop .hp-l{overflow:auto;padding:4px 10px;}
+.hcpop .hp-r{display:flex;align-items:center;gap:6px;font-size:13px;line-height:24px;border-bottom:1px solid #eef1f5;}
+.hcpop .hp-r i{font-style:normal;font-size:10px;font-weight:800;width:16px;height:16px;line-height:16px;text-align:center;border-radius:4px;color:#fff;background:#9aa5b1;flex:none;}
+.hcpop .hp-r i.c-R{background:#1f6f8b;} .hcpop .hp-r i.c-S{background:#2e8b57;}
+.hcpop .hp-r .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hcpop .hp-r .tm{font-size:11px;color:#8796a5;flex:none;}
+.hcpop .hp-e{padding:10px;color:#8796a5;font-size:13px;}
+.hcpop .hp-f{padding:5px 10px;font-size:10.5px;color:#8796a5;text-align:center;border-top:1px solid #eef1f5;}
 .anar .tcol .lm i,.anar .tcol .lm span{display:none!important;}
 .anar .dmh .corner .lmh{font-size:0!important;}
 .anar .dmh .b.emp span{display:none;}
@@ -651,7 +664,7 @@ header .hstats .legend i{width:10px;height:10px;}
     <button class="btn mx" onclick="openSettings()">設定</button>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-全部タブ改善）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-全部タブ改善</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-配置ポップアップ）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-配置ポップアップ</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1403,7 +1416,8 @@ function render() {
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
   NMW = allNar() ? 46 : 64;   // 配置の名前の列：スマホの「全部」では細く
-  if (allNar()) { DM.LMW = 12; CFG.fit = true; }   // スマホの「全部」：負荷の一覧は色だけの細い帯・幅合わせ
+  if (allNar()) { DM.LMW = 12; CFG.fit = true; }
+  if (hcPop()) DM.HEAD1 = 46;   // 見出しに「配置 n名」のボタンを入れる分   // スマホの「全部」：負荷の一覧は色だけの細い帯・幅合わせ
   if (isAll()) {   // 全体：時間の縦の長さも画面の高さに合わせる
     const rows = (R.H.length || 1) * 4;
     DM.ROW = Math.max(8, Math.min(16, Math.floor((wrap.clientHeight - DM.HEAD1 - DM.HEAD2 - 8) / rows)));
@@ -1489,6 +1503,8 @@ let DMC = null;   // 直近の列の並び {cols, a0, a1}
 function dmY(m) { return (m - DMC.a0) / 15 * DM.ROW; }
 // 配置モード：フロアの中で時間が重ならないように段（列）を分ける。各フロアの左に配置の名前の列
 let NMW = 64;
+const hcPop = () => isHaichi() && allNar();   // スマホの「全部」の配置：名前は列に入れず、フロアの見出しを押すとポップアップ
+const hcCol = () => isHaichi() && !hcPop();
 const lmFloors = () => isNarrow() ? visFloors() : S.floors;   // 狭い画面では表示中のフロアの分だけ
 const lmW = () => CFG.lmHide ? 0 : lmFloors().length * DM.LMW;   // 左の負荷の一覧の幅（−で隠せる）
 function toggleLm() { CFG.lmHide = !CFG.lmHide; saveCfg(); render(); }
@@ -1521,6 +1537,32 @@ function hcCols(R, availW) {
   return { cols, groups, unPos, flPos: pos, W: x };
 }
 // 配置の名前の列：そのフロアのINの人（工程・時間）を並べる
+// スマホの「全部」の配置：フロアの見出しの下に、そのフロアの配置（名前）をポップアップ。ポップアップを押すと閉じる
+function showHcPop(f, el) {
+  hideHcPop();
+  const R = LAST; if (!R || !R.F[f]) return;
+  const list = (R.spans || []).filter(p => p.floor === f).sort((a, b) => a.s - b.s || String(a.name).localeCompare(String(b.name), "ja"));
+  const t = R.F[f].tot;
+  const hh = v => { const h = Math.floor(v % 24), m = Math.round((v % 1) * 60); return h + (m ? ":" + String(m).padStart(2, "0") : ""); };
+  const d = document.createElement("div"); d.id = "hcPop"; d.className = "hcpop"; d.setAttribute("role", "dialog");
+  d.style.setProperty("--fc", floorColor(floorIdx(f)));
+  d.innerHTML = `<div class="hp-h"><b>${esc(f)} の配置</b><span>IN ${list.length}名・LH ${fmt1(t.lh)}</span></div>`
+    + (list.length ? `<div class="hp-l">${list.map(p => { const cat = p.cat === "Receive" ? "R" : p.cat === "Stow" ? "S" : ""; return `<div class="hp-r">${cat ? `<i class="c-${cat}">${cat}</i>` : "<i></i>"}<span class="nm">${esc(p.name)}</span><span class="tm">${hh(p.s)}〜${hh(p.e)}</span></div>`; }).join("")}</div>` : `<div class="hp-e">配置なし</div>`)
+    + `<div class="hp-f">タップで閉じる</div>`;
+  document.body.appendChild(d);
+  const r = el.getBoundingClientRect(), W = d.offsetWidth, H = d.offsetHeight;
+  const x = Math.max(4, Math.min(window.innerWidth - W - 4, r.left + r.width / 2 - W / 2));
+  const y = Math.min(r.bottom + 4, window.innerHeight - H - 4);
+  d.style.left = x + "px"; d.style.top = Math.max(4, y) + "px";
+  d.dataset.f = f;
+}
+function hideHcPop() { const d = document.getElementById("hcPop"); if (d) d.remove(); }
+document.addEventListener("scroll", e => { if (e.target && e.target.id === "gridWrap") hideHcPop(); }, true);
+document.addEventListener("click", e => {
+  const p = e.target.closest && e.target.closest("#hcPop"); if (p) { hideHcPop(); return; }
+  const h = e.target.closest && e.target.closest("[data-hcf]");
+  if (h) { const cur = document.getElementById("hcPop"); if (cur && cur.dataset.f === h.dataset.hcf) hideHcPop(); else showHcPop(h.dataset.hcf, h); }
+});
 function hcNames(R, col) {
   const list = (R.spans || []).filter(p => p.floor === col.f).sort((a, b) => a.s - b.s || String(a.name).localeCompare(String(b.name), "ja"));
   const t = R.F[col.f].tot;
@@ -1544,7 +1586,7 @@ function dmCols(R, availW) {
     EMPR = allNar() ? 0.12 : 0.35;
     const nE = isAllOnly() ? visFloors().reduce((n, f) => n + R.BY[f.name].lanes.filter((ln, j) => !usedLane(R, f.name, j)).length, 0) : 0;
     const nB = visFloors().reduce((n, f) => n + R.BY[f.name].lanes.length, 0) + nUn0 - nE + nE * EMPR;
-    const fixed = DM.TIMEW + DM.TOTW + lmW() + (isHaichi() ? visFloors().length * NMW : 0);
+    const fixed = DM.TIMEW + DM.TOTW + lmW() + (hcCol() ? visFloors().length * NMW : 0);
     const w = Math.floor((availW - 6 - fixed) / nB);
     DM.COLW = Math.max(DM.MINW, Math.min(DM.MAXW, w));
     FIT_Z = Math.max(isAll() ? 0.4 : 0.3, Math.min(1, (availW - 6) / (fixed + DM.COLW * nB)));   // 読めなくなるほどは縮めない（それ以上は横スクロール・フロアの絞り込み）
@@ -1565,7 +1607,7 @@ function dmCols(R, availW) {
   S.floors.forEach((fl, fi) => {
     if ((CFG.hideF || []).includes(fl.name)) return;
     const B = R.BY[fl.name]; const g = { k: "fl", f: fl.name, fi, x };
-    if (isHaichi()) { cols.push({ k: "nm", f: fl.name, fi, x, w: NMW }); x += NMW; }   // 配置モード：フロアの左に配置の名前
+    if (hcCol()) { cols.push({ k: "nm", f: fl.name, fi, x, w: NMW }); x += NMW; }   // 配置モード：フロアの左に配置の名前
     const first = cols.length;
     B.lanes.forEach((ln, j) => {
       const emp = isAllOnly() && !usedLane(R, fl.name, j);
@@ -1665,7 +1707,8 @@ function dmHTML(R, availW) {
     const t = R.F[g.f].tot, fr = floorRule(g.f);
     const tip = `着車 ${t.n}台 / ${fmt(t.u)}U\nIN HC ${t.hc}名 / LH ${fmt1(t.lh)}\n能力 ${fmt(t.cap)}U / 最終持越 ${fmt(t.end)}U` + rsTip(t);
     if (isAll()) {
-      hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;height:${DM.HEAD1}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}"><div class="gn">${esc(g.f)} <small>${allNar() ? `${t.n}台` : `${t.n}台 ${fmt(t.u)}U ・TP ${fmt(Math.round(t.cap))}`}</small></div></div>`;
+      const hp = hcPop() ? ` data-hcf="${esc(g.f)}" role="button" tabindex="0"` : "";
+      hd += `<div class="g${fr.use ? "" : " off"}${hp ? " hcf" : ""}" style="left:${g.x}px;width:${g.w}px;height:${DM.HEAD1}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}"${hp}><div class="gn">${esc(g.f)} <small>${allNar() ? `${t.n}台` : `${t.n}台 ${fmt(t.u)}U ・TP ${fmt(Math.round(t.cap))}`}</small></div>${hp ? `<div class="hcn">${(R.spans || []).filter(p => p.floor === g.f).length}名▾</div>` : ""}</div>`;
       return;
     }
     hd += `<div class="g${fr.use ? "" : " off"}" style="left:${g.x}px;width:${g.w}px;--fc:${floorColor(g.fi)}" title="${esc(tip)}">
