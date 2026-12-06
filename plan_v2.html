@@ -341,6 +341,9 @@ header .zoom-ctl .zval{min-width:40px;font-size:11.5px;}
 .dmprev{position:absolute;z-index:5;border:1px dashed var(--accent);background:rgba(31,111,139,.12);border-radius:6px;pointer-events:none;font-size:11px;font-weight:800;color:var(--accent2);padding:2px 5px;white-space:nowrap;overflow:visible;}
 body.dragmode .dmc:not(.ghost){pointer-events:none;}
 .test-bar{display:flex;align-items:center;gap:12px;background:#6a1b9a;color:#fff;font-size:12.5px;font-weight:700;padding:5px 16px;}
+.test-bar .tb-upd{margin-left:auto;}
+.test-bar .tb-upd + .btn{margin-left:0;}
+.test-bar .tb-upd.new{background:#ffd54f;border-color:#ffd54f;color:#3d2d00;}
 .test-bar .btn{padding:3px 10px;font-size:11.5px;}
 
 /* ===== テスト版：画面半分でも使えるように・ドックマスターの色 ===== */
@@ -643,6 +646,8 @@ header .hstats .legend i{width:10px;height:10px;}
   header .hstats .legend > span{white-space:nowrap;}   /* 計画日は上段の日付と同じなので出さない */
   .test-bar{padding:3px 8px;font-size:11.5px;gap:8px;justify-content:space-between;}
   .tb-long{display:none;} .tb-short{display:inline;}
+  .tb-short{white-space:nowrap;}
+  .test-bar:has(.tb-upd:not([hidden])) .tb-short small{display:none;}   /* 「最新版に更新」があるときは版の名前を省く */
   /* フロアのタブ：横スクロールせず1行に収める（フロア名の下に台数） */
   .mfl{display:flex;gap:4px;padding:5px 6px;background:#fff;border-bottom:1px solid var(--line);}
   .mfl button{flex:1 1 0;min-width:0;min-height:40px;padding:2px 0;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:14px;font-weight:800;line-height:1.1;color:var(--fc,var(--ink));cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;}
@@ -701,7 +706,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-丸の文字なし）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-丸の文字なし</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-最新版ボタン）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-最新版ボタン</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -914,6 +919,28 @@ function setShift(v) { CFG.shift = v === "夜勤" ? "夜勤" : "日勤"; saveCfg
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m])); }
 function fmt(n) { return Math.round(n || 0).toLocaleString("ja-JP"); }
 function fmt1(n) { return (Math.round((n || 0) * 10) / 10).toFixed(1); }
+/* テスト用URL（raw.githack の版を固定したURL）で開いているとき：テスト用ブランチの最新版に、同じタブのまま切り替える */
+const TB_REPO = "TakahiroHayashi358244/ibaraki-dockdashboad", TB_BRANCH = "claude/plan-v2-mobile";
+const tbSha = () => { const m = location.pathname.match(/^\/[^/]+\/[^/]+\/([0-9a-f]{40})\//); return m ? m[1] : ""; };
+async function latestSha() {
+  const r = await fetch(`https://api.github.com/repos/${TB_REPO}/commits/${encodeURIComponent(TB_BRANCH)}`, { headers: { Accept: "application/vnd.github.sha" }, cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return (await r.text()).trim();
+}
+async function gotoLatest() {
+  const b = document.getElementById("tbUpd"); if (b) b.disabled = true;
+  try {
+    const sha = await latestSha();
+    if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("sha");
+    if (sha === tbSha()) { toast("最新版です"); return; }
+    location.replace(`https://raw.githack.com/${TB_REPO}/${sha}${location.pathname.replace(/^\/[^/]+\/[^/]+\/[^/]+/, "")}${location.search}`);
+  } catch (e) { toast("最新版を確認できませんでした。少し待ってからもう一度押してください"); }
+  finally { if (b) b.disabled = false; }
+}
+if (/githack\.com$/.test(location.hostname) && tbSha()) {
+  const b = document.getElementById("tbUpd"); if (b) b.hidden = false;
+  latestSha().then(sha => { if (b && /^[0-9a-f]{40}$/.test(sha) && sha !== tbSha()) { b.classList.add("new"); b.textContent = "新しい版あり・更新"; } }).catch(() => {});
+}
 let tt; function toast(m) { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2600); }
 function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function dateLabel(key) { if (!key) return ""; const [y, m, d] = key.split("-").map(Number); const dt = new Date(y, m - 1, d); return `${y}/${m}/${d}(${WD[dt.getDay()]})`; }
