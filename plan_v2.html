@@ -716,7 +716,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-確認ページ自動最新）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-確認ページ自動最新</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-詳細が消えない）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-詳細が消えない</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -2256,7 +2256,7 @@ function togglePin(key) {
     S.plan.assign[key] = Object.assign({}, cur || { f: c.f, h: c.h }, { b: bay, bm: true, m: true });
     toast(`${bay} に固定しました（固定中は動かせません）`);
   }
-  render(); savePlan(); showPop(key);
+  render(); savePlan(); showPop(key, true);
 }
 // 元位置：手で動かす前の位置に戻す（固定中は戻さない）
 function restorePos(key) {
@@ -2267,17 +2267,19 @@ function restorePos(key) {
   const o = Object.assign({}, cur.o);
   if (o.f || o.t != null) S.plan.assign[key] = o; else delete S.plan.assign[key];
   toast(o.f ? `元の位置（${o.f}${o.b ? " " + o.b : ""}）に戻しました` : "元の位置（未割当）に戻しました");
-  render(); savePlan(); showPop(key);
+  render(); savePlan(); showPop(key, true);
 }
 // カードの詳細を、そのカードの横に出す
-let popT = null;
-function showPop(key) {
+// sticky＝押して開いた（外を押すまで出しておく）。マウスを乗せて開いたものは、離れると閉じる
+let popT = null, popSc = null;   // popSc＝詳細を出したときの表のスクロール位置
+function showPop(key, sticky) {
   const p = document.getElementById("dmPop"); if (!p) return;
   const a = S.appts.find(x => x.key === key); if (!a) return popHide();
   const el = [...document.querySelectorAll(".dmc[data-k]")].find(x => x.dataset.k === key && !x.classList.contains("ghost"));
   if (!el) return popHide();
   clearTimeout(popT);
-  p.innerHTML = popHTML(a); p.hidden = false; p.dataset.k = key;
+  p.innerHTML = popHTML(a); p.hidden = false; p.dataset.k = key; p.dataset.sticky = sticky ? "1" : "";
+  const gw = document.getElementById("gridWrap"); popSc = gw ? [gw.scrollLeft, gw.scrollTop] : null;
   const r = el.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
   let x = r.right + 8, y = r.top - 4;
   if (x + pw > innerWidth - 6) x = r.left - pw - 8;
@@ -2296,11 +2298,16 @@ document.addEventListener("click", e => {
 });
 // 詳細の外を押したら閉じる／表をスクロールしたら閉じる
 document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc")) popHide(); }, true);
-document.getElementById("gridWrap").addEventListener("scroll", () => popHide(), { passive: true });
+// 描き直しでスクロール位置が一瞬戻されたときや、指のわずかなぶれでは閉じない（実際にスクロールしたときだけ閉じる）
+document.getElementById("gridWrap").addEventListener("scroll", e => {
+  const w = e.currentTarget;
+  if (drag || !popSc || Math.abs(w.scrollLeft - popSc[0]) > 12 || Math.abs(w.scrollTop - popSc[1]) > 12) popHide();
+}, { passive: true });
 function popHide() { const p = document.getElementById("dmPop"); if (p) p.hidden = true; }
 document.addEventListener("mouseover", e => {
   const p = document.getElementById("dmPop"); if (!p) return;
   if (e.target.closest && e.target.closest(".dmpop")) { clearTimeout(popT); return; }   // 詳細の上（ボタンを押しに来た）は閉じない
+  if (!p.hidden && p.dataset.sticky === "1") return;   // 押して開いた詳細は、マウスが離れても閉じない（外を押すと閉じる）
   const el = e.target.closest && e.target.closest(".dmc.dpill");
   if (!el || drag) { if (!el && !p.hidden) { clearTimeout(popT); popT = setTimeout(popHide, 250); } return; }
   if (p.hidden || p.dataset.k !== el.dataset.k) showPop(el.dataset.k); else clearTimeout(popT);
@@ -2438,8 +2445,12 @@ function endDrag() {
 }
 document.addEventListener("pointerup", e => {
   if (!drag) return;
+  const pp = document.getElementById("dmPop"), open = pp && !pp.hidden && pp.dataset.k === drag.key;   // 押す前に詳細が出ていたか
   const d = endDrag();
-  if (!d.started) { S.sel = S.sel === d.key ? null : d.key; render(); if (S.sel) showPop(d.key); return; }
+  if (!d.started) {
+    // 選んでいるカードをもう一度押すと選択を外す。ただし詳細が閉じていた（スクロールで閉じた等）ときは、もう一度開く
+    S.sel = S.sel === d.key && open ? null : d.key; render(); if (S.sel) showPop(d.key, true); else popHide(); return;
+  }
   const t = dmTarget(e, d); if (!t) return;
   const c = cellOf(t.a), w = winOf(t.a);
   const tNew = CFG.dragMode === "time" && t.s !== w.s ? t.s : undefined;
