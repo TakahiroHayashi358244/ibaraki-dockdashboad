@@ -27,6 +27,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-app
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;}
 select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;}
 .sp{flex:1;}
+.ver{font-size:11.5px;color:var(--sub);white-space:nowrap;}
+.ver b{color:var(--ink);font-family:ui-monospace,Menlo,Consolas,monospace;}
+.ver.ng{color:#c62828;}
 .note{color:var(--sub);font-size:11.5px;}
 .stage{display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px;padding:22px;}
 .dev{display:flex;flex-direction:column;gap:6px;}
@@ -56,8 +59,8 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
   <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横向き</button>
   <label>大きさ <select id="zoom"><option value="fit">画面に合わせる</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
   <span class="sp"></span>
-  <button class="btn" id="reload" type="button" title="すべての枠を読み込み直す">全部再読込</button>
-  <button class="btn pri" id="latest" type="button" hidden>最新版に更新</button>
+  <span class="ver" id="ver"></span>
+  <button class="btn pri" id="reload" type="button" title="最新版を調べて、すべての枠を最新版で読み込み直す">最新版で全部再読込</button>
   <span class="note">枠ごとに別々のページです（操作は本物と同じく保存されます）。PCの大きさは Chrome を最大化したときの目安</span>
 </div>
 <div class="stage" id="stage"></div>
@@ -113,7 +116,7 @@ function render() {
     const rot = st.rot && !isPC(), w = rot ? d.h : d.w, h = rot ? d.w : d.h;
     return `<div class="dev"><div class="lbl">${isPC() ? `画面 ${esc(d.n)}（${esc(d.d)}）` : esc(d.n)} <span>${isPC() ? "ページ " : ""}${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%で表示` : ""}</span><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
       <div class="frame${d.tab ? " tab" : ""}${isPC() ? " win" : ""}">${isPC() ? `<div class="tbar"><span class="tab">${esc(st.url)}</span><span class="ctl">–□×</span></div>` : ""}<div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
-        <iframe data-k="${d.k}" src="${esc(st.url)}" style="width:${w}px;height:${h}px;transform:scale(${z})" title="${esc(d.n)}"></iframe></div></div></div>`;
+        <iframe data-k="${d.k}" src="${esc(frameSrc())}" style="width:${w}px;height:${h}px;transform:scale(${z})" title="${esc(d.n)}"></iframe></div></div></div>`;
   }).join("");
 }
 $("devs").addEventListener("click", e => {
@@ -127,7 +130,7 @@ $("mode").addEventListener("click", e => { const b = e.target.closest("[data-m]"
 $("rot").onclick = () => { st.rot = !st.rot; save(); renderChips(); render(); };
 $("zoom").onchange = e => { st.zoom = e.target.value; save(); render(); };
 $("url").onchange = e => { st.url = e.target.value.trim() || "plan_v2.html"; save(); render(); };
-$("reload").onclick = () => render();
+$("reload").onclick = () => refresh();
 $("stage").addEventListener("click", e => {
   const b = e.target.closest("[data-re]"); if (!b) return;
   const f = document.querySelector(`iframe[data-k="${b.dataset.re}"]`); if (f) f.src = f.src;
@@ -146,7 +149,7 @@ async function latestSha() {
     if (r.ok) { const j = await r.json(); const s = j && j.commit && j.commit.sha; if (/^[0-9a-f]{40}$/.test(s || "")) { LATEST_SRC = "GitHub"; return s; } }
     last = "API " + r.status;
   } catch (e) { last = "API 通信"; }
-  for (const [u, nm] of [[`https://raw.githubusercontent.com/${REPO}/${BRANCH}/latest.json`, "latest.json"], [`https://raw.githack.com/${REPO}/${BRANCH}/latest.json`, "latest.json(githack)"]]) {
+  for (const [u, nm] of [[`https://raw.githubusercontent.com/${REPO}/${BRANCH}/latest.json`, "latest.json"]]) {
     try {
       const r = await fetch(`${u}?t=${Date.now()}`, { cache: "no-store" });
       if (!r.ok) { last += ` / ${nm} ${r.status}`; continue; }
@@ -155,20 +158,25 @@ async function latestSha() {
   }
   throw new Error(last);
 }
-if (/githack\.com$/.test(location.hostname) && curSha()) {
-  const b = $("latest"); b.hidden = false;
-  b.onclick = async () => {
-    b.disabled = true;
-    try {
-      const sha = await latestSha();
-      if (sha === curSha()) { render(); b.textContent = `最新版です（${sha.slice(0, 7)}・${LATEST_SRC}）`; setTimeout(() => { b.textContent = "最新版に更新"; b.classList.remove("new"); }, 3000); }
-      else location.replace(`https://raw.githack.com/${REPO}/${sha}${location.pathname.replace(/^\/[^/]+\/[^/]+\/[^/]+/, "")}${location.search}`);
-    } catch (e) { b.textContent = `確認できませんでした（${e.message}）`; setTimeout(() => b.textContent = "最新版に更新", 3000); }
-    finally { b.disabled = false; }
-  };
-  latestSha().then(sha => { if (sha !== curSha()) { b.classList.add("new"); b.textContent = "新しい版あり・更新"; } }).catch(() => {});
+/* 枠の中は、いつもテスト用ブランチの最新版を読み込む（確認ページを開き直さなくてよい）
+   「最新版で全部再読込」を押すたびに最新版を調べ直す。調べられないときはこの確認ページと同じ版を出す */
+const onGithack = /githack\.com$/.test(location.hostname) && !!curSha();
+let LIVE = "";   // 枠に読み込む版（コミット）
+const frameSrc = () => (onGithack && LIVE && !/^[a-z]+:\/\//i.test(st.url)) ? `https://raw.githack.com/${REPO}/${LIVE}/${st.url.replace(/^\.?\//, "")}` : st.url;
+async function refresh() {
+  const v = $("ver"), b = $("reload");
+  if (!onGithack) { render(); return; }
+  b.disabled = true; v.className = "ver"; v.textContent = "最新版を確認中…";
+  try {
+    LIVE = await latestSha();
+    const t = new Date(); v.innerHTML = `表示中の版 <b>${LIVE.slice(0, 7)}</b>（${esc(LATEST_SRC)}で確認・${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}）`;
+  } catch (e) {
+    LIVE = LIVE || curSha();
+    v.className = "ver ng"; v.innerHTML = `最新版を確認できませんでした（${esc(e.message)}）・<b>${LIVE.slice(0, 7)}</b> を表示`;
+  }
+  b.disabled = false; render();
 }
-renderChips(); render();
+renderChips(); refresh();
 </script>
 </body>
 </html>
