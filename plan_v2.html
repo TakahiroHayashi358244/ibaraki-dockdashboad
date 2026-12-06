@@ -443,7 +443,8 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmc.fx{cursor:not-allowed;}
 .dmc.dpill.ghost{transform:none;box-shadow:0 0 0 1px rgba(0,0,0,.35);}
 .dmpop{position:fixed;z-index:1200;width:210px;font-size:11.5px;background:#fff;border-radius:10px;box-shadow:0 0 0 1px rgba(20,30,40,.25);color:#1f2b38;overflow:hidden;pointer-events:auto;}
-.dmpop .pp-b{display:flex;padding:0 10px 10px;}
+.dmpop .pp-b{display:flex;gap:6px;padding:0 10px 10px;}
+.dmpop .pp-b button:disabled{opacity:.4;cursor:default;}
 .dmpop .pp-b button{flex:1;min-height:36px;border-radius:8px;border:1px solid #1f2b38;background:#fff;color:#1f2b38;font:inherit;font-size:13px;font-weight:800;cursor:pointer;}
 .dmpop .pp-b button.on{background:#1f2b38;color:#fff;}
 .dmpop .pp-b button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
@@ -1832,21 +1833,25 @@ function renderStats(R) {
 }
 
 /* ============ 割当操作 ============ */
-// bay: ""／undefined=自動（ルールに従う空きバース） / "605A"等=そのバースに固定
+// bay: ""／undefined=自動（ルールに従う空きバース） / "605A"等=そのバースへ（動かしただけでは固定しない。固定は詳細の「バース固定」ボタンで）
 // t: undefined=今の時刻のまま / null=予約時刻に戻す / 数値=その時刻（0:00からの分）に動かす
+// 手で動かす前の位置を o に控えておき、詳細の「元位置」ボタンで戻せるようにする（最初に動かす前の位置を残す）
+const posKey = v => v && v.f ? [v.f, v.b || "", v.t == null ? "" : v.t].join("|") : "";
 function setAssign(key, f, bay, t) {
   const a = S.appts.find(x => x.key === key); if (!a) return;
   pushUndo();
   const cur = S.plan.assign[key] || {};
+  const orig = cur.o !== undefined ? cur.o : (() => { const o = Object.assign({}, cur); delete o.o; delete o.bm; return o; })();
   let tt = t === undefined ? (cur.t != null ? +cur.t : null) : t;
   if (tt != null && tt === start0(a)) tt = null;
   const h = tt != null ? Math.floor(tt / 60) : a.h0;
   let v;
   if (!f) v = { f: null, h };
-  else if (bay) v = { f, h, b: bay, bm: true, m: true };
+  else if (bay) v = { f, h, b: bay, m: true };
   else { const b = bayFor(a, f); v = Object.assign({ f, h }, b ? { b } : {}, { m: true }); }   // m = 手で動かした（ルール外の表示をしない）
   if (tt != null) v.t = tt;
-  if (!f && tt == null) delete S.plan.assign[key]; else S.plan.assign[key] = v;
+  if (posKey(v) !== posKey(orig)) v.o = orig;   // 元の位置と同じところへ戻したときは控えを消す
+  if (!v.f && tt == null && !v.o) delete S.plan.assign[key]; else S.plan.assign[key] = v;
   S.sel = null;
   render(); savePlan();
 }
@@ -2055,7 +2060,12 @@ function popHTML(a) {
     ${cl ? `<div class="pp-l ${lv}">${esc(c.f)} ${hl(c.h)} の負荷 <b>${lmPct(cl) || "0%"}</b>（能力 ${fmt(cl.cap)}U・残 ${fmt(cl.backlog)}U）</div>` : ""}
     ${tags.length ? `<div class="pp-tg">${tags.map(t => `<i>${esc(t)}</i>`).join("")}</div>` : ""}
     ${c.t != null && !fixed ? `<div class="pp-n">ダブルクリックで予約時刻に戻す</div>` : ""}
-    ${c.f && ((bp && bp.bay) || c.b) ? `<div class="pp-b"><button type="button" data-pin="${esc(a.key)}" class="${fixed ? "on" : ""}">${fixed ? "固定解除" : "バース固定"}</button></div>` : ""}`;
+    ${(() => {
+      const o = S.plan.assign[a.key] && S.plan.assign[a.key].o;
+      const back = o !== undefined ? `<button type="button" data-back="${esc(a.key)}"${fixed ? " disabled" : ""} title="${esc(o && o.f ? `動かす前の位置：${o.f}${o.b ? " " + o.b : ""}` : "動かす前は未割当")}">元位置</button>` : "";
+      const pin = c.f && ((bp && bp.bay) || c.b) ? `<button type="button" data-pin="${esc(a.key)}" class="${fixed ? "on" : ""}">${fixed ? "固定解除" : "バース固定"}</button>` : "";
+      return back || pin ? `<div class="pp-b">${back}${pin}</div>` : "";
+    })()}`;
 }
 /* ---- バース固定：今のバースに固定する／解除する。固定したカードはドラッグで動かせない ---- */
 const isPinned = a => { const x = a && S.plan.assign[a.key]; return !!(x && x.f && x.bm); };
@@ -2064,10 +2074,9 @@ function togglePin(key) {
   const cur = S.plan.assign[key]; const c = cellOf(a); if (!c.f) return;
   pushUndo();
   if (isPinned(a)) {
-    const v = Object.assign({}, cur); delete v.bm;
-    const b = bayFor(a, c.f); if (b) v.b = b; else delete v.b;   // 解除したらバースは自動（ルールの指定があればそれ）
+    const v = Object.assign({}, cur); delete v.bm;   // 解除しても位置はそのまま
     S.plan.assign[key] = v;
-    toast("バースの固定を解除しました");
+    toast("バースの固定を解除しました（位置はそのまま）");
   } else {
     const bp = LAST && LAST.BY[c.f] && LAST.BY[c.f].pos[key];
     const bay = (bp && bp.bay) || c.b;
@@ -2075,6 +2084,17 @@ function togglePin(key) {
     S.plan.assign[key] = Object.assign({}, cur || { f: c.f, h: c.h }, { b: bay, bm: true, m: true });
     toast(`${bay} に固定しました（固定中は動かせません）`);
   }
+  render(); savePlan(); showPop(key);
+}
+// 元位置：手で動かす前の位置に戻す（固定中は戻さない）
+function restorePos(key) {
+  const a = S.appts.find(x => x.key === key); const cur = S.plan.assign[key];
+  if (!a || !cur || cur.o === undefined) return;
+  if (isPinned(a)) { toast("バース固定中は戻せません。先に「固定解除」してください"); return; }
+  pushUndo();
+  const o = Object.assign({}, cur.o);
+  if (o.f || o.t != null) S.plan.assign[key] = o; else delete S.plan.assign[key];
+  toast(o.f ? `元の位置（${o.f}${o.b ? " " + o.b : ""}）に戻しました` : "元の位置（未割当）に戻しました");
   render(); savePlan(); showPop(key);
 }
 // カードの詳細を、そのカードの横に出す
@@ -2097,8 +2117,10 @@ function showPop(key) {
   p.style.left = Math.max(6, x) + "px"; p.style.top = Math.max(6, y) + "px";
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest && e.target.closest("[data-pin]"); if (!b) return;
-  e.preventDefault(); e.stopPropagation(); togglePin(b.dataset.pin);
+  const b = e.target.closest && e.target.closest("[data-pin]");
+  if (b) { e.preventDefault(); e.stopPropagation(); togglePin(b.dataset.pin); return; }
+  const r = e.target.closest && e.target.closest("[data-back]");
+  if (r) { e.preventDefault(); e.stopPropagation(); restorePos(r.dataset.back); }
 });
 // 詳細の外を押したら閉じる／表をスクロールしたら閉じる
 document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc")) popHide(); }, true);
@@ -2256,7 +2278,7 @@ document.addEventListener("pointerup", e => {
   const B = c.f && LAST && LAST.BY[c.f] && LAST.BY[c.f].pos[t.a.key];
   const sameCol = f === c.f && (t.col.k !== "bay" || (B && B.bay === bay));
   if (sameCol && tNew === undefined) return;
-  setAssign(t.a.key, f, sameCol && !(c.b && S.plan.assign[t.a.key] && S.plan.assign[t.a.key].bm) ? "" : bay, tNew);
+  setAssign(t.a.key, f, sameCol ? ((S.plan.assign[t.a.key] && S.plan.assign[t.a.key].b) || "") : bay, tNew);
 });
 document.addEventListener("pointercancel", () => { endDrag(); });
 document.addEventListener("keydown", e => {
