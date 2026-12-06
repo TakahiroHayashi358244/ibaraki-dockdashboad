@@ -544,19 +544,30 @@ header .hstats .legend i{width:10px;height:10px;}
 #dmArea .spare{position:absolute;background:rgba(52,194,127,.12);pointer-events:none;}
 
 /* ===== スマホ・タブレット・横向きのスマホ（画面が狭い／低いとき） =====
-   上部はよく使うものだけ出し、残りは「メニュー」の中へ。表はフロアを1つずつ切り替えて、読める大きさで見る */
+   上段は「着車プラン・計画日・当日／翌日・メニュー」だけ。それ以外（配置の日付・保存の状態・表示の切り替え・集計・各ボタン）は
+   「メニュー」を押すと出る。表はフロアのタブで1フロアずつ、読める大きさで見る */
 .mmenu,.mfl,.tb-short{display:none;}
 @media (max-width:900px),(max-height:500px){
-  header{gap:6px!important;padding:6px 8px!important;}
-  header .mx{display:none!important;}
-  body.mopen header .mx{display:inline-flex!important;}
-  .mmenu{display:inline-flex;}
+  header{gap:5px!important;padding:6px 8px!important;align-items:center;}
+  header > *{order:2;}
+  header h1,header .fld-date,header .dday{order:0;flex:none;}
+  header h1{font-size:14px;margin-right:0;}
+  header .fl-lbl{display:none;}
+  header .fld-date input{font-size:13px;padding:4px 5px;max-width:104px;}
+  header .dday button{padding:4px 6px!important;font-size:12.5px!important;}
+  .mmenu{display:inline-flex;order:1!important;margin-left:auto;flex:none;font-size:12px!important;padding:4px 7px!important;}
+  header .sp{display:none;}
+  header .mx,header #hcSrc,header #saveSt,header #dmView,header .hstats{display:none!important;}
+  body.mopen header .mx,body.mopen header #hcSrc,body.mopen header #saveSt,body.mopen header #dmView{display:inline-flex!important;}
+  body.mopen header .hstats{display:flex!important;}
   body.mopen .mmenu{background:var(--accent);border-color:var(--accent);color:#fff;}
-  header .hstats{order:20;flex-wrap:nowrap!important;overflow-x:auto;width:100%;scrollbar-width:none;}
+  header .hstats{flex-wrap:nowrap!important;overflow-x:auto;width:100%;scrollbar-width:none;}
   header .hstats::-webkit-scrollbar{display:none;}
   header .hstats .stat{flex:none;}
-  header .hstats .legend{display:none;}
-  body.mopen header .hstats .legend{display:flex;flex:none;}
+  header .hstats .st-date{display:none;}
+  header .hstats{align-items:center;}
+  header .hstats .legend{flex:none;white-space:nowrap;}
+  header .hstats .legend > span{white-space:nowrap;}   /* 計画日は上段の日付と同じなので出さない */
   .test-bar{padding:3px 8px;font-size:11.5px;gap:8px;}
   .tb-long{display:none;} .tb-short{display:inline;}
   .mfl{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;background:#fff;border-bottom:1px solid var(--line);scrollbar-width:none;}
@@ -570,8 +581,6 @@ header .hstats .legend i{width:10px;height:10px;}
 }
 @media (max-height:500px){
   header{padding:3px 8px!important;}
-  header .hstats{display:none!important;}
-  body.mopen header .hstats{display:flex!important;}
   .mfl{padding:3px 8px;}
   .mfl button{min-height:30px;}
 }
@@ -581,7 +590,7 @@ header .hstats .legend i{width:10px;height:10px;}
 <div class="app">
   <header>
     <h1><span class="dot" id="syncDot"></span>着車プラン</h1>
-    <label class="fld">計画日 <input type="date" id="planDate"></label>
+    <label class="fld fld-date"><span class="fl-lbl">計画日</span> <input type="date" id="planDate"></label>
     <label class="fld mx" title="配置ダッシュボードの配置サマリと同じく、選んだシフトのIN人員だけで計算します">シフト
       <select id="shiftSel" onchange="setShift(this.value)"><option value="日勤">日勤</option><option value="夜勤">夜勤</option></select>
     </label>
@@ -592,7 +601,7 @@ header .hstats .legend i{width:10px;height:10px;}
         <option value="current">ドック表示中</option>
       </select>
     </label>
-    <span class="dseg" title="翌日分を組み直している間も、保存しておいた当日分を確認できます"><button type="button" id="dsToday" onclick="showSavedDay(0)">当日</button><button type="button" id="dsNext" onclick="showNextCsv()">翌日</button></span>
+    <span class="dseg dday" title="翌日分を組み直している間も、保存しておいた当日分を確認できます"><button type="button" id="dsToday" onclick="showSavedDay(0)">当日</button><button type="button" id="dsNext" onclick="showNextCsv()">翌日</button></span>
     <span class="hc-src mx" id="hcSrc" title="HC・LHに使っている配置ダッシュボードの日付"></span>
     <button class="btn mx" onclick="document.getElementById('csvFile').click()">CSV読込</button>
     <span class="save-st" id="saveSt"></span>
@@ -1790,7 +1799,7 @@ function renderStats(R) {
   const M = curMaster();
   const noUph = !uphOf("日勤") && !uphOf("夜勤");
   const i = R.info;
-  let h = (S.src === "saved" ? `<span class="stat saved" title="取り込み済みの予約CSVを日付ごとに保存したものです。ここでの変更はこの日の計画に保存されます">保存済みの予約を表示中</span>` : "") + `<span class="stat">計画日<b>${dateLabel(S.date)}</b></span>
+  let h = (S.src === "saved" ? `<span class="stat saved" title="取り込み済みの予約CSVを日付ごとに保存したものです。ここでの変更はこの日の計画に保存されます">保存済みの予約を表示中</span>` : "") + `<span class="stat st-date">計画日<b>${dateLabel(S.date)}</b></span>
     <span class="stat">予約<b>${S.appts.length}</b>台 / <b>${fmt(tu)}</b>U</span>
     <span class="stat ${assigned < S.appts.length ? "warn" : ""}">割当<b>${assigned}</b>/${S.appts.length}</span>
     <span class="stat">IN LH<b>${fmt1(tlh)}</b></span>
