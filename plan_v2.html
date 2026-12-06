@@ -546,10 +546,14 @@ header .hstats .legend i{width:10px;height:10px;}
 /* ===== スマホ・タブレット・横向きのスマホ（画面が狭い／低いとき） =====
    上段は「着車プラン・計画日・当日／翌日・メニュー」だけ。それ以外（配置の日付・保存の状態・表示の切り替え・集計・各ボタン）は
    「メニュー」を押すと出る。表はフロアのタブで1フロアずつ、読める大きさで見る */
-.mmenu,.mfl,.tb-short{display:none;}
+.mmenu,.mfl,.tb-short,.mbr{display:none;}
 @media (max-width:900px),(max-height:500px){
   header{gap:5px!important;padding:6px 8px!important;align-items:center;}
-  header > *{order:2;}
+  header > *{order:4;}
+  /* 2段目：表示の切り替え（ドックマスター／全体／配置）と、ドラッグで動かすもの（バースのみ／時刻も）は常に出す */
+  .mbr{display:block;order:2!important;flex-basis:100%;height:0;}
+  header #dmView,header #dmMode{display:inline-flex!important;order:3;}
+  header #dmView button,header #dmMode button{padding:4px 9px;font-size:12.5px;}
   header h1,header .fld-date,header .dday{order:0;flex:none;}
   header h1{font-size:14px;margin-right:0;}
   header .fl-lbl{display:none;}
@@ -557,8 +561,8 @@ header .hstats .legend i{width:10px;height:10px;}
   header .dday button{padding:4px 6px!important;font-size:12.5px!important;}
   .mmenu{display:inline-flex;order:1!important;margin-left:auto;flex:none;font-size:12px!important;padding:4px 7px!important;}
   header .sp{display:none;}
-  header .mx,header #hcSrc,header #saveSt,header #dmView,header .hstats{display:none!important;}
-  body.mopen header .mx,body.mopen header #hcSrc,body.mopen header #saveSt,body.mopen header #dmView{display:inline-flex!important;}
+  header .mx,header #hcSrc,header #saveSt,header .hstats{display:none!important;}
+  body.mopen header .mx,body.mopen header #hcSrc,body.mopen header #saveSt{display:inline-flex!important;}
   body.mopen header .hstats{display:flex!important;}
   body.mopen .mmenu{background:var(--accent);border-color:var(--accent);color:#fff;}
   header .hstats{flex-wrap:nowrap!important;overflow-x:auto;width:100%;scrollbar-width:none;}
@@ -578,6 +582,9 @@ header .hstats .legend i{width:10px;height:10px;}
   .mfl button.on small{color:rgba(255,255,255,.85);}
   .fwin{min-width:0!important;left:6px!important;right:6px;width:auto!important;}
   .modal{max-height:86vh;}
+}
+@media (max-width:360px){
+  header #dmView button,header #dmMode button{padding:4px 6px;font-size:11.5px;}
 }
 @media (max-height:500px){
   header{padding:3px 8px!important;}
@@ -606,6 +613,7 @@ header .hstats .legend i{width:10px;height:10px;}
     <button class="btn mx" onclick="document.getElementById('csvFile').click()">CSV読込</button>
     <span class="save-st" id="saveSt"></span>
     <span class="sp"></span>
+    <span class="mbr" aria-hidden="true"></span>
     <button class="btn mmenu" type="button" id="mMenuBtn" onclick="toggleMMenu()" aria-expanded="false">メニュー</button>
     <button class="btn mx" onclick="exportPast()" title="過去の便・着車プラン・ドアの記録を期間を選んで CSV に書き出す（振り返りの分析用）">過去分を書き出す</button>
     <button class="btn mx" onclick="openRules()">ルール</button>
