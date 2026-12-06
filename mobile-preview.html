@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>スマホ表示の確認</title>
+<title>表示の確認（モバイル／PC）</title>
 <style>
 /* スマホ用の画面を PC で確認する：スマホ・タブレットと同じ大きさの枠にページを入れて並べる */
 :root{--bg:#1f2b38;--bar:#fff;--ink:#1f2b38;--sub:#5c6b79;--line:#d5dce4;--accent:#1f6f8b;}
@@ -17,6 +17,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-app
 .btn:hover{background:#f1f4f7;}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;}
 .btn.new{background:#ffd54f;border-color:#ffd54f;color:#3d2d00;}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+.seg button{padding:5px 12px;border:0;background:#fff;color:var(--sub);font:inherit;font-weight:800;cursor:pointer;}
+.seg button + button{border-left:1px solid var(--line);}
+.seg button.on{background:var(--accent);color:#fff;}
+.chip small{font-weight:600;opacity:.75;margin-left:3px;}
 .chips{display:inline-flex;flex-wrap:wrap;gap:4px;}
 .chip{padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);font:inherit;font-weight:700;cursor:pointer;}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;}
@@ -34,11 +39,18 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
 .screen{position:relative;overflow:hidden;border-radius:12px;background:#fff;}
 .screen iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff;}
 .empty{color:#c9d3dd;padding:40px;}
+/* PC：Windows の Chrome のウィンドウ風の枠 */
+.frame.win{border-radius:8px;padding:0;background:#dfe3e8;overflow:hidden;}
+.frame.win .tbar{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;background:#dfe3e8;color:#3c4650;font-size:11.5px;}
+.frame.win .tbar .tab{background:#fff;border-radius:7px 7px 0 0;align-self:flex-end;padding:5px 14px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.frame.win .tbar .ctl{margin-left:auto;letter-spacing:14px;color:#5c6b79;}
+.frame.win .screen{border-radius:0;}
 </style>
 </head>
 <body>
 <div class="bar">
-  <h1>スマホ表示の確認</h1>
+  <h1>表示の確認</h1>
+  <span class="seg" id="mode" aria-label="確認する端末の種類"><button type="button" data-m="mob">モバイル</button><button type="button" data-m="pc">PC（Windows）</button></span>
   <label>ページ <input type="text" id="url" value="plan_v2.html" spellcheck="false" title="確認するページ。plan_v2.html のように書くと、この確認ページと同じ版のページを開く"></label>
   <span class="chips" id="devs" aria-label="表示する端末"></span>
   <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横向き</button>
@@ -46,7 +58,7 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
   <span class="sp"></span>
   <button class="btn" id="reload" type="button" title="すべての枠を読み込み直す">全部再読込</button>
   <button class="btn pri" id="latest" type="button" hidden>最新版に更新</button>
-  <span class="note">枠ごとに別々のページです（操作は本物と同じく保存されます）</span>
+  <span class="note">枠ごとに別々のページです（操作は本物と同じく保存されます）。PCの大きさは Chrome を最大化したときの目安</span>
 </div>
 <div class="stage" id="stage"></div>
 <script>
@@ -58,41 +70,61 @@ const DEVS = [
   { k: "mini", n: "iPad mini", w: 768, h: 1024, tab: true },
   { k: "ipad", n: "iPad", w: 820, h: 1180, tab: true },
 ];
+/* Windows ノートPC（HP など）：画面の解像度と表示の拡大率から、Chrome を最大化したときにページが使える大きさ
+   （タスクバーとChromeのタブ・アドレスバーの分、高さ約133を引く） */
+const PCS = [
+  { k: "hd", n: "1366×768", d: "HD・拡大100%", w: 1366, h: 635 },
+  { k: "fhd150", n: "1920×1080", d: "拡大150%", w: 1280, h: 587 },
+  { k: "fhd125", n: "1920×1080", d: "拡大125%（ノートの標準）", w: 1536, h: 731 },
+  { k: "fhd100", n: "1920×1080", d: "拡大100%", w: 1920, h: 947 },
+  { k: "hdp", n: "1600×900", d: "HD+・拡大100%", w: 1600, h: 767 },
+];
+const isPC = () => st.mode === "pc";
+const curList = () => isPC() ? PCS : DEVS;
+const curOn = () => isPC() ? st.onPc : st.on;
 const KEY = "mobilePreview";
-let st = { url: "plan_v2.html", on: ["se", "i13", "mini"], rot: false, zoom: "fit" };
+let st = { url: "plan_v2.html", mode: "mob", on: ["se", "i13", "mini"], onPc: ["hd", "fhd125"], rot: false, zoom: "fit" };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function renderChips() {
-  $("devs").innerHTML = DEVS.map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${st.on.includes(d.k)}">${esc(d.n)}</button>`).join("");
-  $("rot").setAttribute("aria-pressed", st.rot);
+  $("devs").innerHTML = curList().map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${curOn().includes(d.k)}" title="${esc(d.d ? `画面 ${d.n}（${d.d}）→ ページの大きさ ${d.w}×${d.h}` : `${d.w}×${d.h}`)}">${esc(d.n)}${d.d ? `<small>${esc(d.d)}</small>` : ""}</button>`).join("");
+  $("rot").setAttribute("aria-pressed", st.rot); $("rot").hidden = isPC();
+  document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === (isPC() ? "pc" : "mob")));
   $("zoom").value = st.zoom; $("url").value = st.url;
 }
 function scaleFor(list) {
   if (st.zoom !== "fit") return +st.zoom;
+  if (isPC()) {   // PC：1台ずつ縦に並べ、今の画面の横幅に収まる倍率
+    const availW = $("stage").clientWidth - 44;
+    return Math.max(0.3, Math.min(1, availW / Math.max(...list.map(d => d.w))));
+  }
   // 画面の高さに収まる倍率（大きくはしない）
   const avail = window.innerHeight - $("stage").getBoundingClientRect().top - 110;   // 余白・端末名・枠の分
   const maxH = Math.max(...list.map(d => st.rot ? d.w : d.h));
   return Math.max(0.3, Math.min(1, avail / maxH));
 }
 function render() {
-  const list = DEVS.filter(d => st.on.includes(d.k));
+  const list = curList().filter(d => curOn().includes(d.k));
   if (!list.length) { $("stage").innerHTML = `<div class="empty">上で端末を選んでください</div>`; return; }
   const z = scaleFor(list);
   $("stage").innerHTML = list.map(d => {
-    const w = st.rot ? d.h : d.w, h = st.rot ? d.w : d.h;
-    return `<div class="dev"><div class="lbl">${esc(d.n)} <span>${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%` : ""}</span><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
-      <div class="frame${d.tab ? " tab" : ""}"><div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
+    const rot = st.rot && !isPC(), w = rot ? d.h : d.w, h = rot ? d.w : d.h;
+    return `<div class="dev"><div class="lbl">${isPC() ? `画面 ${esc(d.n)}（${esc(d.d)}）` : esc(d.n)} <span>${isPC() ? "ページ " : ""}${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%で表示` : ""}</span><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
+      <div class="frame${d.tab ? " tab" : ""}${isPC() ? " win" : ""}">${isPC() ? `<div class="tbar"><span class="tab">${esc(st.url)}</span><span class="ctl">–□×</span></div>` : ""}<div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
         <iframe data-k="${d.k}" src="${esc(st.url)}" style="width:${w}px;height:${h}px;transform:scale(${z})" title="${esc(d.n)}"></iframe></div></div></div>`;
   }).join("");
 }
 $("devs").addEventListener("click", e => {
   const b = e.target.closest("[data-k]"); if (!b) return;
-  const k = b.dataset.k; st.on = st.on.includes(k) ? st.on.filter(x => x !== k) : DEVS.map(d => d.k).filter(x => x === k || st.on.includes(x));
+  const k = b.dataset.k, on = curOn();
+  const nx = on.includes(k) ? on.filter(x => x !== k) : curList().map(d => d.k).filter(x => x === k || on.includes(x));
+  if (isPC()) st.onPc = nx; else st.on = nx;
   save(); renderChips(); render();
 });
+$("mode").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; st.mode = b.dataset.m; save(); renderChips(); render(); });
 $("rot").onclick = () => { st.rot = !st.rot; save(); renderChips(); render(); };
 $("zoom").onchange = e => { st.zoom = e.target.value; save(); render(); };
 $("url").onchange = e => { st.url = e.target.value.trim() || "plan_v2.html"; save(); render(); };
