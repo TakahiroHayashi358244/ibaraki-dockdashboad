@@ -471,7 +471,7 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmc.fx{cursor:not-allowed;}
 .dmc.dpill.ghost{transform:none;box-shadow:0 0 0 1px rgba(0,0,0,.35);}
 .dmpop{position:fixed;z-index:1200;width:210px;font-size:11.5px;background:#fff;border-radius:10px;box-shadow:0 0 0 1px rgba(20,30,40,.25);color:#1f2b38;overflow:hidden;pointer-events:auto;}
-.dmpop .pp-b{display:flex;gap:6px;padding:0 10px 10px;}
+.dmpop .pp-b{display:flex;gap:6px;padding:8px 10px;}
 .dmpop .pp-b button:disabled{opacity:.4;cursor:default;}
 .dmpop .pp-b button{flex:1;min-height:36px;border-radius:8px;border:1px solid #1f2b38;background:#fff;color:#1f2b38;font:inherit;font-size:13px;font-weight:800;cursor:pointer;}
 .dmpop .pp-b button.on{background:#1f2b38;color:#fff;}
@@ -706,7 +706,7 @@ header .hstats .legend i{width:10px;height:10px;}
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-最新版ボタン）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-最新版ボタン</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-固定ボタン上）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-固定ボタン上</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -2200,19 +2200,19 @@ function popHTML(a) {
   const lv = cl ? lvOf(cl) : "none";
   const tags = [fixed ? "バース固定中（動かせません）" : "", ng ? (misuse ? "専用バース外" : "ルール外") : "", bp && bp.over ? (bp.why === "lim" ? "同時上限超え" : "バース不足") : "", c.t != null ? `時刻変更（予約 ${hmm(start0(a))}〜）` : ""].filter(Boolean);
   const fi = c.f ? floorIdx(c.f) : -1;   // 見出しの色はフロアの色（負荷の色は下の負荷の行で示す）
-  return `<div class="pp-h ${lv}" style="background:${fi >= 0 ? floorColor(fi) : "#7b8a9a"}"><b>${esc(a.id)}</b><span>${c.f ? esc(c.f) + " " + esc((bp && bp.bay) || c.b || "") : "ドック外"}</span></div>
+  // 固定解除・バース固定・元位置のボタンは一番上
+  return `${(() => {
+      const o = S.plan.assign[a.key] && S.plan.assign[a.key].o;
+      const back = o !== undefined ? `<button type="button" data-back="${esc(a.key)}"${fixed ? " disabled" : ""} title="${esc(o && o.f ? `動かす前の位置：${o.f}${o.b ? " " + o.b : ""}` : "動かす前は未割当")}">元位置</button>` : "";
+      const pin = c.f && ((bp && bp.bay) || c.b) ? `<button type="button" data-pin="${esc(a.key)}" class="${fixed ? "on" : ""}">${fixed ? "固定解除" : "バース固定"}</button>` : "";
+      return back || pin ? `<div class="pp-b">${back}${pin}</div>` : "";
+    })()}<div class="pp-h ${lv}" style="background:${fi >= 0 ? floorColor(fi) : "#7b8a9a"}"><b>${esc(a.id)}</b><span>${c.f ? esc(c.f) + " " + esc((bp && bp.bay) || c.b || "") : "ドック外"}</span></div>
     <div class="pp-c">${esc(a.code)} ${esc(a.cname)}</div>
     <div class="pp-t">${hmm(w.s)}〜${hmm(w.e)}（${dur(w.e - w.s)}）</div>
     <div class="pp-q"><span>P <b>${a.pallets == null ? "-" : fmt(a.pallets)}</b></span><span>C <b>${a.cartons == null ? "-" : fmt(a.cartons)}</b></span><span>U <b>${a.units == null ? "-" : fmt(a.units)}</b></span></div>
     ${cl ? `<div class="pp-l ${lv}">${esc(c.f)} ${hl(c.h)} の負荷 <b>${lmPct(cl) || "0%"}</b>（能力 ${fmt(cl.cap)}U・残 ${fmt(cl.backlog)}U）</div>` : ""}
     ${tags.length ? `<div class="pp-tg">${tags.map(t => `<i>${esc(t)}</i>`).join("")}</div>` : ""}
-    ${c.t != null && !fixed ? `<div class="pp-n">ダブルクリックで予約時刻に戻す</div>` : ""}
-    ${(() => {
-      const o = S.plan.assign[a.key] && S.plan.assign[a.key].o;
-      const back = o !== undefined ? `<button type="button" data-back="${esc(a.key)}"${fixed ? " disabled" : ""} title="${esc(o && o.f ? `動かす前の位置：${o.f}${o.b ? " " + o.b : ""}` : "動かす前は未割当")}">元位置</button>` : "";
-      const pin = c.f && ((bp && bp.bay) || c.b) ? `<button type="button" data-pin="${esc(a.key)}" class="${fixed ? "on" : ""}">${fixed ? "固定解除" : "バース固定"}</button>` : "";
-      return back || pin ? `<div class="pp-b">${back}${pin}</div>` : "";
-    })()}`;
+    ${c.t != null && !fixed ? `<div class="pp-n">ダブルクリックで予約時刻に戻す</div>` : ""}`;
 }
 /* ---- バース固定：今のバースに固定する／解除する。固定したカードはドラッグで動かせない ---- */
 const isPinned = a => { const x = a && S.plan.assign[a.key]; return !!(x && x.f && x.bm); };
