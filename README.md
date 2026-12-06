@@ -52,6 +52,8 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 | `doorState`・`idxStatus`・`idxMaster` | IDX の Tampermonkey | `plan.html`、`m.html`、`index.html` |
 | `logs`・`settings`・`placement`・`warnlabels`・`idx*` | `index.html` | `index.html` |
 | `archive` | `plan.html`（古い分を移す） | `plan.html`（過去分の書き出し） |
+| `poReq/<Appointment Id>`（商品確認の依頼） | `plan.html`（小窓の「確認」） | IDX の Tampermonkey（マスターPC、1.53.0〜） |
+| `poInfo/<Appointment Id>`（POと商品発注書の表） | IDX の Tampermonkey（FCリサーチを読む） | `plan.html`（小窓の「商品（FCリサーチ）」） |
 
 ## テスト版の進め方
 
