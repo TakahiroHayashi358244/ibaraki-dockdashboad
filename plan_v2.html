@@ -585,6 +585,7 @@ header .hstats .legend i{width:10px;height:10px;}
 /* ===== 閲覧専用（スマホの着車プラン：plan-m*.html） ===== */
 .vonly,.tb-view{display:none;}
 html.view .vonly{display:inline-flex;}
+html.embed header h1,html.embed header #dmView{display:none!important;}
 html.view body header .o-csv,html.view body.mopen header .o-csv,html.view body header .o-src,html.view body.mopen header .o-src,html.view body header .o-auto,html.view body.mopen header .o-auto,html.view body header .o-clr,html.view body.mopen header .o-clr,html.view body header .o-more,html.view body.mopen header .o-more,html.view body header #dmMode,html.view body.mopen header #dmMode,html.view body header #saveSt,html.view body.mopen header #saveSt{display:none!important;}
 html.view .test-bar .tb-long,html.view .test-bar .tb-short,html.view .test-bar > button:not(#tbUpd){display:none!important;}
 html.view .test-bar .tb-view{display:inline;}
@@ -926,6 +927,16 @@ const TEST = true;
 const VIEW = /\/plan-m[^/]*\.html$/.test(location.pathname);
 const PLANS = VIEW ? "/plans/" : TEST ? "/plansTest/" : "/plans/";
 if (VIEW) { document.documentElement.classList.add("view"); document.title = "着車プラン"; }
+// スマホの現場ビュー（m.html）の中に埋め込んだとき：見出し・画面切替・表示の切替はm.html側に出すので、ここでは隠す
+const EMBED = VIEW && /[?&]embed=1/.test(location.search) && window.parent !== window;
+if (EMBED) {
+  document.documentElement.classList.add("embed");
+  const v0 = (location.search.match(/[?&]v=(dm|haichi)/) || [])[1];
+  if (v0) { try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); c.dmView = v0; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ } }
+  window.addEventListener("message", e => { const d = e.data || {}; if (d.planView === "dm" || d.planView === "haichi") setDmView(d.planView); });
+}
+let embDate = null;
+function embPost() { if (EMBED && S.date !== embDate) { embDate = S.date; try { window.parent.postMessage({ planDate: S.date || "" }, "*"); } catch (e) { /* 無視 */ } } }
 function roBlock() { if (!VIEW) return false; toast("閲覧専用です。変更はPCの着車プランから行ってください"); return true; }
 // ドックマスタの Dock Door Number（HFO1の編集画面で確認した一覧）。
 // IDX側の「ドア番号一覧を保存」を押すと /dock/doorOptions の値で置き換わる。
@@ -1542,6 +1553,7 @@ function render() {
   const wrap = document.getElementById("gridWrap");
   applyMFl();
   const R = LAST = compute();
+  embPost();
   renderStats(R);
   renderMFl(R);
   renderSummary();
