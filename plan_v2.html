@@ -588,7 +588,7 @@ header .hstats .legend i{width:10px;height:10px;}
   header #dmView,header #dmMode{display:inline-flex!important;order:3;}
   header #dmView button,header #dmMode button{padding:4px 9px;font-size:12.5px;}
   /* 2段目は右端まで使う（ボタンを幅いっぱいに広げる） */
-  header #dmView{flex:3 1 auto;} header #dmMode{flex:2 1 auto;}
+  header #dmView{flex:1 1 auto;} header #dmMode{flex:1 1 auto;}
   header #dmView button,header #dmMode button{flex:1 1 auto;}
   header h1,header .fld-date,header .dday{order:0;flex:none;}
   header h1{font-size:14px;margin-right:0;}
@@ -656,7 +656,7 @@ header .hstats .legend i{width:10px;height:10px;}
     <button class="btn mx" onclick="autoAssign()">自動割当</button>
     <button class="btn mx" onclick="toggleSummary()">サマリ</button>
     <!-- テスト版ではドック反映（ドックマスタのドア番号の書き換え）は使わない -->
-    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／全体＝全フロア・全時間を1画面に収めて動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="all" onclick="setDmView('all')">全体</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="フロアだけでカードを動かし、各フロアの配置（個人名）と見比べる">配置</button></span>
+    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／配置＝全フロア・全時間を1画面に収め、各フロアの配置（個人名）と見比べながら動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="全フロア・全時間を1画面に収めて動かし、各フロアの配置（個人名）と見比べる">配置</button></span>
     <span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
     <span class="zoom-ctl mx" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
@@ -665,7 +665,7 @@ header .hstats .legend i{width:10px;height:10px;}
     <button class="btn mx" onclick="openSettings()">設定</button>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-配置ヘッダー表示）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-配置ヘッダー表示</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/6-全体を配置に統合）</small></span><span class="tb-short">テスト版 <small style="opacity:.8">12/6-全体を配置に統合</small></span><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1474,7 +1474,7 @@ const isNarrow = () => !!(MQ_NARROW && MQ_NARROW.matches);
 const curMFl = () => CFG.mFl === "all" ? "all" : (S.floors.some(f => f.name === CFG.mFl) ? CFG.mFl : (S.floors[0] && S.floors[0].name) || "all");
 // スマホでフロアのタブが「全部」：全フロアを1画面に詰める（丸のカード・色だけの負荷の帯・空きバースを細く・行を高く）
 const allNar = () => isNarrow() && curMFl() === "all";
-const isAllOnly = () => CFG.dmView === "all" || allNar();   // 空きバースを細くする表示（全体、スマホの「全部」）
+const isAllOnly = () => isHaichi() || allNar();   // 空きバースを細くする表示（配置、スマホの「全部」）
 function applyMFl() {
   const m = curMFl();
   CFG.hideF = isNarrow() && m !== "all" ? S.floors.filter(f => f.name !== m).map(f => f.name) : [];
@@ -1491,10 +1491,11 @@ function renderMFl(R) {
 }
 function toggleMMenu() { const on = document.body.classList.toggle("mopen"); const b = document.getElementById("mMenuBtn"); if (b) { b.setAttribute("aria-expanded", on); b.textContent = on ? "閉じる" : "メニュー"; } }
 if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remove("mopen"); if (S.appts.length || S.date) render(); }; MQ_NARROW.addEventListener ? MQ_NARROW.addEventListener("change", f) : MQ_NARROW.addListener(f); }
-const isHaichi = () => CFG.dmView === "haichi";
-const isAll = () => CFG.dmView === "all" || isHaichi() || allNar();   // スマホの「全部」はドックマスター表示でも全体と同じ詰めた表示
-function setDmView(v) { CFG.dmView = ["all", "haichi"].includes(v) ? v : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
-function markDmView() { const v = isHaichi() ? "haichi" : CFG.dmView === "all" ? "all" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); }
+// 表示は「ドックマスター」と「配置」の2つ（「全体」は配置に統合。前に全体を選んでいた人は配置にする）
+const isHaichi = () => CFG.dmView === "haichi" || CFG.dmView === "all";
+const isAll = () => isHaichi() || allNar();   // スマホの「全部」はドックマスター表示でも全体と同じ詰めた表示
+function setDmView(v) { CFG.dmView = ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
+function markDmView() { const v = isHaichi() ? "haichi" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); }
 const visFloors = () => S.floors.filter(f => !(CFG.hideF || []).includes(f.name));
 function toggleFloor(n) { const h = new Set(CFG.hideF || []); if (h.has(n)) h.delete(n); else { if (visFloors().length <= 1) { toast("フロアは1つ以上表示してください"); return; } h.add(n); } CFG.hideF = [...h]; saveCfg(); render(); }
 const dmStyle = () => CFG.cardStyle === "floor" ? "floor" : "dm";   // 既定はドックマスターと同じ色・中身
@@ -1844,7 +1845,7 @@ function zoomOf() { const z = +CFG.zoom; return z > 0 ? z : 1; }
 let FIT_Z = 1, FITW = 0.3;
 // 縮小の下限。狭い画面で1フロアを見ているときは文字が読める大きさで止め、はみ出す分は横にスクロールする（時刻の列は左に残る）
 // 「全部」のときは従来どおり全体を幅に合わせて縮める（一覧として見る）
-const ZMIN = () => isNarrow() && curMFl() !== "all" && CFG.dmView !== "all" && CFG.dmView !== "haichi" ? 0.9 : 0.3;
+const ZMIN = () => isNarrow() && curMFl() !== "all" && !isHaichi() ? 0.9 : 0.3;
 function setZoom(d) {
   if (d === 0) { CFG.fit = true; saveCfg(); render(); return; }
   const cur = CFG.fit !== false ? FIT_Z : zoomOf();
