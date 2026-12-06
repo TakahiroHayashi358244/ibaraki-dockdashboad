@@ -9,21 +9,22 @@
 :root{--bg:#1f2b38;--bar:#fff;--ink:#1f2b38;--sub:#5c6b79;--line:#d5dce4;--accent:#1f6f8b;}
 *{box-sizing:border-box;}
 body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;min-height:100vh;}
-.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;background:var(--bar);border-bottom:1px solid var(--line);}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:6px 10px;overflow-x:auto;scrollbar-width:thin;background:var(--bar);border-bottom:1px solid var(--line);}
 .bar h1{margin:0;font-size:15px;white-space:nowrap;}
 .bar label{display:inline-flex;align-items:center;gap:5px;color:var(--sub);white-space:nowrap;}
-.bar input[type=text]{width:min(360px,40vw);padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;color:var(--ink);}
+.bar > *{flex:none;}
+.bar input[type=text]{width:120px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;color:var(--ink);}
 .btn{padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;}
 .btn:hover{background:#f1f4f7;}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;}
 .btn.new{background:#ffd54f;border-color:#ffd54f;color:#3d2d00;}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
-.seg button{padding:5px 12px;border:0;background:#fff;color:var(--sub);font:inherit;font-weight:800;cursor:pointer;}
+.seg button{padding:4px 10px;border:0;background:#fff;color:var(--sub);font:inherit;font-weight:800;cursor:pointer;}
 .seg button + button{border-left:1px solid var(--line);}
 .seg button.on{background:var(--accent);color:#fff;}
-.chip small{font-weight:600;opacity:.75;margin-left:3px;}
+.chip small{font-weight:600;opacity:.75;margin-left:3px;font-size:10.5px;}
 .chips{display:inline-flex;flex-wrap:wrap;gap:4px;}
-.chip{padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);font:inherit;font-weight:700;cursor:pointer;}
+.chip{padding:3px 8px;font-size:12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);font:inherit;font-weight:700;cursor:pointer;}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;}
 select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;}
 .sp{flex:1;}
@@ -52,25 +53,24 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
 </head>
 <body>
 <div class="bar">
-  <h1>表示の確認</h1>
-  <span class="seg" id="mode" aria-label="確認する端末の種類"><button type="button" data-m="mob">モバイル</button><button type="button" data-m="pc">PC（Windows）</button></span>
-  <label>ページ <input type="text" id="url" value="plan_v2.html" spellcheck="false" title="確認するページ。plan_v2.html のように書くと、この確認ページと同じ版のページを開く"></label>
+  <h1 title="枠ごとに別々のページです（操作は本物と同じく保存されます）。PCの大きさは Chrome を最大化したときの目安">表示の確認</h1>
+  <span class="seg" id="mode" aria-label="確認する端末の種類"><button type="button" data-m="mob">モバイル</button><button type="button" data-m="pc" title="Windows ノートPC">PC</button></span>
+  <label title="確認するページ"><input type="text" id="url" value="plan_v2.html" spellcheck="false" title="確認するページ。plan_v2.html のように書くと、この確認ページと同じ版のページを開く"></label>
   <span class="chips" id="devs" aria-label="表示する端末"></span>
-  <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横向き</button>
-  <label>大きさ <select id="zoom"><option value="fit">画面に合わせる</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
-  <span class="sp"></span>
+  <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横</button>
+  <label title="表示の大きさ"><select id="zoom"><option value="fit">合わせる</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
+  <span class="sp" style="flex:1 1 0"></span>
   <span class="ver" id="ver"></span>
-  <button class="btn pri" id="reload" type="button" title="最新版を調べて、すべての枠を最新版で読み込み直す">最新版で全部再読込</button>
-  <span class="note">枠ごとに別々のページです（操作は本物と同じく保存されます）。PCの大きさは Chrome を最大化したときの目安</span>
+  <button class="btn pri" id="reload" type="button" title="最新版を調べて、すべての枠を最新版で読み込み直す">最新版で再読込</button>
 </div>
 <div class="stage" id="stage"></div>
 <script>
 const DEVS = [
-  { k: "se", n: "iPhone SE", w: 375, h: 667 },
-  { k: "i13", n: "iPhone 13/14/15", w: 390, h: 844 },
-  { k: "max", n: "iPhone Pro Max", w: 430, h: 932 },
+  { k: "se", n: "iPhone SE", s: "SE", w: 375, h: 667 },
+  { k: "i13", n: "iPhone 13/14/15", s: "iPhone", w: 390, h: 844 },
+  { k: "max", n: "iPhone Pro Max", s: "Pro Max", w: 430, h: 932 },
   { k: "and", n: "Android", w: 360, h: 800 },
-  { k: "mini", n: "iPad mini", w: 768, h: 1024, tab: true },
+  { k: "mini", n: "iPad mini", s: "iPad mini", w: 768, h: 1024, tab: true },
   { k: "ipad", n: "iPad", w: 820, h: 1180, tab: true },
 ];
 /* Windows ノートPC（HP など）：画面の解像度（拡大100%）で Chrome を最大化したときにページが使える大きさ
@@ -92,7 +92,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function renderChips() {
-  $("devs").innerHTML = curList().map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${curOn().includes(d.k)}" title="${esc(d.d ? `画面 ${d.n}（${d.d}）→ ページの大きさ ${d.w}×${d.h}` : `${d.w}×${d.h}`)}">${esc(d.n)}${d.d ? `<small>${esc(d.d)}</small>` : ""}</button>`).join("");
+  $("devs").innerHTML = curList().map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${curOn().includes(d.k)}" title="${esc(d.d ? `画面 ${d.n}（${d.d}）→ ページの大きさ ${d.w}×${d.h}` : `${d.n} ${d.w}×${d.h}`)}">${esc(d.s || d.n)}${d.d ? `<small>${esc(d.d.split("・")[0])}</small>` : ""}</button>`).join("");
   $("rot").setAttribute("aria-pressed", st.rot); $("rot").hidden = isPC();
   document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === (isPC() ? "pc" : "mob")));
   $("zoom").value = st.zoom; $("url").value = st.url;
@@ -169,10 +169,10 @@ async function refresh() {
   b.disabled = true; v.className = "ver"; v.textContent = "最新版を確認中…";
   try {
     LIVE = await latestSha();
-    const t = new Date(); v.innerHTML = `表示中の版 <b>${LIVE.slice(0, 7)}</b>（${esc(LATEST_SRC)}で確認・${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}）`;
+    const t = new Date(); v.innerHTML = `版 <b>${LIVE.slice(0, 7)}</b>`; v.title = `${LATEST_SRC}で確認（${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}）${LATEST_SRC === "GitHub" ? "" : "。GitHub に聞けなかったので、push から数分遅れることがあります"}`; if (LATEST_SRC !== "GitHub") v.innerHTML += ` <small>(数分遅れあり)</small>`;
   } catch (e) {
     LIVE = LIVE || curSha();
-    v.className = "ver ng"; v.innerHTML = `最新版を確認できませんでした（${esc(e.message)}）・<b>${LIVE.slice(0, 7)}</b> を表示`;
+    v.className = "ver ng"; v.innerHTML = `確認できず <b>${LIVE.slice(0, 7)}</b>`; v.title = `最新版を確認できませんでした（${e.message}）。この版を表示しています`;
   }
   b.disabled = false; render();
 }
