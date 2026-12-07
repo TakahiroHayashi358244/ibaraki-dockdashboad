@@ -1342,7 +1342,8 @@ function onNextImport(v, date){
   }, false);
 }
 async function applyNextImport(v, date){
-  const hs=v.headers, rows=v.rows.map(r=>hs.map((h,i)=>String((r&&r[i])!=null?r[i]:'')));
+  const hs=v.headers, stI=hs.indexOf('Status');
+  const rows=v.rows.map(r=>hs.map((h,i)=>String((r&&r[i])!=null?r[i]:''))).filter(r=>stI<0 || !/CANCEL/i.test(r[stI]));   // キャンセル済みは入れない
   const prevRaw=(await fbDB.ref(DOCK_ROOT+'/nextMaster').once('value')).val();
   const toObj=(H,R)=>{ const ii=H.indexOf(ID_FIELD); return new Map((R||[]).map(r=>[String((r&&r[ii])||''), Object.fromEntries(H.map((h,i)=>[h, r&&r[i]!=null?String(r[i]):'']))]).filter(([k])=>k)); };
   let prevH=null, prevR=null;
@@ -1370,13 +1371,9 @@ async function applyNextImport(v, date){
   upd[DOCK_ROOT+'/nextMaster']={ headers:hs, rows, name:h.name, savedAt:now, from:'idx' };
   if(h.first) upd[DOCK_ROOT+'/importLog/'+date]={ [String(h.at)]: h };
   else upd[DOCK_ROOT+'/importLog/'+date+'/'+h.at]=h;
-  // 商品（FCリサーチ）：最初の取込なら全便、そうでなければ追加・数量が変わった便だけ確認し直す
-  const poIds=h.first ? [...b.keys()] : [...h.add, ...h.qty.map(x=>x.id)];
-  poIds.forEach((id,i)=>{ if(/^\d{10,12}$/.test(id)){
-    upd[DOCK_ROOT+'/poInfo/'+id]=null;
-    if(idxRev.code) upd[DOCK_ROOT+'/poReq/'+id]={at:now+i, state:'pending', site:IDX_SITE, code:idxRev.code, from:'dock', bulk:true};
-  } });
   await fbDB.ref().update(upd);
+  // 商品（FCリサーチ）：結果がある便はそのまま。まだ無い便・失敗した便・数量が変わった便だけ確認に出す
+  await poRecheck(h.first ? [...b.keys()] : h.add, h.qty.map(x=>x.id)).catch(e=>console.warn('商品の確認の依頼', e));
   toast('着車プランの翌日分（'+date.slice(5).replace('-','/')+'）にドックマスター（IDX）の一覧を入れました（'+rows.length+'便）　'+importSummary(h));
 }
 setInterval(watchIdxImport, 60000);   // 0時をまたいだら翌日の分を見張る
@@ -1591,6 +1588,9 @@ function importRows(headers, valueRows, opt){
   opt=opt||{};
   {
     const file={ name: opt.name||'' };
+    // キャンセル済みの便は取り込まない（IDX の一覧には入るが、CSV には出ない。前に取り込んでいれば「キャンセル」の印で残る）
+    const stI=headers.indexOf('Status');
+    if(stI>=0) valueRows=valueRows.filter(vr=>!/CANCEL/i.test(String(vr[stI]||'')));
     const data=valueRows.map(vr=>{ const o={}; headers.forEach((h,i)=>o[h]=vr[i]); return o; });
     const hist=importDiff(data, opt);
     // IDXからの取込（その日2回目以降）：前の「IDX確認・追加」と同じ印を付ける
@@ -1675,14 +1675,8 @@ function importRows(headers, valueRows, opt){
       upd[DOCK_ROOT+'/master']=payload;
       upd[DOCK_ROOT+'/placement']=carried;
       upd[DOCK_ROOT+'/idxAdded']=idxMarks;   // CSV・その日最初の取込 → 目印はリセット。IDXの2回目以降 → 追加・時刻変更・キャンセルの印
-      // 着車プランの小窓の「商品（FCリサーチ）」の確認結果も、CSVを取り込み直したらその便の分を消す（次に開いたときに確認し直す）
-      //  あわせて全便を確認に出す（IDXのマスターPCが順番に調べる。連携コードが未設定なら出さない）
-      const poAt=Date.now();
-      const poOnly = hist.first ? null : new Set([...hist.add, ...hist.qty.map(x=>x.id)]);   // 2回目以降の取込は、追加・数量が変わった便だけ確認し直す
-      state.cards.forEach((c,i)=>{ if(/^\d{10,12}$/.test(String(c.id)) && (!poOnly || poOnly.has(c.id))){
-        upd[DOCK_ROOT+'/poInfo/'+c.id]=null;
-        if(idxRev.code) upd[DOCK_ROOT+'/poReq/'+c.id]={at:poAt+i, state:'pending', site:IDX_SITE, code:idxRev.code, from:'dock', bulk:true};
-      } });
+      // 商品（FCリサーチ）の確認結果は、取込のあとに poRecheck で要る便だけ確認に出す（今ある結果は消さない）
+      const poCand = hist.first ? state.cards.map(c=>c.id) : hist.add.slice(), poChanged = hist.qty.map(x=>x.id);
       // 着車プランにも反映する。どちらに入れるかはCSVの日付で決める
       //  ・翌日以降の日付 → 着車プランの「翌日」（翌日分CSVを置き換え、その日の割当をリセット＝着車プランで読み込んだのと同じ）
       //  ・当日以前の日付 → 着車プランの「当日」（その日の保存分を置き換える。使用中の計画は消さない）
@@ -1702,7 +1696,7 @@ function importRows(headers, valueRows, opt){
         else upd[DOCK_ROOT+'/importLog/'+hist.date+'/'+hist.at]=hist;
       }
       fbDB.ref().update(upd)
-        .then(()=>{ toast(data.length+'件 '+(opt.src==='idx'?'ドックマスター（IDX）から取り込み':'読み込み')+'・全PCへ共有しました'+planMsg+'（約'+approxKB+'KB）'+(hist.first?'':'　'+importSummary(hist))); })
+        .then(()=>{ poRecheck(poCand, poChanged).catch(e=>console.warn('商品の確認の依頼', e)); toast(data.length+'件 '+(opt.src==='idx'?'ドックマスター（IDX）から取り込み':'読み込み')+'・全PCへ共有しました'+planMsg+'（約'+approxKB+'KB）'+(hist.first?'':'　'+importSummary(hist))); })
         .catch(err=>{
           console.error('CSV共有エラー:', err);
           warn('CSV共有に失敗: '+(err&&err.message?err.message:'不明なエラー')+'（他PCに反映されていません）');
@@ -1711,6 +1705,24 @@ function importRows(headers, valueRows, opt){
       toast(data.length+'件 読み込みました（未同期：'+(FIREBASE_CONFIG.databaseURL?'接続待ち':'ローカルのみ')+'）');
     }
   }
+}
+// 商品（FCリサーチ）の確認を、要る便だけ IDX のマスターPCに出す（取込のあと）
+//  ・数量が変わった便（changed）→ 前の結果を消して確認し直す
+//  ・それ以外（cands）→ まだ結果が無い便・前の確認で失敗した便だけ確認に出す。結果がある便はそのまま（読み込んだ商品・画像もそのまま）
+async function poRecheck(cands, changed){
+  if(!fbDB) return 0;
+  const ch=new Set((changed||[]).map(String)), now=Date.now(), upd={};
+  const ids=[...new Set([...(cands||[]), ...(changed||[])].map(String))].filter(id=>/^\d{10,12}$/.test(id));
+  let i=0;
+  await Promise.all(ids.map(async id=>{
+    const req=()=>{ if(idxRev.code) upd[DOCK_ROOT+'/poReq/'+id]={at:now+(i++), state:'pending', site:IDX_SITE, code:idxRev.code, from:'dock', bulk:true}; };
+    if(ch.has(id)){ upd[DOCK_ROOT+'/poInfo/'+id]=null; req(); return; }
+    const [a,e]=await Promise.all([fbDB.ref(DOCK_ROOT+'/poInfo/'+id+'/at').once('value'), fbDB.ref(DOCK_ROOT+'/poInfo/'+id+'/err').once('value')]);
+    if(a.val() && !e.val()) return;   // 結果がある → そのまま
+    req();
+  }));
+  if(Object.keys(upd).length) await fbDB.ref().update(upd);
+  return Object.keys(upd).filter(k=>k.includes('/poReq/')).length;
 }
 // 前の予約（今の画面のカード）との違い。日付が違う・CSVの取込なら、その日の最初の取込として違いは出さない
 function importDiff(data, opt){
