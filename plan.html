@@ -692,8 +692,8 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
   header .morepop > *{order:4;}
 }
 /* ===== PC：ヘッダーを2段に整理 =====
-   1段目＝どの日・どのデータか（計画日・当日／翌日・予約・シフト・CSV読込・保存）　｜　見え方（表示・ドラッグ・倍率）
-   2段目＝今の状況（配置の日付・集計・色の見方）　｜　操作（自動割当・割当解除／PDF・サマリ・ルール／過去分・設定） */
+   1段目＝どの日・どのデータか（計画日・当日／翌日・予約・シフト・CSV読込・保存）　｜　PDF作成・その他（自動割当・割当解除・サマリ・ドック反映・ルール・過去分・設定）
+   2段目＝今の状況（配置の日付・集計・色の見方）　｜　表示の切り替え（ドックマスター／配置・グリッド／タイムライン・バースのみ／時刻も・倍率） */
 @media (min-width:901px) and (min-height:501px){
   header{row-gap:6px!important;}
   header > *{order:30;}
@@ -701,13 +701,12 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
   header .fld-date{order:1;} header .dday{order:2;}
   header .o-src{order:3;margin-left:6px;} header .o-shift{order:4;} header .o-csv{order:5;} header #saveSt{order:6;}
   header .sp{order:7;}
-  header #dmView{order:8;} header #dmMode{order:9;} header .o-zoom{order:10;}
+  header .o-pdf{order:8;} header .o-more{order:9;}
   header .pcbr{display:block;order:11;flex-basis:100%;height:0;}
   header #hcSrc{order:12;} header .hstats{order:13;}
-  header .sp2{display:block;order:14;}
-  header .o-auto{order:15;} header .o-clr{order:16;margin-right:8px;}
-  header .o-pdf{order:17;} header .o-sum{order:18;} header .o-more{order:19;}
-  /* その他：ルール・過去分を書き出す・設定（あまり使わないものをまとめる） */
+  header #dmView{order:15;} header #dmOri{order:16;} header #dmMode{order:17;} header .o-zoom{order:18;}
+  header #dmView,header #dmOri,header #dmMode,header .o-zoom{flex:none;}
+  /* その他：自動割当・割当解除・サマリ・ドック反映・ルール・過去分を書き出す・設定 */
   header .o-more{position:relative;display:inline-flex;}
   header .morepop{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:1300;flex-direction:column;align-items:stretch;gap:4px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(20,30,40,.18);}
   header .o-more.open .morepop{display:flex;}
@@ -717,7 +716,7 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
   header .hstats .stat{padding:3px 7px!important;}
   header .hstats .legend{display:grid;grid-template-columns:auto auto;gap:0 8px;font-size:10px;line-height:13px;}   /* 色の見方は2段に畳んで幅を取らない */
   /* 2段目は折り返さない：集計が入りきらないときは集計の部分だけ横にスクロールし、右のボタンは必ず同じ段に置く */
-  header #hcSrc,header .o-auto,header .o-clr,header .o-pdf,header .o-sum,header .o-more{flex:none;}
+  header #hcSrc,header .o-pdf,header .o-more{flex:none;}
   header .hstats{flex:1 1 0!important;min-width:0;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;}
   header .hstats::-webkit-scrollbar{display:none;}
   header .hstats > *{flex:none;}
@@ -846,16 +845,16 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="mbr" aria-hidden="true"></span>
     <span class="pcbr" aria-hidden="true"></span><span class="sp sp2" aria-hidden="true"></span>
     <button class="btn mmenu" type="button" id="mMenuBtn" onclick="toggleMMenu()" aria-expanded="false">メニュー</button>
-    <button class="btn mx o-auto" onclick="autoAssign()">自動割当</button>
-    <button class="btn mx o-sum" onclick="toggleSummary()">サマリ</button>
     <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／配置＝全フロア・全時間を1画面に収め、各フロアの配置（個人名）と見比べながら動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="全フロア・全時間を1画面に収めて動かし、各フロアの配置（個人名）と見比べる">配置</button><button type="button" data-v="sum" class="vonly" onclick="setDmView('sum')" title="予約・人員の合計、フロア別、ドックマスタへの反映状況">集計</button></span>
     <span class="dseg mx" id="dmOri" title="表の向き：グリッド＝時刻が縦・バースが横／タイムライン＝時刻が横・バースが縦（IDX の Timeline View と同じ向き）"><button type="button" data-o="grid" onclick="setTl(false)">グリッド</button><button type="button" data-o="tl" onclick="setTl(true)">タイムライン</button></span>
     <span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
     <span class="zoom-ctl mx o-zoom" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
-    <button class="btn danger mx o-clr" onclick="clearAssign()">割当解除</button>
     <button class="btn primary mx o-pdf" onclick="makePDF()">PDF作成</button>
     <span class="o-more"><button class="btn mmore" type="button" onclick="toggleMore(event)" aria-expanded="false">その他 ▾</button><span class="morepop">
+    <button class="btn mx o-auto" onclick="autoAssign()">自動割当</button>
+    <button class="btn danger mx o-clr" onclick="clearAssign()">割当解除</button>
+    <button class="btn mx o-sum" onclick="toggleSummary()">サマリ</button>
     <button class="btn mx o-dock" onclick="openDoorPush()" title="計画のバースをドックマスタのDock Door Numberへ反映">ドック反映</button>
     <button class="btn mx o-rule" onclick="openRules()">ルール</button>
     <button class="btn mx o-past" onclick="exportPast()" title="過去の便・着車プラン・ドアの記録を期間を選んで CSV に書き出す（振り返りの分析用）">過去分を書き出す</button>
@@ -863,7 +862,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-在庫BIN）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-在庫BIN</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-見出し整理）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-見出し整理</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
