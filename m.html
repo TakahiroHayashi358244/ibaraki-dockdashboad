@@ -104,7 +104,8 @@ body[data-v="ind"] header{background:#334155;}
 .el{font-size:10px;color:var(--sub);font-variant-numeric:tabular-nums;margin-top:1px;}
 .el.warn{color:#b3790c;font-weight:700;} .el.alert{color:var(--alert);font-weight:800;}
 .tag{display:inline-block;font-size:9.5px;font-weight:800;border-radius:4px;padding:0 5px;margin-top:2px;background:#eef2f5;color:#5c6b79;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.tag.abs{background:#b71c1c;color:#fff;} .tag.idx{background:#0277bd;color:#fff;} .tag.idx.ok{background:var(--green);}
+.tag.abs{background:#b71c1c;color:#fff;} .tag.cxl{background:#78858f;color:#fff;} .tag.add{background:#e3f0fb;color:#0d5c8f;} .tag.chg{background:#fff1d6;color:#8a5a00;}
+.c.abs.plan{border-left-style:dashed;} .tag.idx{background:#0277bd;color:#fff;} .tag.idx.ok{background:var(--green);}
 
 /* --- 着車プラン --- */
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;}
@@ -909,7 +910,7 @@ function closeMenu() { document.getElementById("navMenu").hidden = true; documen
    ========================================================== */
 let dockCards = [];
 function buildDock() {
-  const m = normMaster(D.dockMaster);
+  const m = normMaster(D.dockMaster), IA = D.idxAdded || {};
   dockCards = (m.data || []).map(o => {
     const id = String(o[ID_FIELD] || "");
     const p = D.placement[id] || {}, st = D.idxStatus[id];
@@ -919,9 +920,15 @@ function buildDock() {
       status: p.status || "plan", bay: p.bay || null, arriveAt: p.arriveAt || null,
       doneAt: p.doneAt || null, doneBay: p.doneBay || p.arriveBay || null,
       memo: p.memo || "", noshow: !!p.noshow, idx: (st && (st.raw || st.status)) || "",
+      // ドックマスター（IDX）からの取込で付いた印（PC のドックダッシュボードと同じ）
+      cxl: (p.status || "plan") === "plan" && !!(IA.cancel && IA.cancel[id]),
+      added: !!(IA.ids && IA.ids[id]),
+      tchg: (p.status || "plan") === "plan" && IA.chg && IA.chg[id] ? IA.chg[id] : null,
     };
   }).filter(c => c.id);
 }
+// 時刻の比較用の「2026/12/08 08:00-09:00」から開始の時刻だけ
+const iaStart = k => String(k || "").slice(11, 16);
 const idxTag = c => c.idx ? `<span class="tag idx${/CLOSED?/i.test(c.idx) ? " ok" : ""}">${esc(shortIdx(c.idx))}</span>` : "";
 function elapsedHTML(from) {
   const m = Math.max(0, Math.round((Date.now() - from) / 60000));
@@ -933,19 +940,19 @@ function dockCardHTML(c) {
     : `<span class="tm">${c.status === "done" ? (c.doneAt ? hhmm(c.doneAt) : "--:--") : (c.start ? hhmm(c.start) : "--:--")}</span>`;
   const sub = c.status === "arrive" ? (c.arriveAt ? elapsedHTML(c.arriveAt) : "")
     : c.status === "done" ? `<div class="el">${c.doneBay ? esc(c.doneBay) : ""}${c.arriveAt && c.doneAt ? " ・所要" + Math.round((c.doneAt - c.arriveAt) / 60000) + "分" : ""}</div>` : "";
-  return `<div class="c ${c.status}${late ? " late" : ""}${c.noshow ? " abs" : ""}" onclick="openSheet('${esc(c.id)}')">
+  return `<div class="c ${c.status}${late ? " late" : ""}${c.noshow || c.cxl ? " abs" : ""}" onclick="openSheet('${esc(c.id)}')">
     <div class="t1">${head}<span class="u">${c.units ? fmtN(c.units) : "—"}U</span></div>
     <div class="cr">${esc(c.carrier)}</div><div class="id">${esc(c.id)}</div>
-    ${sub}${c.noshow ? '<span class="tag abs">欠車</span>' : ""}${idxTag(c)}</div>`;
+    ${sub}${c.noshow ? '<span class="tag abs">欠車</span>' : ""}${c.cxl ? '<span class="tag cxl">キャンセル</span>' : ""}${c.added ? '<span class="tag add">追加</span>' : ""}${c.tchg ? `<span class="tag chg" title="${esc("ドックマスターで時刻変更 " + iaStart(c.tchg.from) + "→" + iaStart(c.tchg.to))}">時刻変更→${esc(iaStart(c.tchg.to))}</span>` : ""}${idxTag(c)}</div>`;
 }
 function renderDock() {
   const g = { plan: [], arrive: [], done: [] };
   dockCards.forEach(c => { if (g[c.status]) g[c.status].push(c); });
-  g.plan.sort((a, b) => (a.start || 0) - (b.start || 0));
+  g.plan.sort((a, b) => (a.cxl - b.cxl) || ((a.start || 0) - (b.start || 0)));   // キャンセルは最後
   g.arrive.sort((a, b) => String(a.bay || "").localeCompare(String(b.bay || "")));
   g.done.sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   ["plan", "arrive", "done"].forEach(k => {
-    document.getElementById("n-" + k).textContent = g[k].length;
+    document.getElementById("n-" + k).textContent = g[k].filter(c => !c.cxl).length;   // キャンセルは数えない
     document.getElementById("l-" + k).innerHTML = g[k].length ? g[k].map(dockCardHTML).join("") : `<div class="empty">なし</div>`;
   });
   if (view === "dock") document.getElementById("sub").textContent = hhmm(Date.now());
@@ -959,7 +966,9 @@ function fillSheet(id) {
   document.getElementById("s-cr").textContent = c.carrier;
   document.getElementById("s-id").textContent = c.id;
   const o = c.raw || {};
-  let h = srow("状態", c.status === "plan" ? (c.noshow ? "予定（欠車）" : "予定") : c.status === "arrive" ? "着車中" : "完了");
+  let h = srow("状態", c.status === "plan" ? (c.cxl ? "キャンセル（ドックマスターの一覧から消えた便）" : c.noshow ? "予定（欠車）" : "予定") : c.status === "arrive" ? "着車中" : "完了");
+  if (c.tchg) h += srow("時刻変更", iaStart(c.tchg.from) + " → " + iaStart(c.tchg.to) + "（ドックマスター）");
+  if (c.added) h += srow("追加", "最初の取込のあと、ドックマスターからの取込で増えた便");
   h += srow("受入枠", o["Schedule Date"] || "");
   // 着車プランの予定バース（受入枠の日付の計画）と、実績
   const pb = planBayOf(c);
@@ -1031,6 +1040,8 @@ function buildPlan() {
   planOpts = [...new Set([today, ymd(tm), ...Object.keys(cand).filter(d => d >= today)])].sort();
   planDate = planOpts.includes(planSel) ? planSel : (nd && nd >= today ? nd : today);
   planAppts = cand[planDate] ? (planDate === nd ? nAll : apptsOf(cand[planDate])) : [];
+  const IAc = (D.idxAdded && D.idxAdded.cancel) || {};
+  planAppts = planAppts.filter(a => !IAc[a.id]);   // ドックマスター（IDX）でキャンセルになった便は計算から外す（PC版と同じ）
   const pl = D.plans[planDate] || {};
   planAssign = pl.assign || {}; planUph = pl.uph || null; planUphF = pl.uphF || {};
 }
@@ -2615,6 +2626,7 @@ function start() {
   const on = (ref, fn) => ref.on("value", s => { fn(s.val()); render(); });
   on(root.child("master"), v => { D.dockMaster = v; buildDock(); buildPlan(); });
   on(root.child("placement"), v => { D.placement = v || {}; buildDock(); });
+  on(root.child("idxAdded"), v => { D.idxAdded = v || null; buildDock(); buildPlan(); });   // 取込で付いた印（追加・時刻変更・キャンセル）
   on(root.child("idxStatus"), v => { D.idxStatus = v || {}; buildDock(); });
   on(root.child("idxMaster"), v => { D.idxMaster = v || null; });
   on(root.child("floors"), v => { D.floors = Array.isArray(v) ? v.filter(Boolean) : []; });
