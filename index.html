@@ -128,7 +128,9 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
   min-width:54px;display:flex;align-items:center;justify-content:center;
   font-weight:800;font-size:16px;background:var(--fc);color:#fff;padding:0 4px;
 }
-.bays{flex:1;display:flex;}
+.bays{flex:1;display:flex;min-width:0;}
+/* 着車の枠は横にはみ出さない（長い文字があっても各バースが枠の幅を分け合う） */
+#floors{grid-template-columns:minmax(0,1fr);} #floors>.floor{min-width:0;} .bay-row{min-width:0;}
 .bay{
   flex:1;min-width:0;border-left:1px solid rgba(255,255,255,.18);
   display:flex;flex-direction:column;
@@ -177,7 +179,7 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 .bay-slot.dragover{background:rgba(255,255,255,.18);}
 .bay.occupied .bay-label{color:#fff;}
 .bay-slot.full.dragover{background:rgba(224,80,80,.30);cursor:not-allowed;}
-.bay-slot .card{width:100%;min-width:0;}
+.bay-slot .card{width:100%;min-width:0;flex-shrink:0;}   /* カードを縮めて中身を切らない（入りきらないときは着車の枠ごと縮める） */
 /* バースの中のカードは、枠に収まるように小さくまとめる（詳しい数量は「詳細」で見る） */
 .bay-slot .card{
   padding:5px 7px 6px;border-radius:7px;border-left-width:3px;
@@ -2448,8 +2450,17 @@ function fitFloors(){
   const el=document.getElementById('floors'); if(!el) return;
   el.style.zoom='';
   if(window.matchMedia('(max-width:560px)').matches) return;
-  const have=el.clientHeight, need=el.scrollHeight;
-  if(have>0 && need>have+2) el.style.zoom=String(Math.max(0.55, Math.floor(have/need*100)/100));
+  // 縦・横とも着車の枠に収まるまで縮める（字が小さくなるのは許容。最小35%）。縮めると折り返しが変わるので数回測り直す
+  let z=1;
+  for(let i=0;i<5;i++){
+    let r=Math.min(el.clientHeight/Math.max(1,el.scrollHeight), el.clientWidth/Math.max(1,el.scrollWidth));
+    // バースの中でカードが切れている（バースの中でスクロールが出る）ときも縮める
+    el.querySelectorAll('.bay-slot').forEach(s=>{ if(s.scrollHeight>s.clientHeight+1 && s.clientHeight>0) r=Math.min(r, s.clientHeight/s.scrollHeight); });
+    if(!(el.clientHeight>0) || r>=0.995) break;
+    z=Math.max(0.35, Math.floor(z*r*100)/100);
+    el.style.zoom=String(z);
+    if(z<=0.35) break;
+  }
 }
 window.addEventListener('resize', fitFloorsSoon);
 function applyZoom(){
