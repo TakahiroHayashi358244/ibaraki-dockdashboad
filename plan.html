@@ -427,6 +427,11 @@ header{flex-wrap:wrap!important;overflow-x:visible!important;row-gap:4px;}
 .dm.tl #dmArea .now{top:0;bottom:0;right:auto;width:0;border-top:0;border-left:2px solid #e05050;}
 .dm.tl #dmArea .cl{display:none;}
 .dm.tl .lmtg{left:4px;right:auto;top:50%;bottom:auto;transform:translateY(-50%);}
+.dm.tl .nmc{left:0;right:0;width:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:0 10px;overflow:hidden;box-sizing:border-box;border-top:1px solid #e3e8ee;}
+.dm.tl .nmc .nmh{margin:0 4px 0 0;}
+.dm.tl .nmc .nmh br{display:none;}
+.dm.tl .nmc .nmr .nm{flex:none;}
+.dm.tl .dmc.dpill:hover{transform-origin:0 50%;}
 .dm.tl .dmc:hover{min-height:0;min-width:fit-content;}
 .dm.tl .dmc.dmx .x3{display:inline-block;margin-right:6px;}
 .dm.tl .dmc .d2,.dm.tl .dmc .d3{display:inline;margin-right:6px;}
@@ -1588,18 +1593,22 @@ function render() {
   if (isSum()) { markDmView(); wrap.innerHTML = viewSumHTML(R); return; }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
-  NMW = allNar() ? 46 : 64;   // 配置の名前の列：スマホの「全部」では細く
+  NMW = allNar() ? 46 : isTL() ? 40 : 64;   // 配置の名前の列：スマホの「全部」では細く。タイムラインでは名前を横に並べる帯の高さ
   if (allNar()) { DM.LMW = 12; CFG.fit = true; }
   if (hcPop()) DM.HEAD1 = 46;   // 見出しに「配置 n名」のボタンを入れる分   // スマホの「全部」：負荷の一覧は色だけの細い帯・幅合わせ
   if (isAll()) {   // 全体：時間の縦の長さも画面の高さに合わせる
     const rows = (R.H.length || 1) * 4;
     DM.ROW = Math.max(8, Math.min(16, Math.floor((wrap.clientHeight - DM.HEAD1 - DM.HEAD2 - 8) / rows)));
   }
-  if (isTL()) {   // タイムライン：バースの行の高さは固定。PCは時間の幅を画面の横幅に合わせる（拡大・縮小はしない）
-    Object.assign(DM, isNarrow() ? TL_N : TL_PC);
-    if (!isNarrow() && CFG.fit !== false) DM.ROW = Math.max(14, Math.min(40, Math.floor((wrap.clientWidth - DM.HEAD1 - DM.HEAD2 - 8) / ((R.H.length || 1) * 4))));
+  if (isTL()) {   // タイムライン：時間の幅を画面の横幅に合わせる（拡大・縮小はしない）
+    // ドックマスター：バースの行の高さは固定（スマホは横にスクロール）／配置：全フロア・全時間を1画面に（バースの行の高さも画面の高さに合わせる）
+    Object.assign(DM, isHaichi() ? (isNarrow() ? TL_HN : TL_H) : (isNarrow() ? TL_N : TL_PC));
+    const fitW = Math.floor((wrap.clientWidth - DM.HEAD1 - DM.HEAD2 - 8) / ((R.H.length || 1) * 4));
+    if (isHaichi()) DM.ROW = Math.max(5, Math.min(40, fitW));
+    else if (!isNarrow() && CFG.fit !== false) DM.ROW = Math.max(14, Math.min(40, fitW));
   }
-  wrap.innerHTML = dmHTML(R, isTL() ? 0 : wrap.clientWidth);
+  // タイムラインの配置：dmCols の「幅に合わせる」計算を、画面の高さに対して使う（行＝バースの高さが決まる）
+  wrap.innerHTML = dmHTML(R, isTL() ? (isHaichi() ? wrap.clientHeight : 0) : wrap.clientWidth);
   const root = wrap.querySelector(".dm");
   if (isTL()) tlApply(root);
   // 幅合わせ（既定）：PCの画面の横幅に合わせ、全フロアのバースが横に収まる倍率にする
@@ -1625,7 +1634,7 @@ function render() {
     }
   }
   // スマホの全体：縮小で縦が余るので、時間の行を高くして画面の高さいっぱいに使う
-  if (root && allNar()) {
+  if (root && allNar() && !isTL()) {
     const zz = parseFloat(root.style.zoom) || 1, rows = (R.H.length || 1) * 4;
     const want = Math.min(48, Math.floor((wrap.clientHeight / zz - DM.HEAD1 - DM.HEAD2 - 8) / rows));
     if (want > DM.ROW) { DM.ROW = want; wrap.innerHTML = dmHTML(R, wrap.clientWidth); const r2 = wrap.querySelector(".dm"); if (r2) { r2.style.minWidth = "0"; r2.style.zoom = zz; } }
@@ -1645,6 +1654,9 @@ const DM_FULL = { ROW: 20, TIMEW: 44, TOTW: 46, HEAD1: 52, HEAD2: 22, MINW: 74, 
 // タイムライン：ROW＝15分の幅、COLW＝バース1行の高さ、HEAD1＝フロア名の欄の幅、HEAD2＝バース名の欄の幅、TIMEW＝時刻の段の高さ、TOTW＝台・U の段の高さ、LMW＝負荷の段の高さ
 const TL_PC = { ROW: 22, COLW: 40, HEAD1: 110, HEAD2: 54, TIMEW: 22, TOTW: 22, LMW: 34 };
 const TL_N  = { ROW: 20, COLW: 40, HEAD1: 64, HEAD2: 48, TIMEW: 20, TOTW: 20, LMW: 30 };
+// 配置のタイムライン：MINW〜MAXW＝バース1行の高さの範囲（画面の高さに合わせて決める）
+const TL_H  = { ROW: 20, COLW: 24, HEAD1: 92, HEAD2: 40, TIMEW: 18, TOTW: 18, LMW: 24, MINW: 10, MAXW: 34 };
+const TL_HN = { ROW: 8, COLW: 16, HEAD1: 52, HEAD2: 30, TIMEW: 16, TOTW: 16, LMW: 12, MINW: 6, MAXW: 26 };
 const DM_ALL  = { ROW: 12, TIMEW: 36, TOTW: 38, HEAD1: 30, HEAD2: 16, MINW: 18, MAXW: 64, LMW: 40 };
 // 「配置」＝全体と同じ大きさで、バースの列をなくしてフロアの枠だけにし、空いた幅に各フロアの配置（個人名）を出す
 CFG.hideF = [];   // フロアの絞り込みはやめた（ボタンなし）。スマホなど狭い画面では、上のフロアのタブで1フロアずつ表示する（applyMFl）
@@ -1682,11 +1694,10 @@ function markDmView() {
   const v = isSum() ? "sum" : isHaichi() ? "haichi" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   const o = isTL() ? "tl" : "grid"; document.querySelectorAll("#dmOri button").forEach(b => b.classList.toggle("on", b.dataset.o === o));
 }
-// タイムライン（時刻が横・バースが縦）。「配置」「集計」はグリッドのまま
-const isTL = () => !!CFG.tl && !isHaichi() && !isSum();
+// タイムライン（時刻が横・バースが縦）。ドックマスター・配置の両方で使える（集計は表ではないので対象外）
+const isTL = () => !!CFG.tl && !isSum();
 function setTl(v) {
   CFG.tl = !!v;
-  if (v && isHaichi()) CFG.dmView = "dm";   // 配置はグリッドだけなので、ドックマスターに切り替える
   saveCfg();
   const w = document.getElementById("gridWrap"); if (w) { w.scrollTop = 0; w.scrollLeft = 0; }
   render();
@@ -1749,7 +1760,7 @@ function showHcPop(f, el) {
     ;
   d.querySelector(".hp-h").insertAdjacentHTML("beforeend", `<em>タップで閉じる</em>`);
   document.body.appendChild(d);
-  const dh = document.querySelector("#gridWrap .dmh");
+  const dh = document.querySelector("#gridWrap .dmh .corner");   // タイムラインでは見出しの枠自体に大きさがないので、左上の枠で測る
   const top = dh ? dh.getBoundingClientRect().top : 160;   // 表の見出し（フロア名・n名▾）の上まで
   d.style.left = "4px"; d.style.right = "4px"; d.style.top = "4px";
   d.style.maxHeight = Math.max(90, top - 8) + "px";
@@ -1812,7 +1823,7 @@ function dmCols(R, availW) {
       const cw = emp ? Math.max(allNar() ? 3 : 8, Math.round(DM.COLW * EMPR)) : DM.COLW;
       cols.push({ k: j < B.nBays ? "bay" : "ex", f: fl.name, fi, b: j < B.nBays ? ln : "", label: ln, rsv: B.rsv.has(ln), emp, x, w: cw }); x += cw;
     });
-    const GMIN = allNar() ? 40 : 90;
+    const GMIN = isTL() ? 36 : allNar() ? 40 : 90;   // タイムラインでは高さ（フロア名は横書きで収まる）
     if (isAllOnly() && x - g.x < GMIN && cols.length > first) { const lc = cols[cols.length - 1]; lc.w += g.x + GMIN - x; x = g.x + GMIN; }   // 見出し（フロア名・台数）が読める幅は残す
     g.first = first; g.w = x - g.x; groups.push(g);
   });

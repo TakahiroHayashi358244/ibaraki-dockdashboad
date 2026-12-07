@@ -1067,7 +1067,7 @@ const reflectState = a => PlanCore.reflectState(a.id, (planAssign[a.key] || {}).
 function toggleNg() { showNg = !showNg; render(); }
 /* 着車プランの表示：dm＝ドックマスター／haichi＝配置（どちらも plan.html?view=1＝閲覧専用 を埋め込む）／sum＝集計（この画面） */
 let planSub = (() => { try { return localStorage.getItem("mPlanSub") || "dm"; } catch (e) { return "dm"; } })(), planFrDate = "";
-// 着車プランの向き：false＝グリッド（時刻が縦）／true＝タイムライン（時刻が横・バースが縦）。ドックマスター表示のときだけ
+// 着車プランの向き：false＝グリッド（時刻が縦）／true＝タイムライン（時刻が横・バースが縦）。ドックマスター・配置の両方
 let planTl = (() => { try { return localStorage.getItem("mPlanTl") === "1"; } catch (e) { return false; } })();
 function setPlanTl(v) { planTl = !!v; try { localStorage.setItem("mPlanTl", planTl ? "1" : "0"); } catch (e) { /* 無視 */ } const f = document.querySelector("#v-plan > iframe"); if (f && f.contentWindow) f.contentWindow.postMessage({ planTl }, "*"); render(); }
 function setPlanSub(v) { planSub = v; try { localStorage.setItem("mPlanSub", v); } catch (e) { /* 無視 */ } planFrame(); render(); }
@@ -1087,7 +1087,7 @@ function renderPlan() {
   const subs = [["dm", "ドックマスター"], ["haichi", "配置"], ["sum", "集計"]];
   const subSw = subs.map(([k, n]) => `<button class="${k === planSub ? "on" : ""}" onclick="setPlanSub('${k}')">${n}</button>`).join("");
   if (planSub !== "sum") {
-    const ori = planSub === "dm" ? `<span class="sw-sep"></span><button class="${planTl ? "" : "on"}" onclick="setPlanTl(false)">グリッド</button><button class="${planTl ? "on" : ""}" onclick="setPlanTl(true)">タイムライン</button>` : "";
+    const ori = planSub !== "sum" ? `<span class="sw-sep"></span><button class="${planTl ? "" : "on"}" onclick="setPlanTl(false)">グリッド</button><button class="${planTl ? "on" : ""}" onclick="setPlanTl(true)">タイムライン</button>` : "";
     document.getElementById("sw").innerHTML = subSw + ori;
     document.getElementById("sub").textContent = planFrDate ? planFrDate.slice(5).replace("-", "/") + " の計画" : "着車プラン";
     return;
