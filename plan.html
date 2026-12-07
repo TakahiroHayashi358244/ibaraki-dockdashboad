@@ -712,6 +712,10 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
   header .o-more.open .morepop{display:flex;}
   header .o-more.open .mmore{background:var(--panel2);}
   header .morepop .btn{text-align:left;}
+  header .morepop > .fld,header .morepop > .o-csv{order:-1;margin:0;}   /* 予約・シフト・CSV読込を先頭に */
+  header .morepop > .fld{justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);white-space:nowrap;}
+  header .morepop > .fld select{max-width:none!important;}
+  header .morepop > .o-csv{margin-bottom:4px;}
   header .hstats{gap:4px!important;}
   header .hstats .stat{padding:3px 7px!important;}
   header .hstats .legend{display:grid;grid-template-columns:auto auto;gap:0 8px;font-size:10px;line-height:13px;}   /* 色の見方は2段に畳んで幅を取らない */
@@ -862,7 +866,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-見出し整理）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-見出し整理</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-見出し整理2）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-見出し整理2</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1690,8 +1694,17 @@ function renderMFl(R) {
   el.innerHTML = `<button type="button" class="${m === "all" ? "on" : ""}" onclick="setMFl('all')">全部<small>${S.appts.length}台</small></button>`
     + S.floors.map((f, i) => `<button type="button" class="${m === f.name ? "on" : ""}" style="--fc:${floorColor(i)}" onclick="setMFl('${esc(f.name)}')">${esc(f.name)}<small>${t(f.name)}台</small></button>`).join("");
 }
+// PC：予約・シフト・CSV読込も「その他」に入れる（閲覧専用ではシフトを見出しに残すので動かさない）
+(() => {
+  if (VIEW) return;
+  const mp = document.querySelector("header .morepop"); if (!mp) return;
+  [".o-csv", ".o-shift", ".o-src"].forEach(q => { const el = document.querySelector("header > " + q); if (el) mp.insertBefore(el, mp.firstChild); });
+  document.getElementById("shiftSel").addEventListener("change", () => { const w = document.querySelector(".o-more.open"); if (w) w.classList.remove("open"); });
+  document.getElementById("srcSel").addEventListener("change", () => { const w = document.querySelector(".o-more.open"); if (w) w.classList.remove("open"); });
+})();
 function toggleMore(e) { e.stopPropagation(); const w = e.currentTarget.parentNode; const on = w.classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", on); }
-document.addEventListener("click", e => { const w = document.querySelector(".o-more.open"); if (w && !(e.target.closest && e.target.closest(".mmore"))) { w.classList.remove("open"); const b = w.querySelector(".mmore"); if (b) b.setAttribute("aria-expanded", "false"); } });
+// 「その他」の中の予約・シフトの選択を押したときは閉じない（選び終わったら閉じる）
+document.addEventListener("click", e => { const w = document.querySelector(".o-more.open"); if (w && !(e.target.closest && (e.target.closest(".mmore") || e.target.closest(".morepop .fld")))) { w.classList.remove("open"); const b = w.querySelector(".mmore"); if (b) b.setAttribute("aria-expanded", "false"); } });
 function toggleMMenu() { const on = document.body.classList.toggle("mopen"); const b = document.getElementById("mMenuBtn"); if (b) { b.setAttribute("aria-expanded", on); b.textContent = on ? "閉じる" : "メニュー"; } }
 if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remove("mopen"); if (S.appts.length || S.date) render(); }; MQ_NARROW.addEventListener ? MQ_NARROW.addEventListener("change", f) : MQ_NARROW.addListener(f); }
 // 表示は「ドックマスター」と「配置」の2つ（「全体」は配置に統合。前に全体を選んでいた人は配置にする）
