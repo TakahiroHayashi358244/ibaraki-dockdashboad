@@ -125,6 +125,13 @@ body[data-v="ind"] header{background:#334155;}
 .xsh tbody tr:nth-child(even) td:not(.xrn){background:#f9fbfc;}
 .xsh tbody tr:nth-child(even) td.xid{background:#f9fbfc;}
 .xsh td.xfl{font-weight:800;}
+.xsh td.xlk{color:#0f5f86;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+.sheet .po{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;}
+.sheet .po h3{margin:0 0 4px;font-size:13px;} .sheet .po .pst{font-size:12px;color:var(--sub);margin-bottom:4px;} .sheet .po .pst.err{color:#b91c1c;}
+.sheet .po .ptw{max-height:40vh;overflow:auto;border:1px solid var(--line);}
+.sheet .po table{border-collapse:collapse;width:100%;font-size:11.5px;font-variant-numeric:tabular-nums;}
+.sheet .po th,.sheet .po td{border-bottom:1px solid #eef1f4;padding:3px 5px;text-align:left;vertical-align:top;}
+.sheet .po th{position:sticky;top:0;background:#eef1f4;} .sheet .po td.k{white-space:nowrap;font-weight:700;} .sheet .po td.n{text-align:right;white-space:nowrap;}
 .xsh td.xun{color:#b45309;font-weight:700;}
 .xsh td.r-ok{color:#15803d;} .xsh td.r-ng{color:#b91c1c;font-weight:700;} .xsh td.r-run,.xsh td.r-wait{color:#0369a1;} .xsh td.r-no{color:#8a97a3;}
 .xsh tfoot td{position:sticky;bottom:0;background:#eef1f4!important;font-weight:800;border-top:2px solid #c9d2da;}
@@ -1011,8 +1018,8 @@ function planBayOf(c) {
   }
   return "";
 }
-function openSheet(id) { openId = id; fillSheet(id); document.getElementById("sheet").classList.add("show"); document.getElementById("mask").classList.add("show"); }
-function closeSheet() { openId = null; document.getElementById("sheet").classList.remove("show"); document.getElementById("mask").classList.remove("show"); }
+function openSheet(id) { planOpenId = null; const po = document.getElementById("s-po"); if (po) po.hidden = true; openId = id; fillSheet(id); document.getElementById("sheet").classList.add("show"); document.getElementById("mask").classList.add("show"); }
+function closeSheet() { openId = null; planOpenId = null; document.getElementById("sheet").classList.remove("show"); document.getElementById("mask").classList.remove("show"); }
 
 /* ==========================================================
    ② 着車プラン
@@ -1176,6 +1183,7 @@ function renderSheet() {
     if (c.n) return `<td class="xn">${v == null ? "" : fmtN(v)}</td>`;
     if (c.k === "f") return v ? `<td class="xfl" style="color:var(--f${(fi[v] || 0) % 5})">${esc(v)}</td>` : `<td class="xun">未割当</td>`;
     if (c.k === "r") { const st = reflectState(a) || ""; return `<td class="xc r-${st}">${esc(v)}</td>`; }
+    if (c.k === "id") return `<td class="xid xlk" onclick="openPlanSheet('${esc(a.id)}')">${esc(v)}</td>`;
     return `<td class="${c.c || ""}">${esc(v)}</td>`;
   }).join("")}</tr>`).join("");
   const sum = k => L.reduce((t, a) => t + (+a[k] || 0), 0);
@@ -1184,6 +1192,58 @@ function renderSheet() {
   const sc = el.querySelector("table") ? [el.scrollLeft, el.scrollTop] : null;
   el.innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
   if (sc) { el.scrollLeft = sc[0]; el.scrollTop = sc[1]; }
+  if (planOpenId) fillPlanSheet(planOpenId);
+}
+/* 便番号を押したときの詳細（ドック状況と同じ下からの小窓）。商品（FCリサーチ）は PC で確認した結果を読むだけ */
+let planOpenId = null;
+const PO_INFO_M = {};   // Appointment Id → {info, loaded}
+function openPlanSheet(id) {
+  openId = null; planOpenId = id;
+  fillPlanSheet(id);
+  document.getElementById("sheet").classList.add("show"); document.getElementById("mask").classList.add("show");
+  const k = String(id).replace(/[.#$\[\]\/]/g, "");
+  // 商品の確認結果は開くたびに読み直す（PC で確認し直した結果を出すため。1便分だけ）
+  PO_INFO_M[k] = Object.assign({}, PO_INFO_M[k], { loaded: !!PO_INFO_M[k] });
+  try {
+    firebase.database().ref(DOCK_ROOT + "/poInfo/" + k).once("value", s => { PO_INFO_M[k] = { loaded: true, info: s.val() }; if (planOpenId === id) fillPlanSheet(id); },
+      () => { PO_INFO_M[k] = { loaded: true, info: null }; if (planOpenId === id) fillPlanSheet(id); });
+  } catch (e) { PO_INFO_M[k] = { loaded: true, info: null }; }
+}
+function poColsM(cols) {
+  const f = re => cols.findIndex(c => re.test(c));
+  const po = f(/発注書|^PO/i), sku = f(/SKU|FNSKU|ASIN/i), n = f(/残数|数量|期待|Expected|Qty|Quantity|Units?/i), t = f(/タイトル|Title|商品名|品名/i);
+  return { po, sku: sku >= 0 ? sku : 0, n, t };
+}
+function fillPlanSheet(id) {
+  const a = planAppts.find(x => x.id === id);
+  if (!a) { closeSheet(); return; }
+  const x = planAssign[a.key] || {};
+  document.getElementById("s-cr").textContent = a.cname || "—";
+  document.getElementById("s-id").textContent = a.id;
+  let h = srow("計画日", planDate ? planDateLabel(planDate) : "");
+  h += srow("受入枠", (a.dt ? hhmm(a.dt) : "") + (a.end ? "〜" + a.end : ""));
+  h += srow("フロア", x.f || "未割当") + srow("バース", shBay(a) || (x.f ? "バース未定" : "—"));
+  h += srow("ドック", curDoor(a) || a.dock || "—") + srow("ドックマスタへの反映", RF_LABEL[reflectState(a)] || "—");
+  h += srow("Units", a.units != null ? fmtN(a.units) : "") + srow("Cartons", a.cartons != null ? fmtN(a.cartons) : "") + srow("Pallets", a.pallets != null ? fmtN(a.pallets) : "");
+  h += srow("タイプ", a.type || "");
+  document.getElementById("s-dl").innerHTML = h;
+  // 商品（FCリサーチ）
+  const k = String(id).replace(/[.#$\[\]\/]/g, ""), o = PO_INFO_M[k] || {}, info = o.info;
+  let st = "", cls = "", tbl = "";
+  if (!o.loaded) st = "読み込み中…";
+  else if (!info) st = "まだ確認していません（PCの着車プランから確認できます）";
+  else if (info.err) { st = "確認できませんでした：" + info.err + "（PCの着車プランの「再確認」で確認し直せます）"; cls = " err"; }
+  else {
+    const rows = [];
+    (info.tables || []).forEach(tb => { const c = poColsM(tb.cols || []); (tb.rows || []).forEach(r => rows.push({ sku: r[c.sku] || "", n: c.n >= 0 ? r[c.n] : "", t: c.t >= 0 ? r[c.t] : "" })); });
+    const d = new Date(info.at || 0);
+    st = `${d.getMonth() + 1}/${d.getDate()} ${hhmm(d)} 確認　PO ${(info.pos || []).join("・") || "—"}　${rows.length}品目`;
+    if (rows.length) tbl = `<div class="ptw"><table><tr><th>SKU</th><th>数</th><th>タイトル</th></tr>${rows.slice(0, 200).map(r => `<tr><td class="k">${esc(r.sku)}</td><td class="n">${esc(r.n)}</td><td>${esc(r.t)}</td></tr>`).join("")}</table></div>`;
+  }
+  let po = document.getElementById("s-po");
+  if (!po) { po = document.createElement("div"); po.id = "s-po"; po.className = "po"; document.getElementById("s-dl").after(po); }
+  po.hidden = false;
+  po.innerHTML = `<h3>商品（FCリサーチ）</h3><div class="pst${cls}">${esc(st)}</div>${tbl}`;
 }
 // 表の中身をCSVで保存（この端末に保存するだけ。Firebaseには書かない）
 function planCsv() {
