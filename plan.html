@@ -535,6 +535,14 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmpop .pp-pos{margin-top:3px;font-size:10.5px;color:var(--sub);}
 .dmpop .pp-pos.err{color:#c0392b;}
 /* 商品画像の吹き出し：小窓の一覧の横に出す（一覧はそのまま見られる・押せる） */
+#impLog{position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.45);display:flex;align-items:flex-start;justify-content:center;padding-top:8vh;}
+#impLog .il-box{background:#fff;border-radius:12px;padding:14px 16px;width:min(760px,94vw);max-height:80vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.35);}
+#impLog .il-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+#impLog .il-note{font-size:11.5px;color:#5c6b79;margin-bottom:6px;}
+#impLog .il-row{border-top:1px solid #e3e8ee;padding:8px 0;font-size:12.5px;}
+#impLog .il-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;} #impLog .il-s{color:#5c6b79;}
+#impLog .il-tag{font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;background:#e3f1fc;color:#2f74b5;}
+#impLog .il-d{margin:4px 0 0 12px;color:#334;word-break:break-all;}
 #poImgView{position:fixed;z-index:9999;width:260px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#fff;border:1px solid #c9d3dd;border-radius:10px;padding:8px;box-shadow:0 8px 28px rgba(15,23,42,.3);}
 #poImgView::before{content:"";position:absolute;top:var(--ay,20px);width:10px;height:10px;background:#fff;border:1px solid #c9d3dd;transform:rotate(45deg);}
 #poImgView.r::before{left:-6px;border-right:0;border-top:0;} #poImgView.l::before{right:-6px;border-left:0;border-bottom:0;} #poImgView.b::before{display:none;}
@@ -859,6 +867,8 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="zoom-ctl mx o-zoom" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
     <button class="btn primary mx o-pdf" onclick="makePDF()">PDF作成</button>
     <span class="o-more"><button class="btn mmore" type="button" onclick="toggleMore(event)" aria-expanded="false">その他 ▾</button><span class="morepop">
+    <button class="btn mx o-idximp" onclick="idxImport()" title="計画日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込む（割当は残す）">IDXから取込</button>
+    <button class="btn mx o-implog" onclick="openImportLog()" title="予約の取込（CSV・IDX）の履歴">取込の履歴</button>
     <button class="btn mx o-auto" onclick="autoAssign()">自動割当</button>
     <button class="btn danger mx o-clr" onclick="clearAssign()">割当解除</button>
     <button class="btn mx o-sum" onclick="toggleSummary()">サマリ</button>
@@ -869,7 +879,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-IDX変更の反映）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-IDX変更の反映</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-IDXから取込）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-IDXから取込</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1186,29 +1196,109 @@ function ingestCSVText(text, name) {
   const headers = rows[0].map((h, i) => (h || "").trim() || ("列" + (i + 1)));
   if (!headers.includes(ID_FIELD)) { toast("「" + ID_FIELD + "」列がありません"); return; }
   const valueRows = rows.slice(1).map(r => headers.map((h, i) => (r[i] || "").trim()));
-  const payload = { headers, rows: valueRows, name, savedAt: Date.now() };
-  poClearFor(valueRows.map(r => r[headers.indexOf(ID_FIELD)]));   // 商品（FCリサーチ）の確認結果は、CSVを取り込み直したら消す
-  archiveMaster(S.masters.next);   // 差し替える前の分（当日分）を念のため保存
-  S.masters.next = payload; S.src = "next"; document.getElementById("srcSel").value = "next";
+  ingestRows(headers, valueRows, { name, src: "csv" });
+}
+/* ---- 予約の取込（CSV・IDX 共通） ----
+   その日が今日より後なら「翌日分」（/dock/nextMaster）、今日以前なら「保存済み」（/dock/planMasters/<日付>）に入れる（CSVは今までどおり翌日分）。
+   割当は消さない：同じ便はそのまま、新しい便はドックマスターのドアの位置（分からなければドック外）、消えた便は計画から外れる。
+   取込の履歴 /dock/importLog/<日付>/<時刻>（ドックダッシュボードと同じ形）。CSVの取込はその日の最初の取込とし、それより前の履歴は消す */
+function ingestRows(headers, valueRows, opt) {
+  opt = opt || {};
+  const now = Date.now();
+  const payload = { headers, rows: valueRows, name: opt.name || "", savedAt: now };
+  const date = masterDate(payload);
+  const toSaved = opt.src === "idx" && date && date <= planToday();
+  const prevM = toSaved ? (S.masters.saved || {})[date] : S.masters.next;
+  const hist = importDiffPlan(prevM, payload, date, opt);
+  poClearFor(valueRows.map(r => r[headers.indexOf(ID_FIELD)]));   // 商品（FCリサーチ）の確認結果は、取り込み直したら消す
+  if (!toSaved) archiveMaster(S.masters.next);   // 差し替える前の分（当日分）を念のため保存
+  if (toSaved) { S.masters.saved = Object.assign({}, S.masters.saved, { [date]: Object.assign({ date }, payload) }); S.src = "saved"; S.date = date; document.getElementById("planDate").value = date; }
+  else { S.masters.next = payload; S.src = "next"; }
+  document.getElementById("srcSel").value = S.src;
   undoStack = [];
-  rebuildAppts(true);
+  rebuildAppts(!toSaved);
   // 商品（FCリサーチ）：取り込んだ全便をまとめて確認に出す（IDXのマスターPCが順番に調べる）
-  poRequestAll(valueRows.map(r => r[headers.indexOf(ID_FIELD)]), "CSVを取り込んだので");
-  if (TEST) toast(valueRows.length + "件 読込みました（テスト版：この画面だけで使い、共有はしません）");
+  poRequestAll(valueRows.map(r => r[headers.indexOf(ID_FIELD)]), opt.src === "idx" ? "IDXから取り込んだので" : "CSVを取り込んだので");
+  const what = opt.src === "idx" ? "ドックマスター（IDX）から取り込みました" : "読込みました";
+  if (TEST) toast(valueRows.length + "件 " + what + "（テスト版：この画面だけで使い、共有はしません）");
   else if (fbDB) {
-    fbDB.ref(DOCK_ROOT + "/nextMaster").set(payload)
-      .then(() => { toast(valueRows.length + "件を翌日分として保存しました"); archiveMaster(payload); })
+    const up = {};
+    if (toSaved) up[DOCK_ROOT + "/planMasters/" + date] = Object.assign({ date, from: "idx" }, payload);
+    else up[DOCK_ROOT + "/nextMaster"] = opt.src === "idx" ? Object.assign({ from: "idx" }, payload) : payload;
+    if (date) { if (hist.first) up[DOCK_ROOT + "/importLog/" + date] = { [String(hist.at)]: hist }; else up[DOCK_ROOT + "/importLog/" + date + "/" + hist.at] = hist; }
+    fbDB.ref().update(up)
+      .then(() => { toast(valueRows.length + "件 " + what + (toSaved ? "（当日分）" : "（翌日分）") + "　" + importSummaryPlan(hist)); if (!toSaved) archiveMaster(payload); })
       .catch(e => toast("保存に失敗: " + (e.message || e)));
-  } else toast(valueRows.length + "件 読込みました");
-  // 取込直後：これまでの割当は全部捨てて、すべて未割当にする（自動割当は押すまで行わない）
+  } else toast(valueRows.length + "件 " + what);
+  // 取込直後：割当は残し、まだ割当のない便だけドックマスターのドアの位置に置く（自動割当は押すまで行わない）
   planReady.then(() => {
     if (!S.appts.length) return;
-    pushUndo();
-    S.plan.assign = {};
     const n = seedDock();
     render(); savePlan();
-    toast(`${n}台をドックマスターのドアの位置に置きました${S.appts.length - n ? `（ドアが分からない ${S.appts.length - n}台は「ドック外」）` : ""}`);
+    const un = S.appts.filter(a => !(S.plan.assign[a.key] && S.plan.assign[a.key].f)).length;
+    if (n || un) toast(`新しい便 ${n}台をドックマスターのドアの位置に置きました${un ? `（未割当 ${un}台）` : ""}`);
   });
+}
+function importDiffPlan(prevM, M, date, opt) {
+  const h = { at: Date.now(), date: date || "", src: opt.src || "csv", by: opt.by || ("着車プラン" + (TEST ? "（テスト版）" : "")), name: opt.name || "", count: (M.rows || []).length, first: false, add: [], cancel: [], time: [], dock: [], qty: [] };
+  if (h.src === "csv" || !prevM || masterDate(prevM) !== date) { h.first = true; return h; }
+  const obj = MM => { const hi = {}; MM.headers.forEach((x, i) => hi[x] = i); return new Map(MM.rows.map(r => [String(r[hi[ID_FIELD]] || ""), Object.fromEntries(MM.headers.map((x, i) => [x, r[i] == null ? "" : String(r[i])]))]).filter(([k]) => k)); };
+  const a = obj(prevM), b = obj(M);
+  const sk = v => { const m = String(v || "").match(/(\d{1,2}):(\d{2})[^\d]*(?:.*?(\d{1,2}):(\d{2}))?/); return m ? m[1].padStart(2, "0") + ":" + m[2] + (m[3] ? "-" + m[3].padStart(2, "0") + ":" + m[4] : "") : ""; };
+  const dk = v => { const m = String(v || "").split("[")[0].trim().match(/(\d{3})([12])(?!\d)/); return m ? m[1] + (m[2] === "1" ? "A" : "B") : ""; };
+  b.forEach((r, id) => {
+    const p = a.get(id); if (!p) { h.add.push(id); return; }
+    const x = sk(p["Schedule Date"]), y = sk(r["Schedule Date"]); if (x && y && x !== y) h.time.push({ id, from: x, to: y });
+    const dx = dk(p["Dock"]), dy = dk(r["Dock"]); if (dy && dx !== dy) h.dock.push({ id, from: dx, to: dy });
+    const q = o => [o["Pallets"], o["Cartons"], o["Units"]].map(v => String(v || "0")).join("/"); if (q(p) !== q(r)) h.qty.push({ id, from: q(p), to: q(r) });
+  });
+  a.forEach((p, id) => { if (!b.has(id)) h.cancel.push(id); });
+  return h;
+}
+function importSummaryPlan(h) {
+  if (h.first) return "この日の最初の取込（ここから履歴を残します）";
+  const p = [["追加", h.add], ["キャンセル", h.cancel], ["時刻変更", h.time], ["ドア変更", h.dock], ["数量変更", h.qty]].filter(([, v]) => v && v.length).map(([n, v]) => n + " " + v.length + "台");
+  return p.length ? p.join("・") : "前の取込から変わった便はありません";
+}
+/* ---- IDXから取込（その他の中のボタン） ----
+   計画日の一覧を IDX のマスターPC（スクリプト 1.58.0〜）に頼み、/dock/idxImport/<日付> に届いたら取り込む */
+let idxImpWait = null;
+function idxImport() {
+  if (VIEW) return;
+  if (!fbDB || !idxCode) { toast("連携コードが未設定か、Firebaseに接続されていないため、IDXに依頼できません"); return; }
+  if (idxImpWait) { toast("取込中です。しばらくお待ちください"); return; }
+  const date = S.date || planTomorrow();
+  if (!confirm(`${dateLabel(date)} の予約を、ドックマスター（IDX）の一覧から取り込みます。\n・同じ便の割当はそのまま残します（新しい便はドックマスターのドアの位置へ）。\n・前の取込から変わった便は「取込の履歴」に残ります。${TEST ? "\n・テスト版：この画面だけで使い、共有はしません。" : ""}`)) return;
+  const reqAt = Date.now();
+  const ref = fbDB.ref(DOCK_ROOT + "/idxImport/" + date);
+  const fn = ref.on("value", s => {
+    const v = s.val(); if (!v || !(v.at >= reqAt) || !Array.isArray(v.headers) || !Array.isArray(v.rows)) return;
+    stop();
+    if (!v.rows.length) { toast("ドックマスター（IDX）の一覧に便がありませんでした（取り込んでいません）"); return; }
+    ingestRows(v.headers, v.rows.map(r => v.headers.map((h, i) => String((r && r[i]) != null ? r[i] : ""))), { name: "IDXから取込 " + hmm(new Date(v.at).getHours() * 60 + new Date(v.at).getMinutes()), src: "idx" });
+  });
+  const tm = setTimeout(() => { stop(); toast("ドックマスター（IDX）から応答がありません。マスターPCで IDX の画面とスクリプト（1.58.0以降）が動いているか確認してください"); }, 90000);
+  const stop = () => { ref.off("value", fn); clearTimeout(tm); idxImpWait = null; };
+  idxImpWait = stop;
+  fbDB.ref(DOCK_ROOT + "/idxImportReq").set({ at: reqAt, date, by: "着車プラン" + (TEST ? "（テスト版）" : ""), code: idxCode, site: "HFO1", from: TEST ? "plan-test" : "plan" })
+    .then(() => toast("ドックマスター（IDX）へ一覧の取込を依頼しました"))
+    .catch(e => { stop(); toast("IDXへの依頼を送れませんでした: " + (e.message || e)); });
+}
+// 取込の履歴（計画日の分）
+function openImportLog() {
+  if (!fbDB) { toast("Firebaseに接続されていません"); return; }
+  const date = S.date;
+  fbDB.ref(DOCK_ROOT + "/importLog/" + date).once("value").then(s => {
+    const L = Object.values(s.val() || {}).sort((a, b) => b.at - a.at);
+    const tm = t => { const d = new Date(t); return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    const det = (n, arr, f) => arr && arr.length ? `<div class="il-d"><b>${n} ${arr.length}台</b> ${arr.map(f).map(esc).join("、")}</div>` : "";
+    const body = L.length ? L.map(h => `<div class="il-row"><div class="il-h"><span>${esc(tm(h.at))}</span><span class="il-tag">${h.src === "idx" ? "IDXから取込" : "CSV読込"}</span><span>${esc(h.by || "-")}</span><span>${h.count}便</span><span class="il-s">${esc(importSummaryPlan(h))}</span></div>`
+      + det("追加", h.add, x => x) + det("キャンセル", h.cancel, x => x) + det("時刻変更", h.time, x => x.id + " " + x.from + "→" + x.to) + det("ドア変更", h.dock, x => x.id + " " + (x.from || "なし") + "→" + x.to) + det("数量変更", h.qty, x => x.id + " P/C/U " + x.from + "→" + x.to) + `</div>`).join("")
+      : `<div class="il-s" style="padding:12px 0">この日の取込の履歴はまだありません</div>`;
+    let ov = document.getElementById("impLog");
+    if (!ov) { ov = document.createElement("div"); ov.id = "impLog"; ov.addEventListener("click", e => { if (e.target === ov || e.target.closest(".il-x")) ov.remove(); }); document.body.appendChild(ov); }
+    ov.innerHTML = `<div class="il-box"><div class="il-top"><b>取込の履歴（${esc(dateLabel(date))}）</b><button class="il-x btn" type="button">閉じる</button></div><div class="il-note">その日の最初の取込（CSVの読込、または日付が変わって最初の取込）から残します。新しい順。ドックダッシュボードの取込も入ります。</div>${body}</div>`;
+  }).catch(e => toast("履歴を読めません: " + (e.message || e)));
 }
 function readCSVFile(file) {
   const rd = new FileReader();

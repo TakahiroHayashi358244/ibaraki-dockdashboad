@@ -51,6 +51,7 @@ IDX 側の Tampermonkey スクリプトとは、Firebase を介してやり取�
 - 結果は `dock/idxStatus`、`dock/doorState`、`dock/idxDaily` などに届く。
 - 指示には連携コード（`dock/settings/idxRev.code`）と `site: "HFO1"` を付ける。
 - IDX の変更の反映：マスターPCが今日の予定一覧を `dock/idxDaily` に送る（朝8時、ドック反映を全部終えて3分後〔1.57.0〜〕、ドックダッシュボードの「IDX確認・追加」）→ ドックダッシュボードが追加・キャンセル・時刻の変更を `dock/master` と `dock/idxAdded`（`ids`／`cancel`／`chg`）に反映 → 着車プランはどの予約を見ていても、これを重ねて表示する（キャンセルは計算から外し灰色の点線）。 ドアは `dock/doorState`（IDXスクリプトが、いま入っているドアを送る）を使い、ドックダッシュボードは予定の便でCSVの Dock と違えばカードに変更後のドックを出し、メモの「ドック ○○」の行を書き換えて履歴を書き足す。
+- IDXから取込（CSVの代わり）：ドックダッシュボード・着車プランの「IDXから取込」→ `dock/idxImportReq` {at, date, code, site, by} → マスターPC（IDXスクリプト 1.58.0〜）が IDX の予定一覧の通信（`/v1/appointments/search/<サイト>?startDate=&endDate=`）を読み、CSVと同じ列名・書き方の表にして `dock/idxImport/<日付>` に置く → 依頼した画面が取り込む（CSVの取込と同じ処理）。0時にはマスターPCがその日の分を自動で置き（`auto:true`）、開いているドックダッシュボードのどれか1台が取り込む。取込の履歴は `dock/importLog/<日付>/<時刻>`（追加・キャンセル・時刻・ドア・数量。CSVの取込はその日の最初の取込とし、前の履歴を消す）。CSV・IDX どちらの取込でも着車プランの割当は消さない。
 - 商品（FCリサーチ）：`dock/poReq/<Appointment Id>` に依頼（小窓の「確認」、CSV取り込み時は全便を `bulk:true` で。着車プラン・ドックダッシュボードとも）→ マスターPCが IDX の予約の情報（API）から PO を読み、FCリサーチ（`qifcr.fe.aftx.amazonoperations.app`）の商品発注書を `dock/poInfo/<Appointment Id>` に書く。CSV を取り込み直すとその便の `poInfo` を消す。商品画像は押した商品だけ `dock/imgReq/<ASIN>` → `dock/poImg/<ASIN>`（画像のファイル名だけ）。IDX・FCリサーチとも読むだけ（IDX スクリプト 1.55.0〜）。
 
 ### Cloudflare Workers の API
