@@ -1798,6 +1798,7 @@ function render(){
   document.getElementById('cnt-arr').textContent=state.cards.filter(c=>c.status==='arrive').length+'件';
   document.getElementById('cnt-done').textContent=done.length+'件';
   const dsSel=document.getElementById('doneSort'); if(dsSel && dsSel.value!==state.doneSort) dsSel.value=state.doneSort;
+  fitFloorsSoon();
   document.getElementById('st-plan').textContent=planActive.length;
   document.getElementById('st-arr').textContent=state.cards.filter(c=>c.status==='arrive').length;
   document.getElementById('st-done').textContent=done.length;
@@ -2438,9 +2439,23 @@ function loadZoom(){
   if(zoomPct<50)zoomPct=50; if(zoomPct>200)zoomPct=200;
   applyZoom();
 }
+// 着車の5階層が画面の高さに入りきらないとき（ウィンドウが狭い・ブラウザの拡大率が大きいなどで、
+// 階層が縦に積まれる表示になったときを含む）は、着車の枠の中だけを自動で縮めて1画面に収める（最小55%）。
+// 入りきるときは縮めない。スマホ（560px以下）では今までどおり枠の中で縦にスクロールする
+let fitFloorsRaf=0;
+function fitFloorsSoon(){ cancelAnimationFrame(fitFloorsRaf); fitFloorsRaf=requestAnimationFrame(fitFloors); }
+function fitFloors(){
+  const el=document.getElementById('floors'); if(!el) return;
+  el.style.zoom='';
+  if(window.matchMedia('(max-width:560px)').matches) return;
+  const have=el.clientHeight, need=el.scrollHeight;
+  if(have>0 && need>have+2) el.style.zoom=String(Math.max(0.55, Math.floor(have/need*100)/100));
+}
+window.addEventListener('resize', fitFloorsSoon);
 function applyZoom(){
   const board=document.querySelector('.board');
   if(board){ board.style.zoom = (zoomPct/100); }
+  fitFloorsSoon();
   const el=document.getElementById('zoomVal'); if(el) el.textContent=zoomPct+'%';
   try{ localStorage.setItem(ZOOM_KEY, String(zoomPct)); }catch(e){}
 }
