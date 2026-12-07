@@ -531,12 +531,16 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmpop .pp-poh button:disabled{opacity:.45;cursor:default;}
 .dmpop .pp-pos{margin-top:3px;font-size:10.5px;color:var(--sub);}
 .dmpop .pp-pos.err{color:#c0392b;}
-#poImgView{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-#poImgView .piv{background:#fff;border-radius:12px;padding:12px;max-width:min(560px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.4);cursor:default;}
-#poImgView .pivh{display:flex;gap:8px;align-items:baseline;font-size:12px;margin-bottom:8px;} #poImgView .pivh b{font-family:monospace;font-size:13px;} #poImgView .pivh span{color:#556;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-#poImgView img{display:block;max-width:100%;max-height:60vh;margin:0 auto;object-fit:contain;}
-#poImgView .pivn{padding:40px 20px;color:#889;text-align:center;font-size:12px;}
-#poImgView .pivf{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;} #poImgView .pivf a{font-weight:800;color:#1d4ed8;} #poImgView .pivf span{color:#99a;}
+/* 商品画像の吹き出し：小窓の一覧の横に出す（一覧はそのまま見られる・押せる） */
+#poImgView{position:fixed;z-index:9999;width:260px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#fff;border:1px solid #c9d3dd;border-radius:10px;padding:8px;box-shadow:0 8px 28px rgba(15,23,42,.3);}
+#poImgView::before{content:"";position:absolute;top:var(--ay,20px);width:10px;height:10px;background:#fff;border:1px solid #c9d3dd;transform:rotate(45deg);}
+#poImgView.r::before{left:-6px;border-right:0;border-top:0;} #poImgView.l::before{right:-6px;border-left:0;border-bottom:0;} #poImgView.b::before{display:none;}
+#poImgView .pivh{display:flex;gap:6px;align-items:baseline;font-size:11px;margin:0 18px 6px 0;min-width:0;} #poImgView .pivh b{font-family:monospace;font-size:12px;flex:none;} #poImgView .pivh span{color:#556;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+#poImgView .pivx{position:absolute;top:4px;right:6px;border:0;background:none;font-size:16px;line-height:1;color:#8796a5;cursor:pointer;padding:2px 4px;}
+#poImgView img{display:block;width:100%;height:auto;max-height:240px;object-fit:contain;}
+#poImgView .pivn{padding:30px 10px;color:#889;text-align:center;font-size:11.5px;}
+#poImgView .pivf{margin-top:6px;font-size:11px;} #poImgView .pivf a{font-weight:800;color:#1d4ed8;}
+.dmpop .pp-pot tr.on td{background:#dbe8ff;}
 .dmpop .pp-pot tr[data-posku]{cursor:pointer;} .dmpop .pp-pot tr[data-posku]:hover td{background:#eef4ff;}
 .dmpop .pp-pot{margin-top:4px;max-height:210px;overflow:auto;border:1px solid #e3e8ee;border-radius:6px;}
 .dmpop .pp-pot table{width:100%;border-collapse:collapse;font-size:10.5px;}
@@ -2477,7 +2481,7 @@ document.addEventListener("click", e => {
   const r = e.target.closest && e.target.closest("[data-back]");
   if (r) { e.preventDefault(); e.stopPropagation(); restorePos(r.dataset.back); return; }
   const im = e.target.closest && e.target.closest("[data-posku]");
-  if (im) { e.preventDefault(); e.stopPropagation(); poShowImg(im.dataset.posku, im.dataset.poimg, im.dataset.potitle); return; }
+  if (im) { e.preventDefault(); e.stopPropagation(); poShowImg(im.dataset.posku, im.dataset.poimg, im.dataset.potitle, im); return; }
   const q = e.target.closest && e.target.closest("[data-po]");
   if (q) { e.preventDefault(); e.stopPropagation(); poRequest(q.dataset.po); }
 });
@@ -2488,10 +2492,10 @@ document.getElementById("gridWrap").addEventListener("scroll", e => {
   const w = e.currentTarget;
   if (drag || !popSc || Math.abs(w.scrollLeft - popSc[0]) > 12 || Math.abs(w.scrollTop - popSc[1]) > 12) popHide();
 }, { passive: true });
-function popHide() { const p = document.getElementById("dmPop"); if (p) p.hidden = true; }
+function popHide() { const p = document.getElementById("dmPop"); if (p) p.hidden = true; poImgClose(); }
 document.addEventListener("mouseover", e => {
   const p = document.getElementById("dmPop"); if (!p) return;
-  if (e.target.closest && e.target.closest(".dmpop")) { clearTimeout(popT); return; }   // 詳細の上（ボタンを押しに来た）は閉じない
+  if (e.target.closest && e.target.closest(".dmpop, #poImgView")) { clearTimeout(popT); return; }   // 詳細・商品画像の吹き出しの上（ボタンを押しに来た）は閉じない
   if (!p.hidden && p.dataset.sticky === "1") return;   // 押して開いた詳細は、マウスが離れても閉じない（外を押すと閉じる）
   const el = e.target.closest && e.target.closest(".dmc.dpill");
   if (!el || drag) { if (!el && !p.hidden) { clearTimeout(popT); popT = setTimeout(popHide, 250); } return; }
@@ -3362,13 +3366,41 @@ function poClearFor(ids) {
 const PO_IMG = DOCK_ROOT + "/poImg", IMG_REQ = DOCK_ROOT + "/imgReq";
 const PIMG = {};   // ASIN → 画像のファイル名（"" は画像なし）
 let pimgWait = null;
-function poShowImg(sku, img, title) {
+// 吹き出しを閉じる（×、小窓を閉じたとき、同じ行をもう一度押したとき）
+function poImgClose() {
+  const o = document.getElementById("poImgView"); if (o) o.remove();
+  pimgStop();
+  document.querySelectorAll(".dmpop .pp-pot tr.on").forEach(t => t.classList.remove("on"));
+}
+// 小窓の横（入らなければ反対側、どちらも入らなければ行の下か上）に置き、押した行を指す
+function poImgPlace(o, row) {
+  const pop = document.getElementById("dmPop");
+  const pr = pop && !pop.hidden ? pop.getBoundingClientRect() : null, rr = row && row.isConnected ? row.getBoundingClientRect() : null;
+  if (!pr || !rr) return;
+  const W = o.offsetWidth, H = o.offsetHeight, vw = innerWidth, vh = innerHeight, gap = 10;
+  let x, y, side;
+  if (pr.right + gap + W <= vw - 6) { x = pr.right + gap; side = "r"; }
+  else if (pr.left - gap - W >= 6) { x = pr.left - gap - W; side = "l"; }
+  else side = "b";
+  if (side === "b") {   // 横に入らない（スマホ）：押した行の下、入らなければ上。一覧の残りは見える
+    x = Math.max(8, Math.min(vw - W - 8, rr.left + 12));
+    y = rr.bottom + 6 + H <= vh - 6 ? rr.bottom + 6 : Math.max(6, rr.top - 6 - H);
+  } else {
+    y = Math.max(6, Math.min(vh - H - 6, rr.top + rr.height / 2 - 24));
+    o.style.setProperty("--ay", Math.max(8, Math.min(H - 18, rr.top + rr.height / 2 - y - 5)) + "px");
+  }
+  o.className = side; o.style.left = x + "px"; o.style.top = y + "px";
+}
+function poShowImg(sku, img, title, row) {
   let o = document.getElementById("poImgView");
+  if (o && o.dataset.sku === sku) { poImgClose(); return; }   // 同じ行をもう一度押すと閉じる
   if (!o) {
     o = document.createElement("div"); o.id = "poImgView";
-    o.addEventListener("click", ev => { if (!ev.target.closest("a")) { o.remove(); pimgStop(); } });
+    o.addEventListener("click", ev => { if (ev.target.closest(".pivx")) poImgClose(); });
     document.body.appendChild(o);
   }
+  document.querySelectorAll(".dmpop .pp-pot tr.on").forEach(t => t.classList.remove("on"));
+  if (row) row.classList.add("on");
   o.dataset.sku = sku;
   const paint = (state, im) => {
     if (o.dataset.sku !== sku || !o.isConnected) return;
@@ -3377,8 +3409,10 @@ function poShowImg(sku, img, title) {
       : `<div class="pivn">${state === "wait" ? "画像を取りに行っています…（IDXのマスターPCが調べます。数秒かかります）"
         : state === "late" ? "返事がありません（IDXのマスターPCで調査用スクリプトが動いているか確認してください）"
         : state === "ng" ? "画像を取りに行けません（このページでは依頼できません）" : "この商品の画像はありません"}</div>`;
-    o.innerHTML = `<div class="piv"><div class="pivh"><b>${esc(sku)}</b><span>${esc(title)}</span></div>${body}` +
-      `<div class="pivf"><a href="https://www.amazon.jp/gp/product/${encodeURIComponent(sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a><span>画面のどこかを押すと閉じます</span></div></div>`;
+    o.innerHTML = `<button class="pivx" type="button" title="閉じる">×</button><div class="pivh"><b>${esc(sku)}</b><span title="${esc(title)}">${esc(title)}</span></div>${body}` +
+      `<div class="pivf"><a href="https://www.amazon.jp/gp/product/${encodeURIComponent(sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a></div>`;
+    poImgPlace(o, row);
+    const img2 = o.querySelector("img"); if (img2) img2.addEventListener("load", () => poImgPlace(o, row), { once: true });   // 画像の大きさが決まったら置き直す
   };
   pimgStop();
   if (img) PIMG[sku] = img;
