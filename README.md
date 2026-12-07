@@ -52,7 +52,8 @@ GitHub Pages（main ブランチ）でそのまま公開している。ビルド
 | `doorState`・`idxStatus`・`idxMaster` | IDX の Tampermonkey | `plan.html`、`m.html`、`index.html` |
 | `logs`・`settings`・`placement`・`warnlabels`・`idx*` | `index.html` | `index.html` |
 | `archive` | `plan.html`（古い分を移す） | `plan.html`（過去分の書き出し） |
-| `poReq/<Appointment Id>`（商品確認の依頼） | `plan.html`（小窓の「確認」） | IDX の Tampermonkey（マスターPC、1.53.0〜） |
+| `poReq/<Appointment Id>`（商品確認の依頼） | `plan.html`（小窓の「確認」・CSV取り込み時に全便）・`index.html`（CSV取り込み時に全便） | IDX の Tampermonkey（マスターPC、1.55.0〜） |
+| `imgReq/<ASIN>`・`poImg/<ASIN>`（商品画像） | `plan.html`（小窓で商品を押したとき） | IDX の Tampermonkey（マスターPC、1.55.0〜）が画像のファイル名を書く |
 | `poInfo/<Appointment Id>`（POと商品発注書の表） | IDX の Tampermonkey（FCリサーチを読む） | `plan.html`（小窓の「商品（FCリサーチ）」） |
 
 ## テスト版の進め方

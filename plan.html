@@ -1137,8 +1137,8 @@ function ingestCSVText(text, name) {
   S.masters.next = payload; S.src = "next"; document.getElementById("srcSel").value = "next";
   undoStack = [];
   rebuildAppts(true);
-  // 商品（FCリサーチ）：取り込んだ全便をまとめて確認に出す。今はテスト版だけ（本番のIDXスクリプトがまだ答えないため）
-  if (TEST) poRequestAll(valueRows.map(r => r[headers.indexOf(ID_FIELD)]), "CSVを取り込んだので");
+  // 商品（FCリサーチ）：取り込んだ全便をまとめて確認に出す（IDXのマスターPCが順番に調べる）
+  poRequestAll(valueRows.map(r => r[headers.indexOf(ID_FIELD)]), "CSVを取り込んだので");
   if (TEST) toast(valueRows.length + "件 読込みました（テスト版：この画面だけで使い、共有はしません）");
   else if (fbDB) {
     fbDB.ref(DOCK_ROOT + "/nextMaster").set(payload)
@@ -3228,8 +3228,9 @@ function planScore() {
 
 /* ============ 商品（FCリサーチ）：POの商品発注書の中身を小窓に出す ============
    小窓の「確認」→ /dock/poReq/<Appointment Id> に依頼を書く。
-   IDXを開いているマスターPCのスクリプト（IDX End Date超過アラート 1.53.0〜、設定「着車プランの商品確認を受け付ける」）が
-   詳細画面から POs を読み、FCリサーチで引いた表を /dock/poInfo/<Appointment Id> に書き戻す。
+   CSVを取り込んだときは全便をまとめて依頼する（bulk。小窓で押した分が先に調べられる）。
+   IDXを開いているマスターPCのスクリプト（IDX End Date超過アラート 1.55.0〜、設定の「商品（FCリサーチ）」）が
+   IDX の予約の情報から PO を読み、FCリサーチで引いた表を /dock/poInfo/<Appointment Id> に書き戻す。
    届いた表は {at, pos:[PO], tables:[{po, title, cols:[見出し], rows:[[セル]]}], err} */
 const PO_REQ = DOCK_ROOT + "/poReq", PO_INFO = DOCK_ROOT + "/poInfo";
 const PO_WAIT = 5 * 60000;   // これ以上返事がなければ「応答なし」と出す

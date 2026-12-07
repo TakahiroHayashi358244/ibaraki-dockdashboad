@@ -50,7 +50,7 @@ IDX 側の Tampermonkey スクリプトとは、Firebase を介してやり取�
 - IDX を開いた「マスターPC」が指示を1件ずつ実行し、`state`（`pending` → `running` → `done`/`error`）を書き戻す。
 - 結果は `dock/idxStatus`、`dock/doorState`、`dock/idxDaily` などに届く。
 - 指示には連携コード（`dock/settings/idxRev.code`）と `site: "HFO1"` を付ける。
-- 着車プランの小窓の「商品（FCリサーチ）」：`dock/poReq/<Appointment Id>` に依頼 → マスターPCが詳細画面の POs を読み、FCリサーチ（`qifcr.fe.aftx.amazonoperations.app`）で引いた表を `dock/poInfo/<Appointment Id>` に書く（IDX・FCリサーチとも読むだけ）。
+- 商品（FCリサーチ）：`dock/poReq/<Appointment Id>` に依頼（小窓の「確認」、CSV取り込み時は全便を `bulk:true` で。着車プラン・ドックダッシュボードとも）→ マスターPCが IDX の予約の情報（API）から PO を読み、FCリサーチ（`qifcr.fe.aftx.amazonoperations.app`）の商品発注書を `dock/poInfo/<Appointment Id>` に書く。CSV を取り込み直すとその便の `poInfo` を消す。商品画像は押した商品だけ `dock/imgReq/<ASIN>` → `dock/poImg/<ASIN>`（画像のファイル名だけ）。IDX・FCリサーチとも読むだけ（IDX スクリプト 1.55.0〜）。
 
 ### Cloudflare Workers の API
 `indirect-relay-hfo1.takahiro884.workers.dev` から、個人UPH・進捗・間接打刻を取得する。
