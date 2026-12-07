@@ -701,9 +701,8 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
         <button class="zbtn" onclick="bumpZoom(10)">＋</button>
       </div>
       <button class="btn" onclick="openAddCard()">＋ カード追加</button>
-      <button class="btn" id="idxImpBtn" onclick="manualIdxImport()" title="今日の予約を、CSVの代わりにドックマスター（IDX）の画面の一覧から取り込みます。同じ便の配置・メモは引き継ぎ、前の取込との違い（追加・キャンセル・時刻・ドア・数量）を履歴に残します">IDXから取込</button>
+      <button class="btn" id="idxImpBtn" onclick="manualIdxImport()" title="今日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込みます。同じ便の配置・メモは引き継ぎ、前の取込との違い（追加・キャンセル・時刻・ドア・数量）を履歴に残します。0時・8時とドック反映のあとにも自動で取り込みます（前の「IDX確認・追加」の代わり）">IDXから取込</button>
       <button class="btn" onclick="openImportLog()" title="予約の取込（CSV・IDX）の履歴">取込の履歴</button>
-      <button class="btn" id="idxCheckBtn" onclick="manualIdxCheck()" title="ドックマスター（IDX）の予定一覧を今すぐ読み直して、追加の便・キャンセルの便を確認します（毎朝8:00と同じ処理）">IDX確認・追加</button>
       <button class="btn" onclick="printAllLabels()">🖨 まとめて印刷</button>
       <button class="btn" onclick="openWarnModal()">⚠ 警告ラベル</button>
       <button class="btn" onclick="openSlaModal()">🏷 SLAカード</button>
@@ -1276,7 +1275,8 @@ function isDock9999(r){ return /(^|\D)9999(\D|$)/.test(String((r&&r['Dock'])||''
 /* ============ IDXから取込（CSVの代わり） ============
    ボタン → /dock/idxImportReq {at, date, code, site, by} → IDXのマスターPC（スクリプト 1.58.0〜）が予定一覧を読み、
    /dock/idxImport/<日付> {at, by, auto, headers, rows} に置く → 依頼したPCが importRows で取り込む。
-   0時の自動取込（auto:true）は、そのとき開いているどれか1台が取り込む（開いていなければ、次に開いたPCが取り込む） */
+   自動取込（auto:true。0時・8時・ドック反映のあと）は、そのとき開いているどれか1台が取り込む（開いていなければ、次に開いたPCが取り込む）。
+   22時の自動取込（翌日分）は着車プランが翌日分に入れる。着車プランが閉じていれば、ここで翌日分（/dock/nextMaster）だけに入れる（applyNextImport） */
 const IDX_IMP_WAIT_MS = 90000;
 let idxImp = null;   // {reqAt, date, timer}
 let idxImpRef = null, idxImpDate = '';
@@ -1301,27 +1301,83 @@ function manualIdxImport(){
       .catch(e=>{ clearTimeout(idxImp.timer); idxImp=null; setIdxImpBtn(false); warn('IDXへの依頼を送れませんでした: '+(e&&e.message?e.message:'')); });
   });
 }
-// 今日の分の取込結果を見張る（日付が変わったら見直す）
+// 今日の分・翌日の分の取込結果を見張る（日付が変わったら見直す）
+let nextImpRef = null;
 function watchIdxImport(){
   if(!fbDB) return;
-  const date=dayKey(Date.now());
+  const date=dayKey(Date.now()), next=dayKey(Date.now()+86400000);
   if(idxImpRef && idxImpDate===date) return;
   if(idxImpRef){ try{ idxImpRef.off(); }catch(e){} }
+  if(nextImpRef){ try{ nextImpRef.off(); }catch(e){} }
   idxImpDate=date; idxImpRef=fbDB.ref(DOCK_ROOT+'/idxImport/'+date);
   idxImpRef.on('value', s=>onIdxImport(s.val(), date));
+  nextImpRef=fbDB.ref(DOCK_ROOT+'/idxImport/'+next);
+  nextImpRef.on('value', s=>onNextImport(s.val(), next));
 }
 function onIdxImport(v, date){
   if(!v || !Array.isArray(v.headers) || !Array.isArray(v.rows) || !v.at) return;
   const mine = idxImp && idxImp.date===date && v.at>=idxImp.reqAt;
-  if(!mine && !(v.auto && !v.appliedAt)) return;            // ほかのPCの依頼の結果は、そのPCが取り込む
+  if(!mine && !(v.auto && !(v.appliedAt>=v.at))) return;     // ほかのPCの依頼の結果は、そのPCが取り込む。自動取込はまだ誰も取り込んでいない分だけ
   if(!placementFresh || !fbMasterLoaded) { setTimeout(()=>onIdxImport(v, date), 2000); return; }   // 今の予約をまだ読めていない
   // 1台だけが取り込む（appliedAt を先に書いたPC）
   fbDB.ref(DOCK_ROOT+'/idxImport/'+date+'/appliedAt').transaction(cur=> cur && cur>=v.at ? undefined : v.at, (err, ok)=>{
     if(mine){ clearTimeout(idxImp.timer); idxImp=null; setIdxImpBtn(false); }
     if(err || !ok) return;
     if(!v.rows.length){ warn('ドックマスター（IDX）の一覧に便がありませんでした（取り込んでいません）'); return; }
-    importRows(v.headers, v.rows.map(r=>v.headers.map((h,i)=>String((r&&r[i])!=null?r[i]:''))), { name:(v.auto?'0時の自動取込':'IDXから取込')+' '+hhmm(v.at), src:'idx', by: v.auto ? 'IDX（0時の自動取込）' : (operator.trim()||v.by||'-') });
+    importRows(v.headers, v.rows.map(r=>v.headers.map((h,i)=>String((r&&r[i])!=null?r[i]:''))), { name:(v.auto?(v.by||'自動取込'):'IDXから取込')+' '+hhmm(v.at), src:'idx', by: v.auto ? 'IDX '+(v.by||'自動取込') : (operator.trim()||v.by||'-') });
   }, false);
+}
+// 翌日分の自動取込（22時・ドック反映のあと）：着車プランが閉じていて、まだ誰も取り込んでいないとき、
+// 着車プランの翌日分（/dock/nextMaster）だけに入れる。このドックダッシュボードの今日の予約は変えない。
+// 着車プランが開いていれば、そちらが先に取り込む（取り込んだ印 appliedAt で1台だけ）。ここでは割当はさわらない（新しい便は着車プランで未割当）
+const NEXT_IMP_WAIT_MS = 90000;   // 着車プランに先に取り込んでもらうため待つ時間
+function onNextImport(v, date){
+  if(!v || !v.auto || !v.at || !Array.isArray(v.headers) || !Array.isArray(v.rows) || !v.rows.length) return;
+  if(v.appliedAt && v.appliedAt>=v.at) return;
+  if(Date.now()-v.at < NEXT_IMP_WAIT_MS){ setTimeout(()=>fbDB.ref(DOCK_ROOT+'/idxImport/'+date).once('value').then(s=>onNextImport(s.val(), date)).catch(()=>{}), NEXT_IMP_WAIT_MS-(Date.now()-v.at)+1000); return; }
+  if(date!==dayKey(Date.now()+86400000)) return;   // 日付が変わった（今日の分は0時の取込で入る）
+  fbDB.ref(DOCK_ROOT+'/idxImport/'+date+'/appliedAt').transaction(cur=> cur && cur>=v.at ? undefined : v.at, (err, ok)=>{
+    if(err || !ok) return;
+    applyNextImport(v, date).catch(e=>{ console.error(e); warn('翌日分の自動取込を着車プランへ入れられませんでした: '+(e&&e.message?e.message:'')); });
+  }, false);
+}
+async function applyNextImport(v, date){
+  const hs=v.headers, rows=v.rows.map(r=>hs.map((h,i)=>String((r&&r[i])!=null?r[i]:'')));
+  const prevRaw=(await fbDB.ref(DOCK_ROOT+'/nextMaster').once('value')).val();
+  const toObj=(H,R)=>{ const ii=H.indexOf(ID_FIELD); return new Map((R||[]).map(r=>[String((r&&r[ii])||''), Object.fromEntries(H.map((h,i)=>[h, r&&r[i]!=null?String(r[i]):'']))]).filter(([k])=>k)); };
+  let prevH=null, prevR=null;
+  if(prevRaw && Array.isArray(prevRaw.headers)){ prevH=prevRaw.headers; prevR=Array.isArray(prevRaw.rows)?prevRaw.rows:(Array.isArray(prevRaw.data)?prevRaw.data.map(o=>prevH.map(h=>o&&o[h]!=null?o[h]:'')):[]); }
+  const a=prevH?toObj(prevH,prevR):new Map(), b=toObj(hs,rows);
+  const prevDate=prevH?planDateOf([...a.values()]):'';
+  const by='IDX '+(v.by||'自動取込');
+  const h={ at:Date.now(), date, src:'idx', by, name:(v.by||'自動取込')+' '+hhmm(v.at), count:rows.length, first:false, add:[], cancel:[], time:[], dock:[], qty:[] };
+  if(!prevH || prevDate!==date) h.first=true;
+  else {
+    b.forEach((r,id)=>{
+      const p=a.get(id); if(!p){ h.add.push(id); return; }
+      const x=schedKey(p['Schedule Date']), y=schedKey(r['Schedule Date']); if(x && y && x!==y) h.time.push({ id, from:x.slice(11), to:y.slice(11) });
+      const dx=dockCode(p['Dock']), dy=dockCode(r['Dock']); if(dy && dx!==dy) h.dock.push({ id, from:dx, to:dy });
+      const q=o=>[o['Pallets'],o['Cartons'],o['Units']].map(z=>String(z||'0')).join('/'); if(q(p)!==q(r)) h.qty.push({ id, from:q(p), to:q(r) });
+    });
+    a.forEach((p,id)=>{ if(!b.has(id)) h.cancel.push(id); });
+  }
+  const now=Date.now(), upd={};
+  // 入れ替える前の翌日分が別の日（＝今日）の分で、まだ保存されていなければ保存しておく（着車プランの当日分）
+  if(prevH && prevDate && prevDate!==date){
+    const saved=(await fbDB.ref(DOCK_ROOT+'/planMasters/'+prevDate+'/savedAt').once('value')).val();
+    if(!saved) upd[DOCK_ROOT+'/planMasters/'+prevDate]={ headers:prevH, rows:prevR, name:prevRaw.name||'', savedAt:prevRaw.savedAt||now, date:prevDate };
+  }
+  upd[DOCK_ROOT+'/nextMaster']={ headers:hs, rows, name:h.name, savedAt:now, from:'idx' };
+  if(h.first) upd[DOCK_ROOT+'/importLog/'+date]={ [String(h.at)]: h };
+  else upd[DOCK_ROOT+'/importLog/'+date+'/'+h.at]=h;
+  // 商品（FCリサーチ）：最初の取込なら全便、そうでなければ追加・数量が変わった便だけ確認し直す
+  const poIds=h.first ? [...b.keys()] : [...h.add, ...h.qty.map(x=>x.id)];
+  poIds.forEach((id,i)=>{ if(/^\d{10,12}$/.test(id)){
+    upd[DOCK_ROOT+'/poInfo/'+id]=null;
+    if(idxRev.code) upd[DOCK_ROOT+'/poReq/'+id]={at:now+i, state:'pending', site:IDX_SITE, code:idxRev.code, from:'dock', bulk:true};
+  } });
+  await fbDB.ref().update(upd);
+  toast('着車プランの翌日分（'+date.slice(5).replace('-','/')+'）にドックマスター（IDX）の一覧を入れました（'+rows.length+'便）　'+importSummary(h));
 }
 setInterval(watchIdxImport, 60000);   // 0時をまたいだら翌日の分を見張る
 // 古い取込の一覧（3日より前）と取込の履歴（31日より前）を消す。1日1回、最初に開いたPCが行う
@@ -1537,6 +1593,36 @@ function importRows(headers, valueRows, opt){
     const file={ name: opt.name||'' };
     const data=valueRows.map(vr=>{ const o={}; headers.forEach((h,i)=>o[h]=vr[i]); return o; });
     const hist=importDiff(data, opt);
+    // IDXからの取込（その日2回目以降）：前の「IDX確認・追加」と同じ印を付ける
+    //  ・追加した便 → 「追加」　・予定の時刻が変わった便 → 「時刻変更 前→後」（最初の時刻は何度変わってもそのまま）
+    //  ・一覧から消えた便 → カードは残して「キャンセル」（灰色の点線。着車プランでも計算から外す）。着車・完了の便は印を付けずに残す
+    let idxMarks=null;
+    if(opt.src==='idx' && !hist.first){
+      const nextIds=new Set(data.map(r=>String(r[ID_FIELD]||'')));
+      const pa=idxAdded||{}, ids={}, chg={}, cancel={};
+      Object.keys(pa.ids||{}).forEach(id=>{ if(nextIds.has(id)) ids[id]=true; });
+      hist.add.forEach(id=>{ ids[id]=true; });
+      Object.keys(pa.chg||{}).forEach(id=>{ if(nextIds.has(id)) chg[id]=pa.chg[id]; });
+      const byId=new Map(data.map(r=>[String(r[ID_FIELD]||''), r]));
+      state.cards.forEach(c=>{
+        if(/^M/.test(c.id)) return;
+        const r=byId.get(c.id);
+        if(r){
+          const x=schedKey(c.fields&&c.fields['Schedule Date']), y=schedKey(r['Schedule Date']);
+          if(c.status==='plan' && x && y && x!==y) chg[c.id]={ from:(chg[c.id]&&chg[c.id].from)||x, to:y, at:Date.now() };
+          if(c.status==='plan' && /CANCEL/i.test(String(r['Status']||''))) cancel[c.id]='status';
+          return;
+        }
+        // 一覧に無い便：カードを残す（今の行をそのまま入れる）
+        const row=headers.map(h=>c.fields&&c.fields[h]!=null?String(c.fields[h]):'');
+        valueRows.push(row); const o={}; headers.forEach((h,i)=>o[h]=row[i]); data.push(o);
+        if(c.status==='plan') cancel[c.id]='missing';
+      });
+      Object.keys(chg).forEach(id=>{ if(chg[id].from===chg[id].to) delete chg[id]; });
+      const nc=Object.keys(cancel).length, na=Object.keys(ids).length;
+      idxMarks={ ids:na?ids:null, count:na||null, chg:Object.keys(chg).length?chg:null, cancel:nc?cancel:null, cancelCount:nc||null, at:Date.now() };
+      if(!idxMarks.ids && !idxMarks.chg && !idxMarks.cancel) idxMarks=null;
+    }
     // 再取り込み時、既存カードの配置・各時刻・メモを Appointment ID で引き継ぐ
     const prevById={};
     state.cards.forEach(c=>{
@@ -1588,11 +1674,12 @@ function importRows(headers, valueRows, opt){
       const upd={};
       upd[DOCK_ROOT+'/master']=payload;
       upd[DOCK_ROOT+'/placement']=carried;
-      upd[DOCK_ROOT+'/idxAdded']=null;   // 新しいCSV → IDXからの追加分の目印・台数はリセット
+      upd[DOCK_ROOT+'/idxAdded']=idxMarks;   // CSV・その日最初の取込 → 目印はリセット。IDXの2回目以降 → 追加・時刻変更・キャンセルの印
       // 着車プランの小窓の「商品（FCリサーチ）」の確認結果も、CSVを取り込み直したらその便の分を消す（次に開いたときに確認し直す）
       //  あわせて全便を確認に出す（IDXのマスターPCが順番に調べる。連携コードが未設定なら出さない）
       const poAt=Date.now();
-      state.cards.forEach((c,i)=>{ if(/^\d{10,12}$/.test(String(c.id))){
+      const poOnly = hist.first ? null : new Set([...hist.add, ...hist.qty.map(x=>x.id)]);   // 2回目以降の取込は、追加・数量が変わった便だけ確認し直す
+      state.cards.forEach((c,i)=>{ if(/^\d{10,12}$/.test(String(c.id)) && (!poOnly || poOnly.has(c.id))){
         upd[DOCK_ROOT+'/poInfo/'+c.id]=null;
         if(idxRev.code) upd[DOCK_ROOT+'/poReq/'+c.id]={at:poAt+i, state:'pending', site:IDX_SITE, code:idxRev.code, from:'dock', bulk:true};
       } });
@@ -1643,7 +1730,8 @@ function importDiff(data, opt){
     const qa=[p['Pallets'],p['Cartons'],p['Units']].map(v=>String(v||'0')).join('/'), qb=[r['Pallets'],r['Cartons'],r['Units']].map(v=>String(v||'0')).join('/');
     if(qa!==qb) h.qty.push({ id, from:qa, to:qb });
   });
-  prev.forEach((p,id)=>{ if(!next.has(id)) h.cancel.push(id); });
+  const was=(idxAdded&&idxAdded.cancel)||{};   // 前の取込でキャンセルの印を付けた便（カードだけ残している）は数えない
+  prev.forEach((p,id)=>{ if(!next.has(id) && !was[id]) h.cancel.push(id); });
   ['add','cancel','time','dock','qty'].forEach(k=>{ if(h[k].length>300) h[k]=h[k].slice(0,300); });
   return h;
 }
@@ -1884,7 +1972,7 @@ function cardHTML(c){
     <div class="c-topright">${absBtn}${doneBay}${doneRow}${dur}${detailBtn}</div>
     ${(showLate||dockB)?`<div class="c-topleft">${showLate?'<span class="c-late">時間超過</span>':''}${dockB}</div>`:''}
     ${memoRow}
-    ${added?'<span class="c-added" title="朝8:00にドックマスター（IDX）で見つかり、自動で追加した便">追加</span>':''}${canceled?'<span class="c-cancel" title="朝8:00の時点でドックマスターの画面から消えていた便">キャンセル</span>':''}${tchg?`<span class="c-tchg" title="${esc('ドックマスター（IDX）で予定の時刻が変わりました（取り込んだCSVでは '+schedStart(tchg.from)+'）')}">時刻変更 ${esc(schedStart(tchg.from))}→${esc(schedStart(tchg.to))}</span>`:''}${planBadgeOf(c)}${idxRow}
+    ${added?'<span class="c-added" title="取り込んだCSV（その日最初の取込）になく、ドックマスター（IDX）からの取込で増えた便">追加</span>':''}${canceled?'<span class="c-cancel" title="ドックマスター（IDX）からの取込で一覧から消えていた便（キャンセル）">キャンセル</span>':''}${tchg?`<span class="c-tchg" title="${esc('ドックマスター（IDX）で予定の時刻が変わりました（取り込んだCSVでは '+schedStart(tchg.from)+'）')}">時刻変更 ${esc(schedStart(tchg.from))}→${esc(schedStart(tchg.to))}</span>`:''}${planBadgeOf(c)}${idxRow}
     ${idHtml}
     ${state.displayFields.includes("Carrier")&&main?`<div class="c-main">${esc(main)}</div>`:''}
     ${rows}
@@ -3722,10 +3810,9 @@ function setupDB(){
     root.child('idxAdded').on('value', s=>{ idxAdded = s.val()||null; render(); checkIdxManualResult(); });
     // いまドックマスターで入っているドア（IDXスクリプトが送る。人がIDXで変えた分・着車プランのドック反映の分とも）
     root.child('doorState').on('value', s=>{ doorStateMap = s.val()||{}; render(); syncDoorMemosSoon(); });
-    // IDX側のスクリプトが朝8:00に送る予定一覧 → CSVにない便を追加
-    root.child(IDX_DAILY_REQ_PATH).on('value', s=>onIdxDailyReqAck(s.val()));
-    root.child('idxDaily').on('value', s=>{ idxDaily = s.val()||null; const r=applyIdxDaily(); onIdxDailyForManual(r); });
-    watchIdxImport();   // IDXから取込の結果（0時の自動取込を含む）
+    // 朝8:00の予定一覧（/dock/idxDaily）と「IDX確認・追加」は「IDXから取込」にまとめた（IDXスクリプト 1.59.0〜は8時にも自動で取り込む）。
+    // /dock/idxDaily は前のドックダッシュボードのために IDX スクリプトが送り続けるが、ここでは使わない
+    watchIdxImport();   // IDXから取込の結果（0時・8時・ドック反映のあとの自動取込を含む）。翌日分（22時）も
     setTimeout(cleanupImports, 20000);
     // IDX連携：CLOSEDになったAppointment Idを受信 → カードを完了へ移動
     root.child(IDX_PATH).on('value', s=>{
