@@ -1436,7 +1436,12 @@ function loadCSV(ev){
       upd[DOCK_ROOT+'/placement']=carried;
       upd[DOCK_ROOT+'/idxAdded']=null;   // 新しいCSV → IDXからの追加分の目印・台数はリセット
       // 着車プランの小窓の「商品（FCリサーチ）」の確認結果も、CSVを取り込み直したらその便の分を消す（次に開いたときに確認し直す）
-      state.cards.forEach(c=>{ if(/^\d{10,12}$/.test(String(c.id))) upd[DOCK_ROOT+'/poInfo/'+c.id]=null; });
+      //  あわせて全便を確認に出す（IDXのマスターPCが順番に調べる。連携コードが未設定なら出さない）
+      const poAt=Date.now();
+      state.cards.forEach((c,i)=>{ if(/^\d{10,12}$/.test(String(c.id))){
+        upd[DOCK_ROOT+'/poInfo/'+c.id]=null;
+        if(idxRev.code) upd[DOCK_ROOT+'/poReq/'+c.id]={at:poAt+i, state:'pending', site:IDX_SITE, code:idxRev.code, from:'dock', bulk:true};
+      } });
       // 着車プランにも反映する。どちらに入れるかはCSVの日付で決める
       //  ・翌日以降の日付 → 着車プランの「翌日」（翌日分CSVを置き換え、その日の割当をリセット＝着車プランで読み込んだのと同じ）
       //  ・当日以前の日付 → 着車プランの「当日」（その日の保存分を置き換える。使用中の計画は消さない）
