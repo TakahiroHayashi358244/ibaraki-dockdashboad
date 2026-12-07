@@ -3,36 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>業務ランチャー</title>
+<title>現場ビュー</title>
 <link rel="manifest" href="hub.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
-:root{--ink:#1f2b38;--sub:#6b7a88;--line:#d8e0e8;--bg:#eef2f6;--main:#1f6f8b;--ok:#2e7d32;--warn:#b45309;--ng:#c62828;
+:root{--ink:#1f2b38;--sub:#6b7a88;--line:#d8e0e8;--bg:#eef2f6;--main:#1c1c1c;--ok:#2e7d32;--warn:#b45309;--ng:#c62828;
   --g0:#1f6f8b;--g1:#7b5ea7;--g2:#b3790c;--g3:#5c6b79;--g4:#2e7d32;}
 *{box-sizing:border-box;}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Meiryo",sans-serif;font-size:14px;}
 /* ホーム（小さな画面） */
-#home{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(160deg,#1f2b38,#24485a);}
-.hm-card{width:100%;max-width:340px;background:#fff;border-radius:18px;padding:26px 24px 20px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.35);}
-.hm-t{font-size:20px;font-weight:800;letter-spacing:.06em;}
-.hm-site{display:inline-block;margin:6px 0 20px;background:#eef2f6;border-radius:6px;padding:2px 12px;font-weight:700;color:var(--main);}
-.hm-go{display:block;width:100%;font:inherit;font-size:22px;font-weight:800;letter-spacing:.2em;color:#fff;background:var(--main);border:0;border-radius:14px;padding:20px 0;cursor:pointer;box-shadow:0 6px 16px rgba(31,111,139,.35);}
-.hm-go:hover{background:#185a71;} .hm-go:disabled{background:#9fb3bf;box-shadow:none;cursor:default;}
-.hm-sub{font-size:12px;color:var(--sub);margin:8px 0 0;min-height:16px;}
+/* 黒×黄（安全色）：遠目でも目立つ */
+#home{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:#111;}
+.hm-card{width:100%;max-width:340px;background:#1c1c1c;border:1px solid #333;border-radius:18px;padding:26px 24px 20px;text-align:center;color:#fff;}
+.hm-t{font-size:21px;font-weight:800;letter-spacing:.08em;}
+.hm-site{display:inline-block;margin:8px 0 20px;background:#f5c400;color:#111;border-radius:6px;padding:2px 12px;font-weight:800;}
+.hm-go{display:block;width:100%;font:inherit;font-size:24px;font-weight:900;letter-spacing:.25em;color:#111;background:#f5c400;border:0;border-radius:14px;padding:20px 0;cursor:pointer;}
+.hm-go:hover{background:#ffd52e;} .hm-go:active{transform:scale(.99);} .hm-go:disabled{background:#4a4a4a;color:#888;cursor:default;}
+.hm-sub{font-size:12px;color:#a3a3a3;margin:8px 0 0;min-height:16px;}
 .hm-msg{font-size:12px;text-align:left;margin-top:10px;}
 .hm-msg:empty{display:none;}
-.hm-msg div{border-radius:8px;padding:8px 10px;background:#fff6e5;border:1px solid #f3d6a3;color:#7a4b00;}
-.hm-msg div.ok{background:#eaf6ec;border-color:#bfe0c4;color:#1d5e22;}
-.hm-set{margin-top:16px;font:inherit;font-weight:700;color:var(--main);background:#fff;border:1px solid #c9d6e0;border-radius:10px;padding:8px 26px;cursor:pointer;}
-.hm-set:hover{background:#f3f8fb;}
+.hm-msg div{border-radius:8px;padding:8px 10px;background:#3a2f00;border:1px solid #8a6d00;color:#ffe27a;}
+.hm-msg div.ok{background:#12301f;border-color:#2f6b45;color:#9fe0b4;}
+.hm-set{margin-top:16px;font:inherit;font-weight:700;color:#eee;background:transparent;border:1px solid #555;border-radius:10px;padding:8px 26px;cursor:pointer;}
+.hm-set:hover{background:#2a2a2a;}
 .tabs button.back{color:#fff;border:1px solid rgba(255,255,255,.4);margin-left:8px;}
-header{position:sticky;top:0;z-index:10;background:#1f2b38;color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap;}
+header{position:sticky;top:0;z-index:10;background:#111;border-bottom:3px solid #f5c400;color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap;}
 header h1{margin:0;font-size:18px;letter-spacing:.04em;}
-header .site{background:rgba(255,255,255,.14);border-radius:6px;padding:2px 10px;font-weight:700;}
+header .site{background:#f5c400;color:#111;border-radius:6px;padding:2px 10px;font-weight:700;}
 .tabs{display:flex;gap:4px;margin-left:auto;}
 .tabs button{all:unset;cursor:pointer;padding:6px 14px;border-radius:7px;color:#cfd8e2;font-weight:700;}
-.tabs button.on{background:#fff;color:var(--ink);}
+.tabs button.on{background:#f5c400;color:#111;}
 main{max-width:1240px;margin:0 auto;padding:16px 18px 40px;}
 .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
 .btn{font:inherit;font-weight:700;border:1px solid #c9d6e0;background:#fff;color:var(--main);border-radius:8px;padding:6px 14px;cursor:pointer;}
@@ -63,7 +64,7 @@ main{max-width:1240px;margin:0 auto;padding:16px 18px 40px;}
 .chip.scr.off{background:#f3f4f6;color:#9aa5b1;text-decoration:line-through;}
 .bw{font-size:11px;font-weight:700;border-radius:4px;padding:0 6px;border:1px solid currentColor;}
 .bw.chrome{color:#1a73e8;} .bw.firefox{color:#e66000;} .bw.edge{color:#0b7a75;} .bw.safari{color:#0a84ff;} .bw.default{color:#6b7a88;}
-input[type=checkbox]{width:16px;height:16px;accent-color:var(--main);margin:0;}
+input[type=checkbox]{width:16px;height:16px;accent-color:#111;margin:0;}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
 .card h2{margin:0 0 8px;font-size:15.5px;}
 table.ed{border-collapse:collapse;width:100%;font-size:13px;}
@@ -91,7 +92,7 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
 <!-- ホーム：アイコンから開いたときの小さな画面（開始・設定の2つだけ） -->
 <div id="home">
   <div class="hm-card">
-    <div class="hm-t">業務ランチャー</div>
+    <div class="hm-t">現場ビュー</div>
     <div class="hm-site" id="siteName">—</div>
     <button class="hm-go" type="button" id="goBtn" onclick="start()">開始</button>
     <div class="hm-sub" id="goSub"></div>
@@ -102,7 +103,7 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
 
 <div id="setWrap" hidden>
 <header>
-  <h1>業務ランチャー　設定</h1><span class="site" id="siteName2">—</span>
+  <h1>現場ビュー　設定</h1><span class="site" id="siteName2">—</span>
   <nav class="tabs">
     <button type="button" data-t="set" class="on">開くページ</button>
     <button type="button" data-t="icon">デスクトップのアイコン</button>
@@ -147,7 +148,7 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
       <h2>1. このランチャーをアプリとして入れる（Windows・Mac 共通、Chrome か Edge）</h2>
       <ol class="steps">
         <li>このページを Chrome（または Edge）で開いたまま、アドレス欄の右にある「インストール」のマーク、またはメニューの「キャスト、保存、共有」→「ページをアプリとしてインストール」を押す。</li>
-        <li>デスクトップ（Mac は Launchpad・Dock）に「業務ランチャー」のアイコンができます。押すとこの画面が別のウィンドウで開きます。</li>
+        <li>デスクトップ（Mac は Launchpad・Dock）に「現場ビュー」のアイコンができます。押すとこの画面が別のウィンドウで開きます。</li>
         <li>最初に「開始」を押したとき、ポップアップを止めた知らせが出たら「常に許可」を選んでください（まとめて開くのに必要です）。アイコンから開くと、「開始」と「設定」だけの小さな画面になります。</li>
       </ol>
     </div>
@@ -160,8 +161,8 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
         <label class="row" style="margin:0"><input type="checkbox" id="icHub" checked> ランチャーの画面も一緒に開く</label>
       </div>
       <ol class="steps">
-        <li><b>Windows</b>：できた「業務ランチャー.cmd」をデスクトップに移す。アイコンを変えたいときは、右クリック →「ショートカットの作成」→ ショートカットの「プロパティ」→「アイコンの変更」。</li>
-        <li><b>Mac</b>：できた「業務ランチャー.command」をデスクトップに移し、最初の1回だけ「ターミナル」で <span class="mono">chmod +x ~/Desktop/業務ランチャー.command</span> を実行する。初めて開くときは、右クリック →「開く」を選ぶ（確認が出たら「開く」）。</li>
+        <li><b>Windows</b>：できた「現場ビュー.cmd」をデスクトップに移す。アイコンを変えたいときは、右クリック →「ショートカットの作成」→ ショートカットの「プロパティ」→「アイコンの変更」。</li>
+        <li><b>Mac</b>：できた「現場ビュー.command」をデスクトップに移し、最初の1回だけ「ターミナル」で <span class="mono">chmod +x ~/Desktop/現場ビュー.command</span> を実行する。初めて開くときは、右クリック →「開く」を選ぶ（確認が出たら「開く」）。</li>
         <li>システムやブラウザを変えたら、作り直してください（ファイルの中に URL が入っています）。</li>
       </ol>
       <div class="note">開くのはページだけです。スクリプトは、それぞれのブラウザの Tampermonkey に入っているものが動きます。</div>
@@ -177,7 +178,7 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
 
 <script>
 /* ============================================================
-   業務ランチャー
+   現場ビュー
    ・登録したシステム（URL）と、そのページで必要なスクリプト（Tampermonkey）を一覧にし、まとめて開く
    ・設定はこの PC のこのブラウザ（localStorage）に保存。書き出し・読み込みで他の PC・他拠点へ
    ・デスクトップのアイコン：このページをアプリとして入れる（Chrome / Edge）か、
@@ -331,7 +332,7 @@ function dl(name, text, type) {
   const b = new Blob([text], { type: type || "text/plain" }), u = URL.createObjectURL(b), a = document.createElement("a");
   a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000);
 }
-function exportCfg() { dl(`業務ランチャー設定_${C.site || ""}.json`, JSON.stringify(C, null, 2), "application/json"); }
+function exportCfg() { dl(`現場ビュー設定_${C.site || ""}.json`, JSON.stringify(C, null, 2), "application/json"); }
 function importCfg(f) {
   if (!f) return;
   const r = new FileReader();
@@ -345,7 +346,7 @@ function importCfg(f) {
 /* ---------- デスクトップのアイコン（ブラウザを分けて一度に開くファイル） ---------- */
 function launchList() {
   const L = activeSys().filter(s => s.auto).map(s => ({ url: s.url, b: s.browser || "default", name: s.name }));
-  if (document.getElementById("icHub") && document.getElementById("icHub").checked) L.unshift({ url: location.href.split("#")[0].split("?")[0], b: "default", name: "業務ランチャー" });
+  if (document.getElementById("icHub") && document.getElementById("icHub").checked) L.unshift({ url: location.href.split("#")[0].split("?")[0], b: "default", name: "現場ビュー" });
   const by = {}; L.forEach(x => (by[x.b] = by[x.b] || []).push(x));
   return by;
 }
@@ -367,7 +368,7 @@ function winScript() {
 }
 function macScript() {
   const by = launchList(), app = { chrome: "Google Chrome", edge: "Microsoft Edge", firefox: "Firefox", safari: "Safari" };
-  let t = `#!/bin/bash\n# 業務ランチャー（${C.site || ""}）：起動時のページを、設定したブラウザで開く。${new Date().toLocaleString()} 作成\n`;
+  let t = `#!/bin/bash\n# 現場ビュー（${C.site || ""}）：起動時のページを、設定したブラウザで開く。${new Date().toLocaleString()} 作成\n`;
   Object.keys(by).forEach(b => {
     const L = by[b];
     t += `# ${bwName(b)}：${L.map(x => x.name).join("・")}\n`;
@@ -375,8 +376,8 @@ function macScript() {
   });
   return t + "exit 0\n";
 }
-function dlWin() { dl("業務ランチャー.cmd", winScript(), "application/octet-stream"); }
-function dlMac() { dl("業務ランチャー.command", macScript(), "application/octet-stream"); }
+function dlWin() { dl("現場ビュー.cmd", winScript(), "application/octet-stream"); }
+function dlMac() { dl("現場ビュー.command", macScript(), "application/octet-stream"); }
 let prevKind = "win";
 function showScript(k) { prevKind = k; document.getElementById("icPrev").textContent = k === "mac" ? macScript() : winScript(); }
 
@@ -384,7 +385,7 @@ function showScript(k) { prevKind = k; document.getElementById("icPrev").textCon
 function render() {
   document.getElementById("siteName").textContent = C.site || "（拠点名なし）";
   document.getElementById("siteName2").textContent = C.site || "（拠点名なし）";
-  document.title = "業務ランチャー" + (C.site ? "（" + C.site + "）" : "");
+  document.title = "現場ビュー" + (C.site ? "（" + C.site + "）" : "");
   renderHome();
   if (document.getElementById("setWrap").hidden) return;
   if (tab === "set") renderSet(); else showScript(prevKind);
