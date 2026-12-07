@@ -672,7 +672,28 @@ html.view .test-bar .tb-long,html.view .test-bar .tb-short,html.view .test-bar >
 html.view .test-bar .tb-view{display:inline;}
 html.view .test-bar:not(:has(#tbUpd:not([hidden]))){display:none;}
 html.view .test-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-.vsum{padding:7px 8px 14px;max-width:720px;margin:0 auto;}
+.vsum{padding:7px 8px 14px;margin:0 auto;}
+html.view .vsum{max-width:720px;}
+html:not(.view) .vsum .vs-kpis{grid-template-columns:repeat(6,minmax(0,150px));}
+html:not(.view) .vsum .vs-kpi b{font-size:19px;}
+.sh-bar{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:12px;color:var(--sub);}
+.sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
+.xsh{overflow:auto;max-height:calc(100vh - 260px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
+.xsh table{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.xsh th,.xsh td{border-right:1px solid #dde3e8;border-bottom:1px solid #dde3e8;padding:3px 8px;height:22px;}
+.xsh thead th{position:sticky;top:0;z-index:2;background:#eef1f4;color:#33414e;font-weight:700;text-align:center;cursor:pointer;user-select:none;}
+.xsh thead th:hover{background:#e3eaf0;} .xsh thead th.on{background:#dbe7f0;color:#0f5f86;}
+.xsh th.xrn,.xsh td.xrn{position:sticky;left:0;z-index:1;background:#eef1f4;color:#7a8794;text-align:right;min-width:22px;font-weight:600;}
+.xsh thead th.xrn{z-index:3;}
+.xsh td.xid{position:sticky;left:39px;z-index:1;background:#fff;font-weight:700;border-right:2px solid #c9d2da;}
+.xsh thead th.xid{left:39px;z-index:3;border-right:2px solid #c9d2da;}
+.xsh td.xn{text-align:right;} .xsh td.xc{text-align:center;}
+.xsh tbody tr:nth-child(even) td:not(.xrn){background:#f9fbfc;}
+.xsh tbody tr:hover td:not(.xrn){background:#fff8e1;}
+.xsh td.xfl{font-weight:800;} .xsh td.xun{color:#b45309;font-weight:700;}
+.xsh td.xlk{color:#0f5f86;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+.xsh td.r-ok{color:#15803d;} .xsh td.r-ng{color:#b91c1c;font-weight:700;} .xsh td.r-run,.xsh td.r-wait{color:#0369a1;} .xsh td.r-no{color:#8a97a3;}
+.xsh tfoot td{position:sticky;bottom:0;background:#eef1f4!important;font-weight:800;border-top:2px solid #c9d2da;}
 .vs-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;}
 .vs-kpi{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 9px 9px;}
 .vs-kpi span{display:block;font-size:11px;color:var(--sub);line-height:1.3;}
@@ -864,7 +885,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="mbr" aria-hidden="true"></span>
     <span class="pcbr" aria-hidden="true"></span><span class="sp sp2" aria-hidden="true"></span>
     <button class="btn mmenu" type="button" id="mMenuBtn" onclick="toggleMMenu()" aria-expanded="false">メニュー</button>
-    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／配置＝全フロア・全時間を1画面に収め、各フロアの配置（個人名）と見比べながら動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="全フロア・全時間を1画面に収めて動かし、各フロアの配置（個人名）と見比べる">配置</button><button type="button" data-v="sum" class="vonly" onclick="setDmView('sum')" title="予約・人員の合計、フロア別、ドックマスタへの反映状況">集計</button></span>
+    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／配置＝全フロア・全時間を1画面に収め、各フロアの配置（個人名）と見比べながら動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="全フロア・全時間を1画面に収めて動かし、各フロアの配置（個人名）と見比べる">配置</button><button type="button" data-v="sum" onclick="setDmView('sum')" title="便の一覧を表計算のような表で見る（1行＝1便。並べ替え・合計・CSVで保存）">集計</button></span>
     <span class="dseg mx" id="dmOri" title="表の向き：グリッド＝時刻が縦・バースが横／タイムライン＝時刻が横・バースが縦（IDX の Timeline View と同じ向き）"><button type="button" data-o="grid" onclick="setTl(false)">グリッド</button><button type="button" data-o="tl" onclick="setTl(true)">タイムライン</button></span>
     <span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
@@ -1868,8 +1889,8 @@ if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remo
 // 表示は「ドックマスター」と「配置」の2つ（「全体」は配置に統合。前に全体を選んでいた人は配置にする）
 const isHaichi = () => CFG.dmView === "haichi" || CFG.dmView === "all";
 const isAll = () => isHaichi();
-const isSum = () => VIEW && CFG.dmView === "sum";   // 閲覧専用だけの「集計」
-function setDmView(v) { CFG.dmView = VIEW && v === "sum" ? "sum" : ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
+const isSum = () => CFG.dmView === "sum";   // 集計（便の一覧の表）
+function setDmView(v) { CFG.dmView = v === "sum" ? "sum" : ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
 function markDmView() {
   const v = isSum() ? "sum" : isHaichi() ? "haichi" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   const o = isTL() ? "tl" : "grid"; document.querySelectorAll("#dmOri button").forEach(b => b.classList.toggle("on", b.dataset.o === o));
@@ -2314,31 +2335,64 @@ let vsNg = false;
 function vsToggleNg() { vsNg = !vsNg; render(); }
 const vsCmd = id => PlanCore.latestCmd(id, S.doorCmds);
 const vsState = a => PlanCore.reflectState(a.id, cellOf(a).f, csvDoor(a), S.doorNow, S.doorCmds);
+/* ---- 集計：表計算のような便の一覧（1行＝1便）。スマホの現場ビュー（m.html）の集計と同じ作り ----
+   見出しを押すと並べ替え（もう一度押すと逆順）。便番号を押すと、カードと同じ詳細（小窓）を出す */
+let shSort = { k: "t", d: 1 };
+const RF_LABEL = { ok: "反映済", same: "変更不要", run: "実行中", wait: "待機中", ng: "失敗", no: "未反映" };
+let shR = null;   // 描いたときの計算結果（バースを読むため）
+const shBay = a => { const c = cellOf(a), bp = c.f && shR && shR.BY[c.f] && shR.BY[c.f].pos[a.key]; return (bp && bp.bay) || c.b || ""; };
+const SH_COLS = [
+  { k: "id", h: "便番号", v: a => a.id, c: "xid" },
+  { k: "t", h: "開始", v: a => hmm(winOf(a).s), s: a => winOf(a).s, c: "xc" },
+  { k: "e", h: "終了", v: a => hmm(winOf(a).e), s: a => winOf(a).e, c: "xc" },
+  { k: "cr", h: "運送会社", v: a => ((a.code ? a.code + " " : "") + (a.cname || "")).trim() },
+  { k: "p", h: "P", v: a => a.pallets, n: 1 },
+  { k: "cc", h: "C", v: a => a.cartons, n: 1 },
+  { k: "u", h: "U", v: a => a.units, n: 1 },
+  { k: "f", h: "フロア", v: a => cellOf(a).f || "", c: "xfl" },
+  { k: "b", h: "バース", v: a => shBay(a), c: "xc" },
+  { k: "d", h: "ドック", v: a => curDoor(a) || "", c: "xc" },
+  { k: "r", h: "反映", v: a => RF_LABEL[vsState(a)] || "", c: "xc" },
+  { k: "ty", h: "タイプ", v: a => a.type || "" },
+];
+function shRows() {
+  const col = SH_COLS.find(c => c.k === shSort.k) || SH_COLS[1];
+  const key = col.s || (col.n ? (a => { const v = col.v(a); return v == null ? -1 : +v; }) : (a => String(col.v(a) || "\uffff")));
+  return S.appts.slice().sort((x, y) => { const p = key(x), q = key(y); return (p < q ? -1 : p > q ? 1 : 0) * shSort.d || (winOf(x).s - winOf(y).s); });
+}
+function setShSort(k) { shSort = shSort.k === k ? { k, d: -shSort.d } : { k, d: 1 }; render(); }
+function shCsv() {
+  const L = shRows(); if (!L.length) return;
+  const q = v => { const x = v == null ? "" : String(v); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+  const lines = [SH_COLS.map(c => q(c.h)).join(",")].concat(L.map(a => SH_COLS.map(c => q(c.v(a))).join(",")));
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv" }), u = URL.createObjectURL(blob), el = document.createElement("a");
+  el.href = u; el.download = "着車プラン_" + (S.date || "") + ".csv"; document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 3000);
+}
 function viewSumHTML(R) {
+  shR = R;
   const tot = { u: 0, hc: 0, lh: 0, cap: 0 };
   S.floors.forEach(f => { const t = R.F[f.name].tot; tot.u += t.u; tot.hc += t.hc || 0; tot.lh += t.lh; tot.cap += t.cap; });
-  const un = S.appts.filter(a => !cellOf(a).f).length;
+  const L = shRows(), un = L.filter(a => !cellOf(a).f).length;
   const kpi = (l, v, al) => `<div class="vs-kpi${al ? " alert" : ""}"><span>${l}</span><b>${v}</b></div>`;
-  const fl = S.floors.map((f, i) => {
-    const t = R.F[f.name].tot, col = floorColor(i);
-    const ratio = t.cap > 0 ? t.u / t.cap : (t.u > 0 ? 9 : 0), lv = ratio > 1 ? "alert" : ratio > .85 ? "warn" : "";
-    const d = t.cap - t.u;
-    return `<div class="vs-fl" style="border-left-color:${col}"><div class="r1"><span class="nm" style="color:${col}">${esc(f.name)}</span><span class="n">${fmt(t.n)}<small>台</small></span><span class="u">${fmt(t.u)}U</span></div>
-      <div class="r2"><span>HC <b>${fmt(t.hc)}</b></span><span>LH <b>${fmt1(t.lh)}</b></span><span>UPH <b>${fmt(t.lh > 0 ? t.cap / t.lh : 0)}</b></span><span>処理可能 <b>${fmt(t.cap)}</b></span>
-      <span style="color:${d < 0 ? "var(--alert)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span></div>
-      <div class="vs-bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div></div>`;
-  }).join("");
-  const g = { ok: [], same: [], run: [], wait: [], ng: [], no: [] };
-  S.appts.forEach(a => { const st = vsState(a); if (st) g[st].push(a); });
-  const ng = g.ng.length;
+  const fi = {}; S.floors.forEach((f, i) => fi[f.name] = i);
+  const head = `<tr><th class="xrn"></th>${SH_COLS.map(c => `<th class="${c.c === "xid" ? "xid " : ""}${shSort.k === c.k ? "on" : ""}" onclick="setShSort('${c.k}')">${esc(c.h)}${shSort.k === c.k ? (shSort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
+  const body = L.map((a, i) => `<tr><td class="xrn">${i + 1}</td>${SH_COLS.map(c => {
+    const v = c.v(a);
+    if (c.k === "id") return `<td class="xid xlk" data-sumk="${esc(a.key)}" onclick="showPop('${esc(a.key)}', true)">${esc(v)}</td>`;
+    if (c.n) return `<td class="xn">${v == null ? "" : fmt(v)}</td>`;
+    if (c.k === "f") return v ? `<td class="xfl" style="color:${floorColor(fi[v] || 0)}">${esc(v)}</td>` : `<td class="xun">未割当</td>`;
+    if (c.k === "r") return `<td class="xc r-${vsState(a) || ""}">${esc(v)}</td>`;
+    return `<td class="${c.c || ""}">${esc(v)}</td>`;
+  }).join("")}</tr>`).join("");
+  const sum = k => L.reduce((t, a) => t + (+a[k] || 0), 0);
+  const foot = `<tr><td class="xrn"></td>${SH_COLS.map(c => c.k === "id" ? `<td class="xid">合計 ${L.length}便</td>`
+    : c.k === "p" ? `<td class="xn">${fmt(sum("pallets"))}</td>` : c.k === "cc" ? `<td class="xn">${fmt(sum("cartons"))}</td>` : c.k === "u" ? `<td class="xn">${fmt(sum("units"))}</td>` : "<td></td>").join("")}</tr>`;
   return `<div class="vsum">
     <div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div>
-    <div class="vs-sec">フロア別</div>${fl || `<div class="empty">フロア情報がありません</div>`}
-    <div class="vs-sec">ドックマスタへの反映</div>
-    <div class="vs-st"><div class="ok"><b>${g.ok.length}</b><span>反映済</span></div><div class="same"><b>${g.same.length}</b><span>変更不要</span></div><div class="run"><b>${g.run.length}</b><span>実行中</span></div><div class="wait"><b>${g.wait.length}</b><span>待機中</span></div>
-      <div class="ng${ng ? " has" : ""}"${ng ? ' onclick="vsToggleNg()"' : ""}><b>${ng}</b><span>失敗${ng ? "（内容）" : ""}</span></div><div><b>${g.no.length}</b><span>未反映</span></div></div>
-    ${vsNg && ng ? g.ng.map(a => { const c = vsCmd(a.id) || {}; return `<div class="vs-ng"><b>${esc(a.id)}</b> ${esc(cellOf(a).f || "")} ／ 現在 ${esc(curDoor(a) || "—")}${c.door ? " → " + esc(c.door) : ""}<div>${esc(c.message || "理由の記録がありません")}</div></div>`; }).join("") : ""}
-    <div class="vs-ft">閲覧専用です。変更はPCの着車プランから行ってください。</div></div>`;
+    <div class="sh-bar"><span>${esc(dateLabel(S.date))}　${L.length}便${un ? "（未割当 " + un + "）" : ""}</span><button type="button" onclick="shCsv()">CSVで保存</button></div>
+    ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">この日の予約はありません</div>`}
+    <div class="vs-ft">${VIEW ? "閲覧専用です。変更はPCの着車プランから行ってください。" : ""}見出しを押すと並べ替えます。便番号を押すと詳細を出します。</div></div>`;
 }
 function renderStats(R) {
   const tu = S.appts.reduce((s, a) => s + (a.units || 0), 0);
@@ -2645,7 +2699,8 @@ let popT = null, popSc = null;   // popSc＝詳細を出したときの表のス
 function showPop(key, sticky) {
   const p = document.getElementById("dmPop"); if (!p) return;
   const a = S.appts.find(x => x.key === key); if (!a) return popHide();
-  const el = [...document.querySelectorAll(".dmc[data-k]")].find(x => x.dataset.k === key && !x.classList.contains("ghost"));
+  const el = [...document.querySelectorAll(".dmc[data-k]")].find(x => x.dataset.k === key && !x.classList.contains("ghost"))
+    || [...document.querySelectorAll("[data-sumk]")].find(x => x.dataset.sumk === key);   // 集計の表の便番号
   if (!el) return popHide();
   clearTimeout(popT);
   poLoad(a.id);
@@ -2672,7 +2727,7 @@ document.addEventListener("click", e => {
   if (q) { e.preventDefault(); e.stopPropagation(); poRequest(q.dataset.po); }
 });
 // 詳細の外を押したら閉じる／表をスクロールしたら閉じる
-document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc") && !e.target.closest("#poImgView")) popHide(); }, true);
+document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc") && !e.target.closest("[data-sumk]") && !e.target.closest("#poImgView")) popHide(); }, true);
 // 描き直しでスクロール位置が一瞬戻されたときや、指のわずかなぶれでは閉じない（実際にスクロールしたときだけ閉じる）
 document.getElementById("gridWrap").addEventListener("scroll", e => {
   const w = e.currentTarget;
