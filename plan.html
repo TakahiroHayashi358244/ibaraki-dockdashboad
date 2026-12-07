@@ -497,6 +497,13 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmpop .pp-poh button:disabled{opacity:.45;cursor:default;}
 .dmpop .pp-pos{margin-top:3px;font-size:10.5px;color:var(--sub);}
 .dmpop .pp-pos.err{color:#c0392b;}
+#poImgView{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+#poImgView .piv{background:#fff;border-radius:12px;padding:12px;max-width:min(560px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.4);cursor:default;}
+#poImgView .pivh{display:flex;gap:8px;align-items:baseline;font-size:12px;margin-bottom:8px;} #poImgView .pivh b{font-family:monospace;font-size:13px;} #poImgView .pivh span{color:#556;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#poImgView img{display:block;max-width:100%;max-height:60vh;margin:0 auto;object-fit:contain;}
+#poImgView .pivn{padding:40px 20px;color:#889;text-align:center;font-size:12px;}
+#poImgView .pivf{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;} #poImgView .pivf a{font-weight:800;color:#1d4ed8;} #poImgView .pivf span{color:#99a;}
+.dmpop .pp-pot tr[data-posku]{cursor:pointer;} .dmpop .pp-pot tr[data-posku]:hover td{background:#eef4ff;}
 .dmpop .pp-pot{margin-top:4px;max-height:210px;overflow:auto;border:1px solid #e3e8ee;border-radius:6px;}
 .dmpop .pp-pot table{width:100%;border-collapse:collapse;font-size:10.5px;}
 .dmpop .pp-pot th{position:sticky;top:0;background:#eef1f5;text-align:left;font-weight:700;padding:2px 4px;white-space:nowrap;}
@@ -2379,11 +2386,13 @@ document.addEventListener("click", e => {
   if (b) { e.preventDefault(); e.stopPropagation(); togglePin(b.dataset.pin); return; }
   const r = e.target.closest && e.target.closest("[data-back]");
   if (r) { e.preventDefault(); e.stopPropagation(); restorePos(r.dataset.back); return; }
+  const im = e.target.closest && e.target.closest("[data-posku]");
+  if (im) { e.preventDefault(); e.stopPropagation(); poShowImg(im.dataset.posku, im.dataset.poimg, im.dataset.potitle); return; }
   const q = e.target.closest && e.target.closest("[data-po]");
   if (q) { e.preventDefault(); e.stopPropagation(); poRequest(q.dataset.po); }
 });
 // 詳細の外を押したら閉じる／表をスクロールしたら閉じる
-document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc")) popHide(); }, true);
+document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc") && !e.target.closest("#poImgView")) popHide(); }, true);
 // 描き直しでスクロール位置が一瞬戻されたときや、指のわずかなぶれでは閉じない（実際にスクロールしたときだけ閉じる）
 document.getElementById("gridWrap").addEventListener("scroll", e => {
   const w = e.currentTarget;
@@ -3252,6 +3261,19 @@ function poClearFor(ids) {
   (ids || []).map(poId).filter(id => /^\d{10,12}$/.test(id)).forEach(id => { poStop(id); delete PO[id]; up[PO_INFO.slice(DOCK_ROOT.length + 1) + "/" + id] = null; });
   if (!TEST && fbDB && Object.keys(up).length) fbDB.ref(DOCK_ROOT).update(up).catch(e => console.warn("確認結果の削除", e));
 }
+// 商品画像：小窓の表の行を押すと、大きく出す（画像はアマゾンの画像サーバーから直接。Firebase にはファイル名だけ）
+function poShowImg(sku, img, title) {
+  let o = document.getElementById("poImgView");
+  if (!o) {
+    o = document.createElement("div"); o.id = "poImgView";
+    o.addEventListener("click", ev => { if (!ev.target.closest("a")) o.remove(); });
+    document.body.appendChild(o);
+  }
+  const src = img ? `https://m.media-amazon.com/images/I/${encodeURIComponent(img).replace(/%2B/g, "+")}._SL500_.jpg` : "";
+  o.innerHTML = `<div class="piv"><div class="pivh"><b>${esc(sku)}</b><span>${esc(title)}</span></div>` +
+    (src ? `<img src="${src}" alt="" onerror="this.onerror=null;this.src=this.src.replace('._SL500_','')">` : `<div class="pivn">画像がありません（確認し直すと取れることがあります）</div>`) +
+    `<div class="pivf"><a href="https://www.amazon.jp/gp/product/${encodeURIComponent(sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a><span>画面のどこかを押すと閉じます</span></div></div>`;
+}
 function poStop(id) { const o = PO[id]; if (o && o.watch) { o.watch(); o.watch = null; } }
 function poRequest(raw) {
   const id = poId(raw);
@@ -3274,7 +3296,8 @@ function poRows(info) {
   const out = [];
   ((info && info.tables) || []).forEach(tb => {
     const c = poCols(tb.cols || []);
-    (tb.rows || []).forEach(r => out.push({ po: c.po >= 0 ? r[c.po] : tb.po || "", sku: r[c.sku] || "", n: c.n >= 0 ? r[c.n] : "", t: c.t >= 0 ? r[c.t] : "" }));
+    (tb.rows || []).forEach(r => out.push({ po: c.po >= 0 ? r[c.po] : tb.po || "", sku: r[c.sku] || "", n: c.n >= 0 ? r[c.n] : "", t: c.t >= 0 ? r[c.t] : "",
+      img: (info.imgs && info.imgs[r[c.sku]]) || "" }));
   });
   return out;
 }
@@ -3298,7 +3321,7 @@ function poHTML(a) {
   const many = new Set(rows.map(r => r.po).filter(Boolean)).size > 1;
   const btn = VIEW ? "" : `<button type="button" data-po="${esc(id)}"${busy && !late ? " disabled" : ""}>${info ? "再確認" : "確認"}</button>`;
   const tbl = rows.length ? `<div class="pp-pot"><table><tr>${many ? "<th>PO</th>" : ""}<th>SKU</th><th>数</th><th>タイトル</th></tr>${rows.slice(0, 200).map(r =>
-    `<tr>${many ? `<td class="k">${esc(r.po)}</td>` : ""}<td class="k">${esc(r.sku)}</td><td class="n">${esc(r.n)}</td><td class="t" title="${esc(r.t)}">${esc(r.t)}</td></tr>`).join("")}</table></div>` : "";
+    `<tr data-poimg="${esc(r.img)}" data-posku="${esc(r.sku)}" data-potitle="${esc(r.t)}" title="押すと商品画像">${many ? `<td class="k">${esc(r.po)}</td>` : ""}<td class="k">${esc(r.sku)}</td><td class="n">${esc(r.n)}</td><td class="t" title="${esc(r.t)}">${esc(r.t)}</td></tr>`).join("")}</table></div>` : "";
   return `<div class="pp-po"><div class="pp-poh">商品（FCリサーチ）${btn}</div>${st ? `<div class="pp-pos ${cls}">${esc(st)}</div>` : ""}${tbl}</div>`;
 }
 
