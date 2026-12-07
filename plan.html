@@ -1044,8 +1044,8 @@ if (EMBED) {
   document.documentElement.classList.add("embed");
   const v0 = (location.search.match(/[?&]v=(dm|haichi)/) || [])[1];
   if (v0) { try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); c.dmView = v0; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ } }
-  // 開いたときは毎回同じ見え方から始める：フロアは「全部」、負荷の一覧は隠す（＋で出せる）
-  try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); c.mFl = "all"; c.lmHide = true; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ }
+  // 開いたときは毎回同じ見え方から始める：フロアは「全部」・倍率100%（横にスクロール）、負荷の一覧は隠す（＋で出せる）
+  try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); c.mFl = "all"; c.lmHide = true; c.fit = false; c.zoom = 1; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ }
   const tl0 = (location.search.match(/[?&]tl=([01])/) || [])[1];   // タイムライン表示（m.html の切替）
   if (tl0) { try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); c.tl = tl0 === "1"; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ } }
   window.addEventListener("message", e => { const d = e.data || {}; if (d.planView === "dm" || d.planView === "haichi") setDmView(d.planView); if (typeof d.planTl === "boolean" && d.planTl !== !!CFG.tl) setTl(d.planTl); });
