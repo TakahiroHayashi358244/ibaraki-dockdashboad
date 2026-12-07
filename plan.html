@@ -1125,6 +1125,7 @@ function ingestCSVText(text, name) {
   if (!headers.includes(ID_FIELD)) { toast("「" + ID_FIELD + "」列がありません"); return; }
   const valueRows = rows.slice(1).map(r => headers.map((h, i) => (r[i] || "").trim()));
   const payload = { headers, rows: valueRows, name, savedAt: Date.now() };
+  poClearFor(valueRows.map(r => r[headers.indexOf(ID_FIELD)]));   // 商品（FCリサーチ）の確認結果は、CSVを取り込み直したら消す
   archiveMaster(S.masters.next);   // 差し替える前の分（当日分）を念のため保存
   S.masters.next = payload; S.src = "next"; document.getElementById("srcSel").value = "next";
   undoStack = [];
@@ -3244,6 +3245,12 @@ function poWatch(id) {
   const fi = ri.on("value", s => { const v = s.val(); const fresh = v && o.req && (v.at || 0) >= (o.req.at || 0); o.info = v; if (fresh) poStop(id); poRefresh(id); });
   const fr = rr.on("value", s => { o.req = s.val(); if (!o.req) poStop(id); poRefresh(id); });
   o.watch = () => { ri.off("value", fi); rr.off("value", fr); };
+}
+// CSVを取り込み直したら、その便の確認結果（/dock/poInfo）を消す。テスト版はこの画面の中だけ消す（本番の結果は消さない）
+function poClearFor(ids) {
+  const up = {};
+  (ids || []).map(poId).filter(id => /^\d{10,12}$/.test(id)).forEach(id => { poStop(id); delete PO[id]; up[PO_INFO.slice(DOCK_ROOT.length + 1) + "/" + id] = null; });
+  if (!TEST && fbDB && Object.keys(up).length) fbDB.ref(DOCK_ROOT).update(up).catch(e => console.warn("確認結果の削除", e));
 }
 function poStop(id) { const o = PO[id]; if (o && o.watch) { o.watch(); o.watch = null; } }
 function poRequest(raw) {
