@@ -109,6 +109,25 @@ body[data-v="ind"] header{background:#334155;}
 
 /* --- 着車プラン --- */
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;}
+/* 集計：表計算のような便の一覧（1行＝1便） */
+.sh-bar{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:11.5px;color:var(--sub);}
+.sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 10px;}
+.xsh{overflow:auto;max-height:calc(100vh - 230px);border:1px solid #c9d2da;background:#fff;-webkit-overflow-scrolling:touch;}
+.xsh table{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.xsh th,.xsh td{border-right:1px solid #dde3e8;border-bottom:1px solid #dde3e8;padding:3px 6px;height:22px;}
+.xsh thead th{position:sticky;top:0;z-index:2;background:#eef1f4;color:#33414e;font-weight:700;text-align:center;cursor:pointer;user-select:none;}
+.xsh thead th.on{background:#dbe7f0;color:#0f5f86;}
+.xsh th.xrn,.xsh td.xrn{position:sticky;left:0;z-index:1;background:#eef1f4;color:#7a8794;text-align:right;min-width:22px;font-weight:600;}
+.xsh thead th.xrn{z-index:3;}
+.xsh td.xid{position:sticky;left:31px;z-index:1;background:#fff;font-weight:700;border-right:2px solid #c9d2da;}
+.xsh thead th.xid{left:31px;z-index:3;border-right:2px solid #c9d2da;}
+.xsh td.xn{text-align:right;} .xsh td.xc{text-align:center;}
+.xsh tbody tr:nth-child(even) td:not(.xrn){background:#f9fbfc;}
+.xsh tbody tr:nth-child(even) td.xid{background:#f9fbfc;}
+.xsh td.xfl{font-weight:800;}
+.xsh td.xun{color:#b45309;font-weight:700;}
+.xsh td.r-ok{color:#15803d;} .xsh td.r-ng{color:#b91c1c;font-weight:700;} .xsh td.r-run,.xsh td.r-wait{color:#0369a1;} .xsh td.r-no{color:#8a97a3;}
+.xsh tfoot td{position:sticky;bottom:0;background:#eef1f4!important;font-weight:800;border-top:2px solid #c9d2da;}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 9px 9px;}
 .kpi span{display:block;font-size:11px;color:var(--sub);line-height:1.3;}
 .kpi b{font-size:21px;line-height:1.3;font-variant-numeric:tabular-nums;}
@@ -437,8 +456,7 @@ body[data-v="order"] header{background:#0f766e;}
   .col-h{font-size:13px;} .col-h b{font-size:17px;}
   /* 着車プラン：フロアを2〜3列 */
   .kpis{grid-template-columns:repeat(6,1fr);}
-  #pFloors{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;align-items:start;}
-  #pFloors .fl{margin-bottom:0;} #pFloors .empty{grid-column:1/-1;}
+  .xsh{max-height:calc(100vh - 200px);}
   /* 配置：フロアを2〜3列 */
   #hBody{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:8px;align-items:start;}
   #hBody .hf{margin-bottom:0;} #hBody > :not(.hf){grid-column:1/-1;} #hBody .hnote{margin-bottom:0;}
@@ -680,12 +698,9 @@ body[data-v="prog"] header{background:#0f766e;}
 <div class="view" id="v-plan" hidden>
   <div class="wrap">
     <div class="kpis" id="pKpis"></div>
-    <div class="sec">フロア別</div>
-    <div id="pFloors"><div class="empty">読み込み中…</div></div>
-    <div class="sec">ドックマスタへの反映</div>
-    <div class="st" id="pSt"></div>
-    <div id="pNg"></div>
-    <div class="ft">閲覧専用です。変更はPCの着車プランから行ってください。</div>
+    <div class="sh-bar"><span id="pShInfo"></span><button type="button" onclick="planCsv()">CSVで保存</button></div>
+    <div class="xsh" id="pSheet"><div class="empty">読み込み中…</div></div>
+    <div class="ft">閲覧専用です。変更はPCの着車プランから行ってください。見出しを押すと並べ替えます。</div>
   </div>
 </div>
 
@@ -1019,9 +1034,11 @@ function apptsOf(M) {
   const g = (r, k) => hi[k] == null ? "" : r[hi[k]];
   M.rows.forEach(r => {
     const id = String(g(r, ID_FIELD) || "").trim(); if (!id) return;
-    const dt = parseSched(g(r, "Schedule Date")) || parseSched(g(r, "Expected Arrival Date"));
-    all.push({ id, key: keyEnc(id), dt, cname: carrierName(g(r, "Carrier")),
-      units: num(g(r, "Units")), cartons: num(g(r, "Cartons")), dock: String(g(r, "Dock") || "").split("[")[0].trim() });
+    const sd = String(g(r, "Schedule Date") || ""), dt = parseSched(sd) || parseSched(g(r, "Expected Arrival Date"));
+    const em = sd.split(" - ")[1] ? String(sd.split(" - ")[1]).match(/(\d{1,2}):(\d{2})/) : null;
+    all.push({ id, key: keyEnc(id), dt, end: em ? em[1].padStart(2, "0") + ":" + em[2] : "", cname: carrierName(g(r, "Carrier")),
+      units: num(g(r, "Units")), cartons: num(g(r, "Cartons")), pallets: num(g(r, "Pallets")), type: String(g(r, "Type") || ""),
+      dock: String(g(r, "Dock") || "").split("[")[0].trim() });
   });
   return all;
 }
@@ -1121,34 +1138,62 @@ function renderPlan() {
      <div class="kpi"><span>IN LH</span><b>${fmt1(tot.lh)}</b></div>
      <div class="kpi"><span>処理可能</span><b>${fmtN(tot.cap)}</b></div>`;
 
-  document.getElementById("pFloors").innerHTML = D.floors.length ? D.floors.map((f, i) => {
-    const x = F[f.name], col = `var(--f${i % 5})`;
-    const ratio = x.cap > 0 ? x.u / x.cap : (x.u > 0 ? 9 : 0);
-    const lv = ratio > 1 ? "alert" : ratio > .85 ? "warn" : "";
-    const d = x.cap - x.u;
-    return `<div class="fl" style="border-left-color:${col}">
-      <div class="r1"><span class="nm" style="color:${col}">${esc(f.name)}</span>
-        <span class="n">${fmtN(x.n)}<small>台</small></span><span class="u">${fmtN(x.u)}U</span></div>
-      <div class="r2"><span>HC <b>${fmtN(x.hc)}</b></span><span>LH <b>${fmt1(x.lh)}</b></span>
-        <span>UPH <b>${fmtN(x.lh > 0 ? x.cap / x.lh : 0)}</b></span><span>処理可能 <b>${fmtN(x.cap)}</b></span>
-        <span style="color:${d < 0 ? "var(--alert)" : "var(--green)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmtN(d)}</b></span></div>
-      <div class="bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div></div>`;
-  }).join("") : `<div class="empty">フロア情報がありません</div>`;
-
-  const g = { ok: [], same: [], run: [], wait: [], ng: [], no: [] };
-  planAppts.forEach(a => { const s = reflectState(a); if (s) g[s].push(a); });
-  document.getElementById("pSt").innerHTML =
-    `<div class="ok"><b>${g.ok.length}</b><span>反映済</span></div>
-     <div class="same"><b>${g.same.length}</b><span>変更不要</span></div>
-     <div class="run"><b>${g.run.length}</b><span>実行中</span></div>
-     <div class="wait"><b>${g.wait.length}</b><span>待機中</span></div>
-     <div class="ng${g.ng.length ? " has" : ""}" ${g.ng.length ? 'onclick="toggleNg()"' : ""}><b>${g.ng.length}</b><span>失敗${g.ng.length ? "（内容）" : ""}</span></div>
-     <div><b>${g.no.length}</b><span>未反映</span></div>`;
-  document.getElementById("pNg").innerHTML = (showNg && g.ng.length) ? g.ng.map(a => {
-    const c = latestCmd(a.id) || {};
-    return `<div class="ngrow"><b>${esc(a.id)}</b> ${esc((planAssign[a.key] || {}).f || "")} ／ 現在 ${esc(curDoor(a) || "—")}${c.door ? " → " + esc(c.door) : ""}
-      <div>${esc(c.message || "理由の記録がありません")}</div></div>`;
-  }).join("") : "";
+  renderSheet();
+}
+/* 集計の表（1行＝1便）。見出しを押すと並べ替え（もう一度押すと逆順） */
+let shSort = { k: "t", d: 1 };
+const RF_LABEL = { ok: "反映済", same: "変更不要", run: "実行中", wait: "待機中", ng: "失敗", no: "未反映" };
+const SH_COLS = [
+  { k: "id", h: "便番号", v: a => a.id, c: "xid" },
+  { k: "t", h: "開始", v: a => a.dt ? hhmm(a.dt) : "", s: a => a.dt ? a.dt.getTime() : 9e15, c: "xc" },
+  { k: "e", h: "終了", v: a => a.end || "", c: "xc" },
+  { k: "cr", h: "運送会社", v: a => a.cname || "" },
+  { k: "p", h: "P", v: a => a.pallets, n: 1 },
+  { k: "cc", h: "C", v: a => a.cartons, n: 1 },
+  { k: "u", h: "U", v: a => a.units, n: 1 },
+  { k: "f", h: "フロア", v: a => (planAssign[a.key] || {}).f || "", c: "xfl" },
+  { k: "b", h: "バース", v: a => shBay(a), c: "xc" },
+  { k: "d", h: "ドック", v: a => curDoor(a) || a.dock || "", c: "xc" },
+  { k: "r", h: "反映", v: a => RF_LABEL[reflectState(a)] || "", c: "xc" },
+  { k: "ty", h: "タイプ", v: a => a.type || "" },
+];
+function shBay(a) { const pl = D.plans[planDate] || {}, x = planAssign[a.key] || {}; return (pl.bays || {})[a.key] || x.b || ""; }
+function shRows() {
+  const col = SH_COLS.find(c => c.k === shSort.k) || SH_COLS[0];
+  const key = col.s || (col.n ? (a => { const v = col.v(a); return v == null ? -1 : +v; }) : (a => String(col.v(a) || "\uffff")));
+  return planAppts.slice().sort((x, y) => { const p = key(x), q = key(y); return (p < q ? -1 : p > q ? 1 : 0) * shSort.d || ((x.dt ? x.dt.getTime() : 0) - (y.dt ? y.dt.getTime() : 0)); });
+}
+function setShSort(k) { shSort = shSort.k === k ? { k, d: -shSort.d } : { k, d: 1 }; renderSheet(); }
+function renderSheet() {
+  const el = document.getElementById("pSheet"); if (!el) return;
+  const L = shRows(), un = L.filter(a => !(planAssign[a.key] || {}).f).length;
+  document.getElementById("pShInfo").textContent = `${planDate ? planDateLabel(planDate) : ""}　${L.length}便${un ? "（未割当 " + un + "）" : ""}`;
+  if (!L.length) { el.innerHTML = `<div class="empty">この日の予約はありません</div>`; return; }
+  const fi = {}; D.floors.forEach((f, i) => fi[f.name] = i);
+  const head = `<tr><th class="xrn"></th>${SH_COLS.map(c => `<th class="${c.c === "xid" ? "xid " : ""}${shSort.k === c.k ? "on" : ""}" onclick="setShSort('${c.k}')">${esc(c.h)}${shSort.k === c.k ? (shSort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
+  const body = L.map((a, i) => `<tr><td class="xrn">${i + 1}</td>${SH_COLS.map(c => {
+    const v = c.v(a);
+    if (c.n) return `<td class="xn">${v == null ? "" : fmtN(v)}</td>`;
+    if (c.k === "f") return v ? `<td class="xfl" style="color:var(--f${(fi[v] || 0) % 5})">${esc(v)}</td>` : `<td class="xun">未割当</td>`;
+    if (c.k === "r") { const st = reflectState(a) || ""; return `<td class="xc r-${st}">${esc(v)}</td>`; }
+    return `<td class="${c.c || ""}">${esc(v)}</td>`;
+  }).join("")}</tr>`).join("");
+  const sum = k => L.reduce((t, a) => t + (+a[k] || 0), 0);
+  const foot = `<tr><td class="xrn"></td>${SH_COLS.map(c => c.k === "id" ? `<td class="xid">合計 ${L.length}便</td>`
+    : c.k === "p" ? `<td class="xn">${fmtN(sum("pallets"))}</td>` : c.k === "cc" ? `<td class="xn">${fmtN(sum("cartons"))}</td>` : c.k === "u" ? `<td class="xn">${fmtN(sum("units"))}</td>` : "<td></td>").join("")}</tr>`;
+  const sc = el.querySelector("table") ? [el.scrollLeft, el.scrollTop] : null;
+  el.innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
+  if (sc) { el.scrollLeft = sc[0]; el.scrollTop = sc[1]; }
+}
+// 表の中身をCSVで保存（この端末に保存するだけ。Firebaseには書かない）
+function planCsv() {
+  const L = shRows(); if (!L.length) return;
+  const q = v => { const x = v == null ? "" : String(v); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+  const lines = [SH_COLS.map(c => q(c.h)).join(",")].concat(L.map(a => SH_COLS.map(c => q(c.v(a))).join(",")));
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv" });
+  const u = URL.createObjectURL(blob), link = document.createElement("a");
+  link.href = u; link.download = "着車プラン_" + (planDate || "") + ".csv"; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 3000);
 }
 
 /* ==========================================================
