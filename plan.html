@@ -873,6 +873,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="o-more"><button class="btn mmore" type="button" onclick="toggleMore(event)" aria-expanded="false">その他 ▾</button><span class="morepop">
     <button class="btn mx o-pdf" onclick="makePDF()">PDF作成</button>
     <button class="btn mx o-implog" onclick="openImportLog()" title="予約の取込（CSV・IDX）の履歴">取込の履歴</button>
+    <button class="btn mx o-poall" onclick="poTestAll()" title="表示中の全便の商品（FCリサーチ）を、IDXのマスターPCにまとめて確認し直してもらう（「確認できませんでした」の便も含む）">全便の商品を確認し直す</button>
     <button class="btn mx o-auto" onclick="autoAssign()">自動割当</button>
     <button class="btn danger mx o-clr" onclick="clearAssign()">割当解除</button>
     <button class="btn mx o-sum" onclick="toggleSummary()">サマリ</button>
@@ -3670,7 +3671,7 @@ function poRequestAll(rawIds, why) {
 // テスト用：今の便をCSV取り込み直後とみなして、全便を確認に出す
 function poTestAll() {
   const ids = S.appts.map(a => a.id);
-  if (!confirm(`表示中の${new Set(ids).size}便を、CSVを取り込んだ直後とみなして全部確認に出します。よろしいですか？`)) return;
+  if (!confirm(`表示中の${new Set(ids).size}便の商品（FCリサーチ）を、まとめて確認し直します（IDXのマスターPCが順番に調べます）。よろしいですか？`)) return;
   poRequestAll(ids, "");
 }
 // 表示する列：SKU・数・タイトル（POが2つ以上のときはPOも）。見出しの名前で探し、無ければ先頭の列を使う
