@@ -67,6 +67,7 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 .card .c-cancel{align-self:flex-start;display:inline-block;font-size:10px;font-weight:800;padding:1px 7px;border-radius:9px;margin:0 4px 4px 0;color:#4b5563;background:#e5e7eb;border:1px solid #cbd2d9;}
 .stat.st-cancel{color:#9aa5b1;} .stat.st-cancel b{color:#9aa5b1;font-weight:700;}
 .card .c-added{align-self:flex-start;display:inline-block;font-size:10px;font-weight:800;padding:1px 7px;border-radius:9px;margin:0 4px 4px 0;color:#2f74b5;background:#e3f1fc;border:1px solid #b9dbf5;}
+.card .c-tchg{align-self:flex-start;display:inline-block;font-size:10px;font-weight:800;padding:1px 7px;border-radius:9px;margin:0 4px 4px 0;color:#b35c00;background:#fff0d9;border:1px solid #f3c98a;}
 .zoom-ctl{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:8px;
   overflow:hidden;background:#fff;margin-right:6px;}
 .zoom-ctl .zbtn{border:none;background:#fff;width:30px;height:32px;cursor:pointer;
@@ -1087,8 +1088,15 @@ let idxMaster = null;                      // 最新の /dock/idxMaster
    追加した便は /dock/idxAdded {ids, count, srcAt} に記録 → 薄い青の枠・ヘッダーに「追加◯台」。
    逆に、CSVにあってドックマスターの一覧から消えた予定の便はキャンセルとみなし（ステータスの文字などは見ない）
    /dock/idxAdded {cancel:{id:'missing'}, cancelCount} に記録 → 灰色の点線枠・ヘッダーに「キャンセル◯台」。
-   台数はカードを動かしても変わらず、新しいCSVを取り込むと消える。追加は1回だけ（どのPCが受けても二重にならない） */
+   台数はカードを動かしても変わらず、新しいCSVを取り込むと消える。追加は1回だけ（どのPCが受けても二重にならない）
+   予定の時刻が変わった便（まだ予定のまま）は、マスタの Schedule Date を書き換え、/dock/idxAdded/chg/<ID> {from, to, at} に記録 → カードに「時刻変更」。
+   一覧は朝8:00と、着車プランのドック反映が終わって数分後（IDXスクリプト 1.57.0〜）、「IDX確認・追加」を押したときに届く */
 let idxDaily = null, idxAdded = null;
+// 予定の時刻の比較用：「2026/12/08 08:00 JST - 2026/12/08 09:00 JST」→「2026/12/08 08:00-09:00」
+const schedKey = (v) => { const s=String(v||''); const a=s.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})\s+(\d{1,2}):(\d{2})/); if(!a) return '';
+  const b=s.slice(a.index+a[0].length).match(/(\d{1,2}):(\d{2})/);
+  return a[1]+'/'+a[2].padStart(2,'0')+'/'+a[3].padStart(2,'0')+' '+a[4].padStart(2,'0')+':'+a[5]+(b?'-'+b[1].padStart(2,'0')+':'+b[2]:''); };
+const schedStart = (k) => String(k||'').slice(11,16);
 const schedDay = (v) => { const m=String(v||'').match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); return m ? m[1]+'/'+m[2].padStart(2,'0')+'/'+m[3].padStart(2,'0') : ''; };
 function csvDay(){   // 取り込んだCSVの日付（一番多い日付）
   const cnt={}; state.cards.forEach(c=>{ const d=schedDay(c.fields&&c.fields['Schedule Date']); if(d) cnt[d]=(cnt[d]||0)+1; });
@@ -1113,6 +1121,17 @@ function applyIdxDaily(opts){
   const seenIds=new Set((Array.isArray(d.ids)?d.ids:[]).map(String));   // 画面にIDだけ見えていた便（短い便など）も「ある」とみなす
   const csvToday=state.cards.filter(c=>!/^M/.test(c.id) && !(idxAdded&&idxAdded.ids&&idxAdded.ids[c.id]) && (!day || schedDay(c.fields&&c.fields['Schedule Date'])===day));
   const coverOk=csvToday.length>0 && csvToday.filter(c=>inIdx.has(c.id)).length*2>=csvToday.length;
+  // 時刻の変更：予定のままの便で、ドックマスターの予定の時刻（開始・終了）が取り込んだときと違うもの
+  const chg=[];
+  state.cards.forEach(c=>{
+    if(c.status!=='plan' || /^M/.test(c.id)) return;
+    const r=inIdx.get(c.id); if(!r) return;
+    const a=schedKey(c.fields&&c.fields['Schedule Date']), b=schedKey(r['Schedule Date']);
+    const same = a===b || ((a.length===16 || b.length===16) && a.slice(0,16)===b.slice(0,16));   // 片方に終了時刻が無いときは開始だけで比べる
+    if(a && b && !same) chg.push({ id:c.id, r, from:a, to:b });
+  });
+  // 念のため：半分以上の便が「時刻変更」になるのは、時刻の書き方の違いなどの読み違いとみなして反映しない
+  if(chg.length>=6 && chg.length*2>csvToday.length){ console.warn('[IDX] 時刻変更が多すぎるため反映しません', chg.length, csvToday.length); warn('ドックマスターの時刻の読み取りがCSVと合わないため、時刻の変更は反映しませんでした（'+chg.length+'台）'); chg.length=0; }
   const cancel={};
   csvToday.forEach(c=>{
     if(c.status!=='plan') return;                       // 着車・完了した便は対象外
@@ -1126,7 +1145,7 @@ function applyIdxDaily(opts){
     const prevCancel=(idxAdded && idxAdded.cancel) || {};
     const newCancel=Object.keys(cancel).filter(id=>!prevCancel[id]);        // 今回はじめてキャンセルとみなした便
     // 確認の結果（どのPCでも「確認しました」を出せるように残す）
-    fbDB.ref(DOCK_ROOT+'/idxAdded/lastRun').set({ at:d.at, ranAt:Date.now(), add:add.length, cancel:nCancel, newCancel:newCancel.length, cover:coverOk, manual }).catch(e=>console.error(e));
+    fbDB.ref(DOCK_ROOT+'/idxAdded/lastRun').set({ at:d.at, ranAt:Date.now(), add:add.length, cancel:nCancel, newCancel:newCancel.length, chg:chg.length, cover:coverOk, manual }).catch(e=>console.error(e));
     // 一覧がきちんと読めたときは、キャンセルを今回の判定で置き換える（ドックマスターに戻ってきた便はキャンセルを外す）
     if(coverOk && (nCancel || Object.keys(prevCancel).length)){
       const cu={}; cu[DOCK_ROOT+'/idxAdded/cancel']=nCancel?cancel:null; cu[DOCK_ROOT+'/idxAdded/cancelCount']=nCancel||null;
@@ -1136,11 +1155,12 @@ function applyIdxDaily(opts){
         newCancel.forEach(id=>{ const c=state.cards.find(x=>x.id===id); addLog({ ts:Date.now(), who:IDX_OP, type:'move', cardId:id, carrier:(c&&String(c.fields['Carrier']||'').replace(/^\[[^\]]*\]/,''))||id, from:'予定', to:'キャンセル（ドックマスターから消えた便）' }); });
       }).catch(e=>{ console.error(e); warn('キャンセルの共有に失敗しました'); });
     }
-    if(!add.length){ return; }
-    // マスタへの追加は、サーバーの最新マスタに対して行う（このPCの画面の状態で全体を書き直さない）
-    const addIds={};
+    if(!add.length && !chg.length){ return; }
+    // マスタへの追加・時刻の書き換えは、サーバーの最新マスタに対して行う（このPCの画面の状態で全体を書き直さない）
+    const addIds={}, chgIds={};
     fbDB.ref(DOCK_ROOT+'/master').transaction(cur=>{
       Object.keys(addIds).forEach(k=>delete addIds[k]);   // 再実行のたびに数え直す
+      Object.keys(chgIds).forEach(k=>delete chgIds[k]);
       if(!cur || !Array.isArray(cur.headers)) return cur;   // まだ読めていない → サーバー値で再実行される
       const hs=cur.headers, ii=hs.indexOf(ID_FIELD);
       let rows=Array.isArray(cur.rows) ? cur.rows.slice()
@@ -1149,10 +1169,31 @@ function applyIdxDaily(opts){
       const exist=new Set(rows.map(r=>String((r&&r[ii])||'')));
       add.forEach(r=>{ const id=String(r[ID_FIELD]); if(exist.has(id)) return; exist.add(id); addIds[id]=true;
         rows.push(hs.map(h=>h===ID_FIELD?id:(r[h]!=null?String(r[h]):''))); });
+      // 時刻の変更：その便の行の Schedule Date（と Expected Arrival Date）をドックマスターの値にする
+      const iS=hs.indexOf('Schedule Date'), iE=hs.indexOf('Expected Arrival Date');
+      if(iS>=0) chg.forEach(x=>{
+        const k=rows.findIndex(r=>String((r&&r[ii])||'')===x.id); if(k<0) return;
+        const row=rows[k].slice();
+        if(schedKey(row[iS])===x.to) return;   // もう書き換わっている
+        row[iS]=String(x.r['Schedule Date']||row[iS]);
+        if(iE>=0 && x.r['Expected Arrival Date']) row[iE]=String(x.r['Expected Arrival Date']);
+        rows[k]=row; chgIds[x.id]=x;
+      });
       return {headers:hs, rows};
     }, (err2, ok2)=>{
-      if(err2){ console.error(err2); warn('IDXからの追加の共有に失敗しました'); return; }
-      if(!ok2 || !Object.keys(addIds).length) return;
+      if(err2){ console.error(err2); warn('IDXからの追加・時刻の変更の共有に失敗しました'); return; }
+      if(!ok2) return;
+      const nChg=Object.keys(chgIds).length;
+      if(nChg){
+        // 時刻の変更の記録：最初に取り込んだ時刻（from）は、何度変わっても最初のままにする
+        const cu={}, prevChg=(idxAdded&&idxAdded.chg)||{};
+        Object.values(chgIds).forEach(x=>{ cu[DOCK_ROOT+'/idxAdded/chg/'+x.id]={ from:(prevChg[x.id]&&prevChg[x.id].from)||x.from, to:x.to, at:Date.now() }; });
+        fbDB.ref().update(cu).then(()=>{
+          toast('ドックマスターで予定の時刻が変わった便が'+nChg+'台あります（「時刻変更」の印）');
+          Object.values(chgIds).forEach(x=>{ const c=state.cards.find(y=>y.id===x.id); addLog({ ts:Date.now(), who:IDX_OP, type:'move', cardId:x.id, carrier:(c&&String(c.fields['Carrier']||'').replace(/^\[[^\]]*\]/,''))||x.id, from:'予定 '+schedStart(x.from), to:'予定 '+schedStart(x.to)+'（ドックマスターで時刻変更）' }); });
+        }).catch(e=>{ console.error(e); warn('時刻の変更の共有に失敗しました'); });
+      }
+      if(!Object.keys(addIds).length) return;
       const ids=Object.assign({}, (idxAdded&&idxAdded.ids)||{}, addIds);
       const upd={};
       upd[DOCK_ROOT+'/idxAdded/ids']=ids;
@@ -1282,8 +1323,8 @@ function checkIdxManualResult(){
   if(!lr || lr.at!==idxManual.waitAt) return;
   if(idxManual.forceStart && !(lr.ranAt>=idxManual.forceStart)) return;
   endIdxManual();
-  let msg='ドックマスターを確認しました（'+hhmm(lr.at)+' 時点）：追加 '+(lr.add||0)+'台／新しいキャンセル '+(lr.newCancel||0)+'台';
-  if(!lr.add && !lr.newCancel) msg='ドックマスターを確認しました（'+hhmm(lr.at)+' 時点）：追加・キャンセルの便はありませんでした';
+  let msg='ドックマスターを確認しました（'+hhmm(lr.at)+' 時点）：追加 '+(lr.add||0)+'台／新しいキャンセル '+(lr.newCancel||0)+'台／時刻変更 '+(lr.chg||0)+'台';
+  if(!lr.add && !lr.newCancel && !lr.chg) msg='ドックマスターを確認しました（'+hhmm(lr.at)+' 時点）：追加・キャンセル・時刻変更の便はありませんでした';
   toast(msg);
   if(lr.cover===false) warn('ドックマスターの一覧が十分に読めなかったため、キャンセルの判定はしていません（IDXの画面を確認してください）');
 }
@@ -1657,12 +1698,13 @@ function cardHTML(c){
   const dockB = dockBadgeOf(c);   // 取込時のドック（カードの一番上・左）
   const added = !!(idxAdded && idxAdded.ids && idxAdded.ids[c.id]);
   const canceled = isIdxCanceled(c);   // ドックマスターの画面から消えた便（予定のままのときだけ）
+  const tchg = c.status==='plan' && idxAdded && idxAdded.chg && idxAdded.chg[c.id];   // ドックマスターで予定の時刻が変わった便
   return `<div class="card ${cls} ${od}${c.noshow?' noshow':''}${added?' idx-added':''}${canceled?' idx-cancel':''}" draggable="${movable}" data-id="${c.id}"
     ondragstart="dragStart(event)" ondragend="dragEnd(event)">
     <div class="c-topright">${absBtn}${doneBay}${doneRow}${dur}${detailBtn}</div>
     ${(showLate||dockB)?`<div class="c-topleft">${showLate?'<span class="c-late">時間超過</span>':''}${dockB}</div>`:''}
     ${memoRow}
-    ${added?'<span class="c-added" title="朝8:00にドックマスター（IDX）で見つかり、自動で追加した便">追加</span>':''}${canceled?'<span class="c-cancel" title="朝8:00の時点でドックマスターの画面から消えていた便">キャンセル</span>':''}${planBadgeOf(c)}${idxRow}
+    ${added?'<span class="c-added" title="朝8:00にドックマスター（IDX）で見つかり、自動で追加した便">追加</span>':''}${canceled?'<span class="c-cancel" title="朝8:00の時点でドックマスターの画面から消えていた便">キャンセル</span>':''}${tchg?`<span class="c-tchg" title="${esc('ドックマスター（IDX）で予定の時刻が変わりました（取り込んだCSVでは '+schedStart(tchg.from)+'）')}">時刻変更 ${esc(schedStart(tchg.from))}→${esc(schedStart(tchg.to))}</span>`:''}${planBadgeOf(c)}${idxRow}
     ${idHtml}
     ${state.displayFields.includes("Carrier")&&main?`<div class="c-main">${esc(main)}</div>`:''}
     ${rows}

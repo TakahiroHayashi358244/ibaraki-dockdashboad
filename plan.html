@@ -337,6 +337,9 @@ header .zoom-ctl .zval{min-width:40px;font-size:11.5px;}
 .dmc .tg.ng{background:#fbd5d5;color:#a52a2a;}
 .dmc .tg.mv{background:#fff0d9;color:#b35c00;border:1px solid #f3c98a;cursor:pointer;}
 .dmc .tg.mv:hover{background:#ffe2b3;}
+.dmc .tg.add{background:#e3f1fc;color:#2f74b5;border:1px solid #b9dbf5;}
+.dmc.dcx{position:absolute;box-sizing:border-box;border:2px dashed #9aa5b1;background:repeating-linear-gradient(45deg,rgba(203,210,217,.35) 0 6px,rgba(255,255,255,.5) 6px 12px);color:#5c6b79;font-size:10px;line-height:1.25;padding:2px 3px;overflow:hidden;pointer-events:auto;cursor:default;z-index:1;border-radius:4px;}
+.dmc.dcx b{display:block;font-family:monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .dmc.dcx span{font-weight:800;}
 .dmc.ghost{position:fixed;left:0;top:0;opacity:.9;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;z-index:1000;}
 .dmprev{position:absolute;z-index:5;border:1px dashed var(--accent);background:rgba(31,111,139,.12);border-radius:6px;pointer-events:none;font-size:11px;font-weight:800;color:var(--accent2);padding:2px 5px;white-space:nowrap;overflow:visible;}
 body.dragmode .dmc:not(.ghost){pointer-events:none;}
@@ -866,7 +869,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-見出し整理2）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-見出し整理2</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-IDX変更の反映）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-IDX変更の反映</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1353,22 +1356,35 @@ function rebuildAppts(resetDate) {
     if (S.date) document.getElementById("planDate").value = S.date;
   }
   const M = curMaster();
-  const all = [];
-  if (M) {
-    const hi = {}; M.headers.forEach((h, i) => hi[h] = i);
+  const mkRows = MM => {
+    const out = [];
+    if (!MM) return out;
+    const hi = {}; MM.headers.forEach((h, i) => hi[h] = i);
     const g = (r, k) => hi[k] == null ? "" : r[hi[k]];
-    M.rows.forEach(r => {
+    MM.rows.forEach(r => {
       const dt = parseSched(g(r, "Schedule Date")) || parseSched(g(r, "Expected Arrival Date"));
       const de = dt ? parseSchedEnd(g(r, "Schedule Date"), dt) : null;
       const durMin = de && de > dt ? Math.round((de - dt) / 60000) : 30;
       const id = String(g(r, ID_FIELD) || "").trim(); if (!id) return;
       const cr = splitCarrier(g(r, "Carrier"));
-      all.push({ id, key: keyEnc(id), dt, carrier: g(r, "Carrier"), code: cr.code, cname: cr.name,
+      out.push({ id, key: keyEnc(id), dt, carrier: g(r, "Carrier"), code: cr.code, cname: cr.name,
         sched: g(r, "Schedule Date"), units: num(g(r, "Units")), cartons: num(g(r, "Cartons")), pallets: num(g(r, "Pallets")),
         type: g(r, "Type"), status: g(r, "Status"), durMin,
-        raw: Object.fromEntries(M.headers.map(h => [h, g(r, h)])) });
+        raw: Object.fromEntries(MM.headers.map(h => [h, g(r, h)])) });
     });
+    return out;
+  };
+  const all = mkRows(M);
+  // ドックマスター（IDX）の変更を重ねる：ドックダッシュボードが IDX の一覧（朝8時・ドック反映のあと）から /dock/idxAdded に記録したもの
+  //   追加の便（ids）＝ドックの予約から足す／時刻の変更（chg）＝ドックの予約の時刻にする／キャンセル（cancel）＝計算から外し、灰色の点線で残す
+  const IA = S.idxAdded || {};
+  if (S.masters.current && M !== S.masters.current && (IA.ids || IA.chg)) {
+    const cur = new Map(mkRows(S.masters.current).map(a => [a.id, a]));
+    all.forEach((a, i) => { if (IA.chg && IA.chg[a.id] && cur.has(a.id)) all[i] = cur.get(a.id); });
+    const have = new Set(all.map(a => a.id));
+    Object.keys(IA.ids || {}).forEach(id => { if (!have.has(id) && cur.has(id)) all.push(cur.get(id)); });
   }
+  all.forEach(a => { if (IA.ids && IA.ids[a.id]) a.added = true; if (IA.chg && IA.chg[a.id]) a.chg = IA.chg[a.id]; });
   // 計画日：未設定 or CSV差替時は最多の日付
   if (resetDate || !S.date) {
     const cnt = {}; all.forEach(a => { if (a.dt) { const k = ymd(a.dt); cnt[k] = (cnt[k] || 0) + 1; } });
@@ -1378,12 +1394,14 @@ function rebuildAppts(resetDate) {
     document.getElementById("planDate").value = S.date;
   }
   const base = dateBase();
-  S.appts = []; S.outOfDate = 0;
+  S.appts = []; S.cxl = []; S.outOfDate = 0;
   all.forEach(a => {
     if (!a.dt) { S.outOfDate++; return; }
     const h = Math.floor((a.dt - base) / 3600000);
     if (h < 0 || h >= 24) { S.outOfDate++; return; }
-    a.h0 = h; S.appts.push(a);
+    a.h0 = h;
+    if (IA.cancel && IA.cancel[a.id]) { a.cxl = true; S.cxl.push(a); return; }   // キャンセル：台数・負荷・割当の計算に入れない
+    S.appts.push(a);
   });
   S.appts.sort((a, b) => a.dt - b.dt);
   markDseg();
@@ -1897,7 +1915,9 @@ function dmCard(a, x, w, bp, R) {
   const tags = (fixed ? `<span class="tg fix">固定</span>` : "")
     + (ng ? `<span class="tg ng">${misuse ? "専用外" : "ルール外"}</span>` : "")
     + (over ? `<span class="tg ng">${bp.why === "lim" ? "同時上限超え" : bp.want ? esc(bp.want) + "使用中" : "バース不足"}</span>` : "")
-    + (moved ? `<span class="tg mv rst" data-rst="${esc(a.key)}" title="クリックで予約時刻（${hmm(start0(a))}）に戻す">時刻変更 ↺</span>` : "");
+    + (a.chg ? `<span class="tg mv" title="${esc("ドックマスター（IDX）で予定の時刻が変わりました（取り込んだCSVでは " + String(a.chg.from || "").slice(11, 16) + "）")}">IDX時刻 ${esc(String(a.chg.from || "").slice(11, 16))}→${esc(String(a.chg.to || "").slice(11, 16))}</span>` : "")
+    + (a.added ? `<span class="tg add" title="ドックマスター（IDX）で後から見つかった便（CSVには無い）">IDX追加</span>` : "")
+    + (moved ? `<span class="tg mv rst" data-rst=""${esc(a.key)}" title="クリックで予約時刻（${hmm(start0(a))}）に戻す">時刻変更 ↺</span>` : "");
   const tip = `${a.id}\n${a.carrier}\n${hmm(win.s)}〜${hmm(win.e)}${moved ? `（予約 ${hmm(start0(a))}〜）` : ""}\n${a.units == null ? "Units -" : fmt(a.units) + " Units"}${a.pallets != null ? " / " + fmt(a.pallets) + "P" : ""}${a.cartons != null ? " / " + fmt(a.cartons) + "C" : ""}${c.b ? `\nバース ${c.b}` : ""}`;
   if (isAll()) {   // 全体：30分＝丸、長い便は縦に長い丸。色はその時間の処理能力（緑・黄・赤）。詳細はカーソルを合わせて出す
     const cl = c.f && R.F[c.f] && R.F[c.f].cells[c.h]; const lvc = cl ? lvOf(cl) : "none";
@@ -2030,6 +2050,13 @@ function dmHTML(R, availW) {
     const B = R.BY[c.f]; const bp = B && B.pos[a.key]; if (!bp) return;
     const g = L.groups.find(x => x.k === "fl" && x.f === c.f); if (!g) return; const col = L.cols[g.first + bp.lane]; if (!col) return;
     cd += dmCard(a, col.x, col.w, bp, R);
+  });
+  // キャンセルの便：割り当ててあったバース・時刻に灰色の点線で残す（動かせない・計算に入らない）
+  (S.cxl || []).forEach(a => {
+    const x = S.plan.assign[a.key]; const f = x && x.f; const b = (x && x.b) || (S.plan.bays0 || {})[a.key]; if (!f || !b) return;
+    const col = L.cols.find(c => c.k === "bay" && c.f === f && c.b === b); if (!col) return;
+    const w = winOf(a), y0 = dmY(w.s), y1 = dmY(w.e);
+    cd += `<div class="dmc dcx" style="left:${col.x + 1}px;top:${y0 + 1}px;width:${col.w - 2}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(a.id + "：ドックマスターでキャンセルになった便（台数・負荷には入れていません）")}"><b>${esc(a.id)}</b><span>キャンセル</span></div>`;
   });
   return `<div class="dm${dmStyle() === "dm" ? " dmlook" : ""}${isAll() ? " dmall" : ""}${allNar() ? " anar" : ""}" style="width:${LW + L.W}px">
     <div class="dmh" style="height:${DM.HEAD1 + DM.HEAD2}px"><div class="corner" style="width:${LW}px"><span style="width:${DM.TIMEW}px">時刻</span><span style="width:${DM.TOTW}px;position:relative">台<br>U<button class="lmtg" onclick="toggleLm()" title="${CFG.lmHide ? "負荷の一覧を出す" : "負荷の一覧を隠す"}">${CFG.lmHide ? "＋" : "−"}</button></span>${CFG.lmHide ? "" : lmFloors().map(f => { const i = floorIdx(f.name); return `<span class="lmh${(CFG.hideF || []).includes(f.name) ? " hid" : ""}" style="width:${DM.LMW}px;--fc:${floorColor(i)}" title="${esc(f.name)}の時間ごとの負荷（前時間の持越＋着車 ÷ 能力）。カードをここへ落とすと${esc(f.name)}の空いているバースへ">${esc(f.name)}</span>`; }).join("")}</div>
@@ -2193,6 +2220,7 @@ function renderStats(R) {
     <span class="stat ${noUph ? "alert" : ""}" title="フロア別に設定した場合はその加重平均。設定値は 日勤 ${fmt(uphOf("日勤"))} / 夜勤 ${fmt(uphOf("夜勤"))}">UPH<b>${fmt(Math.round(tlh > 0 ? tcap / tlh : uphOf("日勤")))}</b>${Object.keys(S.plan.uphF || {}).length ? "（フロア別）" : ""}</span>
     <span class="stat" title="配置ダッシュボードの配置サマリ（${i.shift}）のIN HC・LHと同じ数え方${i.noTime ? `\n時刻なし${i.noTime}名は標準時刻で配分` : ""}">IN人員<b>${i.inCnt}</b>名</span>`;
   if (overN) h += `<span class="stat alert">バース不足<b>${overN}</b>台</span>`;
+  if ((S.cxl || []).length) h += `<span class="stat" title="${esc("ドックマスターでキャンセルになった便（台数・負荷には入れていません）：" + S.cxl.map(a => a.id).join("、"))}">キャンセル<b>${S.cxl.length}</b>台</span>`;
   const ngN = S.appts.filter(ruleNg).length;
   if (ngN) h += `<span class="stat alert">ルール外<b>${ngN}</b>台</span>`;
   if (!i.total) h += `<span class="stat alert">配置ロスター未取得</span>`;
@@ -2556,7 +2584,7 @@ function dmTarget(e, d) {
 document.addEventListener("pointerdown", e => {
   if (e.button > 0) return;
   const rst = e.target.closest("[data-rst]"); if (rst) { e.preventDefault(); resetTime(rst.dataset.rst); return; }
-  const el = e.target.closest(".dmc"); if (!el) return;
+  const el = e.target.closest(".dmc[data-k]"); if (!el) return;   // キャンセルの便（data-k なし）は動かさない
   const pa = S.appts.find(x => x.key === el.dataset.k);
   drag = { key: el.dataset.k, x: e.clientX, y: e.clientY, el, started: false, ghost: null, tg: null, locked: VIEW || isPinned(pa) };
 });
@@ -2809,7 +2837,7 @@ function planBusy() {
   return false;
 }
 function applyPlan(v, notify) {
-  S.plan = { assign: v.assign || {}, uph: v.uph || null, uphF: v.uphF || {} };
+  S.plan = { assign: v.assign || {}, uph: v.uph || null, uphF: v.uphF || {}, bays0: v.bays || {} };   // bays0：保存時のバース（キャンセルの便を元の場所に出すため）
   setSaveSt(v.updatedAt ? "保存済" : "");
   const n = seedDock();
   render();
@@ -3773,7 +3801,9 @@ function setupDB() {
     archiveMaster(S.masters.next);   // いま入っている翌日分CSV（＝当日になった分）も保存しておく
     if (S.date && S.src === "saved") rebuildAppts(false); else if (S.date) markDseg(); else first();
   });
-  listen(dock.child("master"), "dock/master", s => { S.masters.current = normalizeMaster(s.val()); gotCur = true; if (S.date && S.src === "current") rebuildAppts(false); else first(); });
+  // ドックの予約：「ドック表示中」のとき、または IDX からの追加・時刻の変更を重ねるとき（どの予約を見ていても）に作り直す
+  listen(dock.child("master"), "dock/master", s => { S.masters.current = normalizeMaster(s.val()); gotCur = true; if (S.date && (S.src === "current" || S.idxAdded)) rebuildAppts(false); else first(); });
+  listen(dock.child("idxAdded"), "dock/idxAdded", s => { const v = s.val() || null; if (JSON.stringify(v) === JSON.stringify(S.idxAdded || null)) return; S.idxAdded = v; if (S.date) rebuildAppts(false); });
   listen(dock.child("doorState"), "dock/doorState", s => { S.doorNow = s.val() || {}; doorLoaded = true; setTimeout(archiveOld, 3000); if (document.getElementById("dpModal").classList.contains("show") && !dpList.some(x => x.key)) { dpList = doorDiff().map(x => ({ ...x, key: null, sel: false })); renderDoorTab(); } });
   listen(dock.child("doorOptions"), "dock/doorOptions", s => { const v = s.val() || {};
     S.doorOptsRaw = { list: Array.isArray(v.list) ? v.list.map(String) : [], at: v.at || 0, by: v.by || "" }; applyDoorOpts(); });

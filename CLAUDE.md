@@ -50,6 +50,7 @@ IDX 側の Tampermonkey スクリプトとは、Firebase を介してやり取�
 - IDX を開いた「マスターPC」が指示を1件ずつ実行し、`state`（`pending` → `running` → `done`/`error`）を書き戻す。
 - 結果は `dock/idxStatus`、`dock/doorState`、`dock/idxDaily` などに届く。
 - 指示には連携コード（`dock/settings/idxRev.code`）と `site: "HFO1"` を付ける。
+- IDX の変更の反映：マスターPCが今日の予定一覧を `dock/idxDaily` に送る（朝8時、ドック反映を全部終えて3分後〔1.57.0〜〕、ドックダッシュボードの「IDX確認・追加」）→ ドックダッシュボードが追加・キャンセル・時刻の変更を `dock/master` と `dock/idxAdded`（`ids`／`cancel`／`chg`）に反映 → 着車プランはどの予約を見ていても、これを重ねて表示する（キャンセルは計算から外し灰色の点線）。
 - 商品（FCリサーチ）：`dock/poReq/<Appointment Id>` に依頼（小窓の「確認」、CSV取り込み時は全便を `bulk:true` で。着車プラン・ドックダッシュボードとも）→ マスターPCが IDX の予約の情報（API）から PO を読み、FCリサーチ（`qifcr.fe.aftx.amazonoperations.app`）の商品発注書を `dock/poInfo/<Appointment Id>` に書く。CSV を取り込み直すとその便の `poInfo` を消す。商品画像は押した商品だけ `dock/imgReq/<ASIN>` → `dock/poImg/<ASIN>`（画像のファイル名だけ）。IDX・FCリサーチとも読むだけ（IDX スクリプト 1.55.0〜）。
 
 ### Cloudflare Workers の API
