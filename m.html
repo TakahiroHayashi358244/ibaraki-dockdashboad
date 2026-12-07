@@ -1066,9 +1066,10 @@ const latestCmd = id => PlanCore.latestCmd(id, D.doorCmds);
 const reflectState = a => PlanCore.reflectState(a.id, (planAssign[a.key] || {}).f, a.dock, D.doorNow, D.doorCmds);
 function toggleNg() { showNg = !showNg; render(); }
 /* 着車プランの表示：dm＝ドックマスター／haichi＝配置（どちらも plan.html?view=1＝閲覧専用 を埋め込む）／sum＝集計（この画面） */
-let planSub = (() => { try { return localStorage.getItem("mPlanSub") || "dm"; } catch (e) { return "dm"; } })(), planFrDate = "";
+// 着車プランは開くたびに「ドックマスター・グリッド」から始める（途中で切り替えた分は、開き直すまで有効）
+let planSub = "dm", planFrDate = "";
 // 着車プランの向き：false＝グリッド（時刻が縦）／true＝タイムライン（時刻が横・バースが縦）。ドックマスター・配置の両方
-let planTl = (() => { try { return localStorage.getItem("mPlanTl") === "1"; } catch (e) { return false; } })();
+let planTl = false;
 function setPlanTl(v) { planTl = !!v; try { localStorage.setItem("mPlanTl", planTl ? "1" : "0"); } catch (e) { /* 無視 */ } const f = document.querySelector("#v-plan > iframe"); if (f && f.contentWindow) f.contentWindow.postMessage({ planTl }, "*"); render(); }
 function setPlanSub(v) { planSub = v; try { localStorage.setItem("mPlanSub", v); } catch (e) { /* 無視 */ } planFrame(); render(); }
 function planFrame() {
