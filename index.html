@@ -239,6 +239,8 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 .bay-slot .card.lv1 .c-memo,.bay-slot .card.lv1 .c-plan,.bay-slot .card.lv1 .c-topleft{display:none;}
 .bay-slot .card.lv2 .c-main,.bay-slot .card.lv2 .c-cmt,.bay-slot .card.lv2 .c-cmtok{display:none;}
 .bay-slot .card.lv2 .c-cmtb{display:inline-block;}
+.bay-slot .card.lv2.mainon .c-main{display:-webkit-box;}
+.bay-slot .card.lv2{gap:1px;padding-bottom:3px;}   /* 行の間を詰めて、会社名が入る余地を作る */   /* 空きがあれば会社名を戻す */
 .bay-slot .card.lv3{padding-left:5px;padding-right:4px;margin-top:4px;overflow:visible;gap:2px;padding-bottom:3px;}
 .bay-slot .card.lv3 .c-elrow{padding-right:16px;gap:3px;}
 .bay-slot .card.lv3 .c-el{font-size:10px;padding:0 4px;}
@@ -2912,7 +2914,7 @@ let fitFloorsRaf=0;
 function fitBayCards(){
   document.querySelectorAll('#floors .bay-slot .card').forEach(card=>{
     const slot=card.parentElement, row=card.querySelector('.c-elrow');
-    card.classList.remove('lv1','lv2','lv3','dtrow');
+    card.classList.remove('lv1','lv2','lv3','dtrow','mainon');
     // 順に試す：そのまま →「詳細」を1行目に分ける → 段階を上げる（lv3 では「詳細」は「›」で経過時間の横）
     const steps=[[0,0],[0,1],[1,0],[1,1],[2,0],[2,1],[3,0]];
     for(const [lv,dt] of steps){
@@ -2925,6 +2927,11 @@ function fitBayCards(){
       if(row){ const d=card.querySelector('.c-topright'), el=row.lastElementChild;
         if(d && el && d.offsetParent){ const a=el.getBoundingClientRect(), b=d.getBoundingClientRect(); fitsTop = a.right <= b.left + 1 || a.bottom <= b.top || a.top >= b.bottom; } }
       if(fitsH && fitsW && fitsTop) break;
+    }
+    // 会社名を省いた段階でも、下に空きが残っていれば会社名を戻す
+    if(card.classList.contains('lv2') && card.querySelector('.c-main')){
+      card.classList.add('mainon');
+      if(!(slot.scrollHeight <= slot.clientHeight + 1 && card.scrollHeight <= card.clientHeight + 1)) card.classList.remove('mainon');
     }
   });
 }
