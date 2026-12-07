@@ -3261,19 +3261,50 @@ function poClearFor(ids) {
   (ids || []).map(poId).filter(id => /^\d{10,12}$/.test(id)).forEach(id => { poStop(id); delete PO[id]; up[PO_INFO.slice(DOCK_ROOT.length + 1) + "/" + id] = null; });
   if (!TEST && fbDB && Object.keys(up).length) fbDB.ref(DOCK_ROOT).update(up).catch(e => console.warn("確認結果の削除", e));
 }
-// 商品画像：小窓の表の行を押すと、大きく出す（画像はアマゾンの画像サーバーから直接。Firebase にはファイル名だけ）
+// 商品画像：小窓の表の行を押すと大きく出す。画像は押した商品だけ取りに行く
+//   /dock/poImg/<ASIN> = {i: 画像のファイル名（無ければ ""）, at} に答えがあればすぐ出す。無ければ /dock/imgReq/<ASIN> に依頼し、
+//   IDXのマスターPCが FCリサーチの「製品」欄から取って書くのを待つ。画像はアマゾンの画像サーバーから直接（Firebase にはファイル名だけ）
+const PO_IMG = DOCK_ROOT + "/poImg", IMG_REQ = DOCK_ROOT + "/imgReq";
+const PIMG = {};   // ASIN → 画像のファイル名（"" は画像なし）
+let pimgWait = null;
 function poShowImg(sku, img, title) {
   let o = document.getElementById("poImgView");
   if (!o) {
     o = document.createElement("div"); o.id = "poImgView";
-    o.addEventListener("click", ev => { if (!ev.target.closest("a")) o.remove(); });
+    o.addEventListener("click", ev => { if (!ev.target.closest("a")) { o.remove(); pimgStop(); } });
     document.body.appendChild(o);
   }
-  const src = img ? `https://m.media-amazon.com/images/I/${encodeURIComponent(img).replace(/%2B/g, "+")}._SL500_.jpg` : "";
-  o.innerHTML = `<div class="piv"><div class="pivh"><b>${esc(sku)}</b><span>${esc(title)}</span></div>` +
-    (src ? `<img src="${src}" alt="" onerror="this.onerror=null;this.src=this.src.replace('._SL500_','')">` : `<div class="pivn">画像がありません（確認し直すと取れることがあります）</div>`) +
-    `<div class="pivf"><a href="https://www.amazon.jp/gp/product/${encodeURIComponent(sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a><span>画面のどこかを押すと閉じます</span></div></div>`;
+  o.dataset.sku = sku;
+  const paint = (state, im) => {
+    if (o.dataset.sku !== sku || !o.isConnected) return;
+    const src = im ? `https://m.media-amazon.com/images/I/${encodeURIComponent(im).replace(/%2B/g, "+")}._SL500_.jpg` : "";
+    const body = src ? `<img src="${src}" alt="" onerror="this.onerror=null;this.src=this.src.replace('._SL500_','')">`
+      : `<div class="pivn">${state === "wait" ? "画像を取りに行っています…（IDXのマスターPCが調べます。数秒かかります）"
+        : state === "late" ? "返事がありません（IDXのマスターPCで調査用スクリプトが動いているか確認してください）"
+        : state === "ng" ? "画像を取りに行けません（このページでは依頼できません）" : "この商品の画像はありません"}</div>`;
+    o.innerHTML = `<div class="piv"><div class="pivh"><b>${esc(sku)}</b><span>${esc(title)}</span></div>${body}` +
+      `<div class="pivf"><a href="https://www.amazon.jp/gp/product/${encodeURIComponent(sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a><span>画面のどこかを押すと閉じます</span></div></div>`;
+  };
+  pimgStop();
+  if (img) PIMG[sku] = img;
+  if (sku in PIMG) { paint("done", PIMG[sku]); return; }
+  paint("wait");
+  if (!fbDB || !/^[0-9A-Z]{10}$/.test(sku)) { paint("ng"); return; }
+  const ref = fbDB.ref(PO_IMG + "/" + sku);
+  let asked = false;
+  const fn = ref.on("value", s => {
+    const v = s.val();
+    if (v && typeof v.i === "string") { PIMG[sku] = v.i; pimgStop(); paint("done", v.i); return; }
+    if (asked) return;
+    asked = true;   // まだ誰も調べていない → 依頼する
+    if (VIEW || !idxCode) { pimgStop(); paint("ng"); return; }
+    fbDB.ref(IMG_REQ + "/" + sku).set({ at: Date.now(), state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : "plan" })
+      .catch(e => { console.error(e); pimgStop(); paint("ng"); });
+  });
+  const tm = setTimeout(() => { pimgStop(); paint("late"); }, 60000);
+  pimgWait = () => { ref.off("value", fn); clearTimeout(tm); };
 }
+function pimgStop() { if (pimgWait) { pimgWait(); pimgWait = null; } }
 function poStop(id) { const o = PO[id]; if (o && o.watch) { o.watch(); o.watch = null; } }
 function poRequest(raw) {
   const id = poId(raw);
