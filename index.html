@@ -269,6 +269,7 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 .empty-hint{color:#a4b1bd;font-size:12px;text-align:center;padding:18px 6px;}
 /* IDXへの反映状況（逆連携） */
 .c-plan{display:inline-block;font-size:10px;font-weight:800;padding:1px 7px;border-radius:9px;margin:0 4px 4px 0;color:#fff;background:var(--pfc,#697a8c);}
+.c-dock.chg{background:#fff0d9;box-shadow:0 0 0 2px #f3a94a;}   /* ドックマスターで変わったドック */
 .c-dock{display:inline-block;font-size:10px;font-weight:800;padding:1px 7px;border-radius:9px;margin:0 4px 4px 0;color:var(--dfc,#546e7a);background:#fff;border:1px solid var(--dfc,#546e7a);}
 .c-plan.mv{background:#fff;color:var(--pfc,#697a8c);border:1px solid var(--pfc,#697a8c);}
 .c-idx{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:9px;margin:0 0 4px;}
@@ -1581,9 +1582,47 @@ function planBadgeOf(c){
   const label = '計画 '+esc(p.f)+(p.b?'・'+esc(p.b):'');
   return `<span class="c-plan" style="--pfc:${col}" title="着車プランの割当">${label}</span>`;
 }
+/* ============ ドックマスターで変わったドア ============
+   /dock/doorState/<ID> = {door, at, by}（IDXスクリプトが、いまドックマスターで入っているドアを送る）。
+   予定の便で、取り込んだCSVの Dock と違うときは、カードに変更後のドックを出し、メモの「ドック ○○」の行も書き換える
+   （書き換えたら「IDXでドック 303A→302B（18:30）」の行を書き足して履歴を残す。どのPCで書いても1回だけ） */
+let doorStateMap={};
+function idxDoorOf(c){
+  if(!c || c.status!=='plan') return '';
+  const d=doorStateMap[c.id]; if(!d || !d.door) return '';
+  const code=dockCode(d.door); if(!code) return '';
+  return code!==dockCode(c.fields && c.fields['Dock']) ? code : '';
+}
+let doorMemoT=0;
+function syncDoorMemosSoon(){ clearTimeout(doorMemoT); doorMemoT=setTimeout(syncDoorMemos, 1500); }
+function syncDoorMemos(){
+  if(!fbReady || !fbDB || !fbMaster || !placementFresh) return;
+  state.cards.forEach(c=>{
+    const code=idxDoorOf(c); if(!code) return;
+    const line=String(c.memo||'').split('\n').find(l=>l.startsWith(DOCK_MEMO_PREFIX));
+    if(line && line.slice(DOCK_MEMO_PREFIX.length).trim()===code) return;   // もう書き換わっている
+    fbDB.ref(DOCK_ROOT+'/placement/'+c.id+'/memo').transaction(cur=>{
+      const lines=String(cur||'').split('\n').filter((l,i,a)=>!(l==='' && a.length===1));
+      const i=lines.findIndex(l=>l.startsWith(DOCK_MEMO_PREFIX));
+      const old=i>=0 ? lines[i].slice(DOCK_MEMO_PREFIX.length).trim() : dockCode(c.fields && c.fields['Dock']);
+      if(old===code) return;   // ほかのPCが書き換え済み → 何もしない
+      if(i>=0) lines[i]=DOCK_MEMO_PREFIX+code; else lines.unshift(DOCK_MEMO_PREFIX+code);
+      lines.push('IDXでドック '+(old||'なし')+'→'+code+'（'+hhmm(Date.now())+'）');
+      return lines.join('\n');
+    }, (err, ok)=>{ if(err) console.error(err); else if(ok && !(fbPlacement[c.id] && fbPlacement[c.id].status)) fbDB.ref(DOCK_ROOT+'/placement/'+c.id+'/status').transaction(v=>v||'plan'); }, false);
+  });
+}
 // 取込時のCSVの Dock をバース表記にしてカード上部に出す（予定のカードのみ。ルール外の Dock は出さない）
+// ドックマスターでドアが変わっていたら、変更後のドックを出す（橙の枠。前のドックは押さえておく）
 function dockBadgeOf(c){
   if(c.status!=='plan') return '';
+  const nd=idxDoorOf(c);
+  if(nd){
+    const fi2=state.floors.findIndex(f=>f.bays.some(b=>sameBay(b, nd) && bayKey(b)!=='' ));
+    const col2=fi2>=0?`var(--f${fi2%5})`:'#546e7a';
+    const was=dockCode(c.fields && c.fields['Dock']);
+    return `<span class="c-dock chg" style="--dfc:${col2}" title="${esc('ドックマスターでドックが変わりました（取込時のCSVでは '+(was||'なし')+'）')}">ドック ${esc(nd)}</span>`;
+  }
   const code=dockCode(c.fields && c.fields['Dock']); if(!code) return '';
   const fi=state.floors.findIndex(f=>f.bays.some(b=>sameBay(b, code) && bayKey(b)!=='' ));
   const col=fi>=0?`var(--f${fi%5})`:'#546e7a';
@@ -3536,9 +3575,12 @@ function setupDB(){
       if(fbMaster){ rebuildFromFB(); }
       else { fbApplying=true; applyPlacement(fbPlacement); fbApplying=false; }
       applyIdxStatus();
+      syncDoorMemosSoon();   // ドックマスターで変わったドアをメモへ
     });
     // IDX（ドックマスター）から朝に追加した便（目印と台数）
     root.child('idxAdded').on('value', s=>{ idxAdded = s.val()||null; render(); checkIdxManualResult(); });
+    // いまドックマスターで入っているドア（IDXスクリプトが送る。人がIDXで変えた分・着車プランのドック反映の分とも）
+    root.child('doorState').on('value', s=>{ doorStateMap = s.val()||{}; render(); syncDoorMemosSoon(); });
     // IDX側のスクリプトが朝8:00に送る予定一覧 → CSVにない便を追加
     root.child(IDX_DAILY_REQ_PATH).on('value', s=>onIdxDailyReqAck(s.val()));
     root.child('idxDaily').on('value', s=>{ idxDaily = s.val()||null; const r=applyIdxDaily(); onIdxDailyForManual(r); });
