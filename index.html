@@ -244,6 +244,8 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 .bay-slot .card.lv3 .c-el{font-size:10px;padding:0 4px;}
 .bay-slot .card.lv3 .c-detail{font-size:0;padding:0 5px;line-height:1.3;} .bay-slot .card.lv3 .c-detail::after{content:"›";font-size:12px;font-weight:800;}
 .bay-slot .card.lv3 .c-id{font-size:9.5px;letter-spacing:-.4px;}
+/* 便番号はいつも1行（入りきらない後ろの数字は切れてよい） */
+.bay-slot .card .c-id{white-space:nowrap;word-break:normal;overflow:hidden;text-overflow:clip;}
 .bay-slot .card.lv3 .c-idx{display:none;} .bay-slot .card.lv3 .c-idxm{display:block;}
 /* コメント待ちの間は「›」の代わりに「済」を出す（済を押すと「›」に戻る） */
 .bay-slot .card.dtrow .c-topright{position:static;order:-3;align-self:flex-end;}
