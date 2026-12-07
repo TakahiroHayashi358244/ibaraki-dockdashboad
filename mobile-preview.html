@@ -40,6 +40,7 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
 .dev{display:flex;flex-direction:column;gap:6px;}
 .dev .lbl{display:flex;justify-content:space-between;gap:10px;color:#c9d3dd;font-size:12px;font-weight:700;}
 .dev .lbl span{color:#8fa0b1;font-weight:600;}
+.dev .lbl select{margin-left:6px;padding:0 4px;font-size:11px;background:#2b3a49;color:#c9d3dd;border:1px solid #4a5868;border-radius:4px;}
 .dev .lbl button{background:none;border:0;color:#8fa0b1;cursor:pointer;font:inherit;padding:0;}
 .dev .lbl button:hover{color:#fff;}
 .frame{position:relative;border-radius:22px;background:#0d141b;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);}
@@ -79,13 +80,20 @@ const DEVS = [
   { k: "mini", n: "iPad mini", s: "iPad mini", w: 768, h: 1024, tab: true },
   { k: "ipad", n: "iPad", w: 820, h: 1180, tab: true },
 ];
-/* Windows ノートPC（HP など）：画面の解像度（拡大100%）で Chrome を最大化したときにページが使える大きさ
-   （タスクバーとChromeのタブ・アドレスバーの分、高さ約133を引く） */
+/* Windows ノートPC（HP など）：画面の解像度を Windows の「拡大／縮小」で割った大きさで Chrome を最大化したときに、ページが使える大きさ
+   （タスクバーと Chrome のタブ・アドレスバーの分、高さ約133を引く）。例：1920×1200・拡大150% → 1280×800 → ページ 1280×667 */
+const PC_UI = 133;
 const PCS = [
-  { k: "wxga", n: "1280×800", d: "16:10・ノートPC", w: 1280, h: 667 },
-  { k: "hd", n: "1366×768", d: "16:9・HDノートPC", w: 1366, h: 635 },
-  { k: "hdp", n: "1600×900", d: "16:9・HD+", w: 1600, h: 767 },
+  { k: "wxga", n: "1280×800", d: "16:10・ノートPC", rw: 1280, rh: 800 },
+  { k: "hd", n: "1366×768", d: "16:9・HDノートPC", rw: 1366, rh: 768 },
+  { k: "hdp", n: "1600×900", d: "16:9・HD+", rw: 1600, rh: 900 },
+  { k: "fhd", n: "1920×1080", d: "16:9・フルHD", rw: 1920, rh: 1080 },
+  { k: "wuxga", n: "1920×1200", d: "16:10・WUXGA", rw: 1920, rh: 1200 },
 ];
+// 端末ごとの「拡大／縮小」（Windows の 設定 → ディスプレイ）。既定は 100%（前からある3つ）、フルHD以上は 150%（ノートPCの推奨値）
+const PC_DPI_DEF = { fhd: 150, wuxga: 150 };
+const dpiOf = d => +((st.dpi || {})[d.k] || PC_DPI_DEF[d.k] || 100);
+function sizePCS() { PCS.forEach(d => { const z = dpiOf(d) / 100; d.w = Math.round(d.rw / z); d.h = Math.round(d.rh / z) - PC_UI; }); }
 const isPC = () => st.mode === "pc";
 const curList = () => isPC() ? PCS : DEVS;
 const curOn = () => isPC() ? st.onPc : st.on;
@@ -98,7 +106,7 @@ const PAGESET = [
   { k: "planpc", n: "着車プラン（PC版をそのまま）", pc: "plan.html", mob: "plan.html" },
   { k: "custom", n: "URL を指定…" },
 ];
-let st = { page: "", url: "", cpc: "", cmob: "", hist: [], mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit", src: "" };
+let st = { page: "", url: "", cpc: "", cmob: "", hist: [], mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit", src: "", dpi: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 // 前の版の設定（url だけ）からの引き継ぎ
 if (!PAGESET.some(p => p.k === st.page)) st.page = /^haichi\//.test(st.url) ? "haichi" : st.url === "plan.html" ? "planpc" : "plan";   // 前の設定が無ければ着車プラン
@@ -106,13 +114,14 @@ const pageDef = () => PAGESET.find(p => p.k === st.page) || PAGESET[0];
 const isCustom = () => st.page === "custom";
 // URL を正す（https:// が無ければ付ける）
 const normUrl = u => { u = String(u || "").trim(); if (!u) return ""; return /^[a-z]+:\/\//i.test(u) ? u : "https://" + u.replace(/^\/+/, ""); };
-st.onPc = (st.onPc || []).filter(k => ["wxga", "hd", "hdp"].includes(k)); if (!st.onPc.length) st.onPc = ["wxga", "hd", "hdp"];
+st.onPc = (st.onPc || []).filter(k => PCS.some(d => d.k === k)); if (!st.onPc.length) st.onPc = ["wxga", "hd", "hdp"];
+sizePCS();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function renderChips() {
-  $("devs").innerHTML = curList().map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${curOn().includes(d.k)}" title="${esc(d.d ? `画面 ${d.n}（${d.d}）→ ページの大きさ ${d.w}×${d.h}` : `${d.n} ${d.w}×${d.h}`)}">${esc(d.s || d.n)}${d.d ? `<small>${esc(d.d.split("・")[0])}</small>` : ""}</button>`).join("");
+  $("devs").innerHTML = curList().map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${curOn().includes(d.k)}" title="${esc(d.d ? `画面 ${d.n}（${d.d}）・拡大${dpiOf(d)}% → ページの大きさ ${d.w}×${d.h}` : `${d.n} ${d.w}×${d.h}`)}">${esc(d.s || d.n)}${d.d ? `<small>${esc(d.d.split("・")[0])}</small>` : ""}</button>`).join("");
   $("rot").setAttribute("aria-pressed", st.rot); $("rot").hidden = isPC();
   document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === (isPC() ? "pc" : "mob")));
   document.querySelectorAll("#src button").forEach(b => b.classList.toggle("on", b.dataset.s === srcMode()));
@@ -141,7 +150,8 @@ function render() {
   if (src === "about:blank" && isCustom()) { $("stage").innerHTML = `<div class="empty">上の欄にURLを貼り付けて「表示」を押してください（PC版とモバイル版が別のときは両方）。<br>ページによっては、枠の中で開くことを断っていて表示できません（そのときは枠の上のアドレスから別のタブで開けます）。</div>`; return; }
   $("stage").innerHTML = list.map(d => {
     const rot = st.rot && !isPC(), w = rot ? d.h : d.w, h = rot ? d.w : d.h;
-    return `<div class="dev"><div class="lbl">${isPC() ? `画面 ${esc(d.n)}（${esc(d.d)}）` : esc(d.n)} <span>${isPC() ? "ページ " : ""}${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%で表示` : ""}</span><a href="${esc(src)}" target="_blank" rel="noopener" title="${esc(src)}（別のタブで開く）">別タブ↗</a><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
+    const dpiSel = isPC() ? `<select data-dpi="${d.k}" title="この端末の Windows の「拡大／縮小」（設定 → ディスプレイ）">${[100, 125, 150, 175, 200].map(v => `<option value="${v}"${v === dpiOf(d) ? " selected" : ""}>拡大${v}%</option>`).join("")}</select>` : "";
+    return `<div class="dev"><div class="lbl">${isPC() ? `画面 ${esc(d.n)}（${esc(d.d)}）${dpiSel}` : esc(d.n)} <span>${isPC() ? "ページ " : ""}${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%で表示` : ""}</span><a href="${esc(src)}" target="_blank" rel="noopener" title="${esc(src)}（別のタブで開く）">別タブ↗</a><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
       <div class="frame${d.tab ? " tab" : ""}${isPC() ? " win" : ""}">${isPC() ? `<div class="tbar"><span class="tab">${esc(U().replace(/^https?:\/\//, ""))}</span><span class="ctl">–□×</span></div>` : ""}<div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
          <iframe data-k="${d.k}" src="${esc(src)}" style="width:${w}px;height:${h}px;transform:scale(${z})" title="${esc(d.n)}"></iframe></div></div></div>`;
   }).join("");
@@ -167,6 +177,10 @@ function applyCustom() {
 $("cgo").onclick = applyCustom;
 ["cpc", "cmob"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") applyCustom(); }));
 $("reload").onclick = () => refresh();
+$("stage").addEventListener("change", e => {
+  const sel = e.target.closest("[data-dpi]"); if (!sel) return;
+  st.dpi = Object.assign({}, st.dpi, { [sel.dataset.dpi]: +sel.value }); save(); sizePCS(); renderChips(); render();
+});
 $("stage").addEventListener("click", e => {
   const b = e.target.closest("[data-re]"); if (!b) return;
   const f = document.querySelector(`iframe[data-k="${b.dataset.re}"]`); if (f) f.src = f.src;
