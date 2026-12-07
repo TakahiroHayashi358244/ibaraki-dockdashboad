@@ -131,7 +131,17 @@ body[data-v="ind"] header{background:#334155;}
 .sheet .po .ptw{max-height:40vh;overflow:auto;border:1px solid var(--line);}
 .sheet .po table{border-collapse:collapse;width:100%;font-size:11.5px;font-variant-numeric:tabular-nums;}
 .sheet .po th,.sheet .po td{border-bottom:1px solid #eef1f4;padding:3px 5px;text-align:left;vertical-align:top;}
-.sheet .po th{position:sticky;top:0;background:#eef1f4;} .sheet .po td.k{white-space:nowrap;font-weight:700;} .sheet .po td.n{text-align:right;white-space:nowrap;}
+.sheet .po th{position:sticky;top:0;background:#eef1f4;}
+.sheet .po tr[data-sku]{cursor:pointer;} .sheet .po tr.on td{background:#e3f0fb;}
+.sheet .po .pnote{font-size:11px;color:var(--sub);margin-top:4px;}
+.sheet .pimg{margin-top:8px;border:1px solid #c9d6e0;border-radius:10px;padding:8px;background:#fbfdff;}
+.sheet .pimg .pih{display:flex;gap:6px;align-items:baseline;font-size:12px;margin-bottom:4px;} .sheet .pimg .pih span{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sheet .pimg .pinh{font-size:12px;margin:2px 0;} .sheet .pimg .pinh small{color:var(--sub);margin-left:6px;}
+.sheet .pimg .pinl{max-height:120px;overflow:auto;font-size:11.5px;font-variant-numeric:tabular-nums;}
+.sheet .pimg .pinl div{display:grid;grid-template-columns:1fr auto 3.2em;gap:6px;padding:1px 0;border-bottom:1px dashed #eef1f4;} .sheet .pimg .pinl b{text-align:right;} .sheet .pimg .pinl i{font-style:normal;color:#b45309;font-size:10.5px;}
+.sheet .pimg .pinn{font-size:12px;color:var(--sub);padding:4px 0;}
+.sheet .pimg img{display:block;max-width:100%;max-height:45vh;margin:6px auto;object-fit:contain;}
+.sheet .pimg a{display:block;text-align:center;font-size:12px;margin-top:4px;color:#0f5f86;} .sheet .po td.k{white-space:nowrap;font-weight:700;} .sheet .po td.n{text-align:right;white-space:nowrap;}
 .xsh td.xun{color:#b45309;font-weight:700;}
 .xsh td.r-ok{color:#15803d;} .xsh td.r-ng{color:#b91c1c;font-weight:700;} .xsh td.r-run,.xsh td.r-wait{color:#0369a1;} .xsh td.r-no{color:#8a97a3;}
 .xsh tfoot td{position:sticky;bottom:0;background:#eef1f4!important;font-weight:800;border-top:2px solid #c9d2da;}
@@ -1019,7 +1029,7 @@ function planBayOf(c) {
   return "";
 }
 function openSheet(id) { planOpenId = null; const po = document.getElementById("s-po"); if (po) po.hidden = true; openId = id; fillSheet(id); document.getElementById("sheet").classList.add("show"); document.getElementById("mask").classList.add("show"); }
-function closeSheet() { openId = null; planOpenId = null; document.getElementById("sheet").classList.remove("show"); document.getElementById("mask").classList.remove("show"); }
+function closeSheet() { openId = null; planOpenId = null; mImgStop(); mImg = { sku: "", t: "", v: null, state: "", stop: null }; document.getElementById("sheet").classList.remove("show"); document.getElementById("mask").classList.remove("show"); }
 
 /* ==========================================================
    ② 着車プラン
@@ -1198,6 +1208,7 @@ function renderSheet() {
 let planOpenId = null;
 const PO_INFO_M = {};   // Appointment Id → {info, loaded}
 function openPlanSheet(id) {
+  if (planOpenId !== id) { mImgStop(); mImg = { sku: "", t: "", v: null, state: "", stop: null }; }
   openId = null; planOpenId = id;
   fillPlanSheet(id);
   document.getElementById("sheet").classList.add("show"); document.getElementById("mask").classList.add("show");
@@ -1238,12 +1249,63 @@ function fillPlanSheet(id) {
     (info.tables || []).forEach(tb => { const c = poColsM(tb.cols || []); (tb.rows || []).forEach(r => rows.push({ sku: r[c.sku] || "", n: c.n >= 0 ? r[c.n] : "", t: c.t >= 0 ? r[c.t] : "" })); });
     const d = new Date(info.at || 0);
     st = `${d.getMonth() + 1}/${d.getDate()} ${hhmm(d)} 確認　PO ${(info.pos || []).join("・") || "—"}　${rows.length}品目`;
-    if (rows.length) tbl = `<div class="ptw"><table><tr><th>SKU</th><th>数</th><th>タイトル</th></tr>${rows.slice(0, 200).map(r => `<tr><td class="k">${esc(r.sku)}</td><td class="n">${esc(r.n)}</td><td>${esc(r.t)}</td></tr>`).join("")}</table></div>`;
+    if (rows.length) tbl = `<div class="ptw"><table><tr><th>SKU</th><th>数</th><th>タイトル</th></tr>${rows.slice(0, 200).map(r => `<tr class="${mImg.sku === r.sku ? "on" : ""}" onclick="mShowImg(this)" data-sku="${esc(r.sku)}" data-t="${esc(r.t)}"><td class="k">${esc(r.sku)}</td><td class="n">${esc(r.n)}</td><td>${esc(r.t)}</td></tr>`).join("")}</table></div>`
+      + `<div class="pimg" id="s-img"${mImg.sku ? "" : " hidden"}></div><div class="pnote">商品を押すと画像と在庫（BIN・数量）を出します</div>`;
   }
   let po = document.getElementById("s-po");
   if (!po) { po = document.createElement("div"); po.id = "s-po"; po.className = "po"; document.getElementById("s-dl").after(po); }
   po.hidden = false;
   po.innerHTML = `<h3>商品（FCリサーチ）</h3><div class="pst${cls}">${esc(st)}</div>${tbl}`;
+  if (mImg.sku) mPaintImg();
+}
+/* 商品画像と在庫：/dock/poImg/<ASIN> を読む。無い・在庫が古いときは /dock/imgReq/<ASIN> に依頼する
+   （スマホで書き込むのはこの依頼だけ。IDXのマスターPCが FCリサーチで調べて poImg に書く） */
+const M_INV_FRESH = 10 * 60000;
+let mImg = { sku: "", t: "", v: null, state: "", stop: null };
+let mIdxCode = "";
+function mImgStop() { if (mImg.stop) { mImg.stop(); mImg.stop = null; } }
+function mShowImg(tr) {
+  const sku = tr.dataset.sku, t = tr.dataset.t || "";
+  mImgStop();
+  if (mImg.sku === sku) { mImg = { sku: "", t: "", v: null, state: "", stop: null }; fillPlanSheet(planOpenId); return; }   // もう一度押すと閉じる
+  mImg = { sku, t, v: null, state: "wait", stop: null };
+  fillPlanSheet(planOpenId);
+  const box = document.getElementById("s-img"); if (box) box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (!/^[0-9A-Z]{10}$/.test(sku)) { mImg.state = "ng"; mPaintImg(); return; }
+  let db; try { db = firebase.database(); } catch (e) { mImg.state = "ng"; mPaintImg(); return; }
+  const fresh = v => v && typeof v.i === "string" && v.invAt && Date.now() - v.invAt < M_INV_FRESH;
+  const ref = db.ref(DOCK_ROOT + "/poImg/" + sku);
+  let asked = false;
+  const fn = ref.on("value", s => {
+    if (mImg.sku !== sku) return;
+    const v = s.val();
+    if (v && typeof v.i === "string") mImg.v = v;
+    if (fresh(v)) { mImgStop(); mImg.state = "done"; mPaintImg(); return; }
+    if (asked) return;
+    asked = true; mPaintImg();
+    if (!mIdxCode) { mImgStop(); mImg.state = mImg.v ? "done" : "ng"; mPaintImg(); return; }
+    db.ref(DOCK_ROOT + "/imgReq/" + sku).set({ at: Date.now(), state: "pending", site: "HFO1", code: mIdxCode, from: "m" })
+      .catch(() => { mImgStop(); mImg.state = "ng"; mPaintImg(); });
+  });
+  const tm = setTimeout(() => { if (mImg.sku !== sku) return; mImgStop(); mImg.state = "late"; mPaintImg(); }, 60000);
+  mImg.stop = () => { ref.off("value", fn); clearTimeout(tm); };
+}
+function mPaintImg() {
+  const box = document.getElementById("s-img"); if (!box) return;
+  const v = mImg.v || {}, st = mImg.state;
+  box.hidden = !mImg.sku;
+  const msg = st === "wait" ? "取りに行っています…（IDXのマスターPCが調べます。数秒〜十数秒）" : st === "late" ? "返事がありません（IDXのマスターPCを確認してください）" : st === "ng" ? "取りに行けません（連携コードが読めません）" : "";
+  const src = v.i ? `https://m.media-amazon.com/images/I/${encodeURIComponent(v.i).replace(/%2B/g, "+")}._SL500_.jpg` : "";
+  let inv = "";
+  if (Array.isArray(v.inv) || (v.invAt && !v.inv)) {
+    const fl = b => { const m = String(b).match(/^[A-Z]+-(\d{1,2})-/); return m ? +m[1] : -1; };
+    const L = (v.inv || []).slice().sort((a, b) => fl(b[0]) - fl(a[0]) || (+b[1] || 0) - (+a[1] || 0)), tot = L.reduce((n, r) => n + (+r[1] || 0), 0);
+    inv = `<div class="pinh">在庫 <b>${L.length}</b>か所・計 <b>${fmtN(tot)}</b><small>${hhmm(v.invAt || 0)} 時点</small></div>`
+      + (L.length ? `<div class="pinl">${L.map(r => `<div><span>${esc(r[0])}</span>${+r[2] ? `<i>引当${fmtN(+r[2])}</i>` : "<em></em>"}<b>${fmtN(+r[1] || 0)}</b></div>`).join("")}</div>` : `<div class="pinn">在庫はありません</div>`);
+  }
+  box.innerHTML = `<div class="pih"><b>${esc(mImg.sku)}</b><span>${esc(mImg.t)}</span></div>${msg ? `<div class="pinn">${esc(msg)}</div>` : ""}${inv}`
+    + (src ? `<img src="${src}" alt="" onerror="this.onerror=null;this.src=this.src.replace('._SL500_','')">` : (st === "done" ? `<div class="pinn">この商品の画像はありません</div>` : ""))
+    + `<a href="https://www.amazon.jp/gp/product/${encodeURIComponent(mImg.sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a>`;
 }
 // 表の中身をCSVで保存（この端末に保存するだけ。Firebaseには書かない）
 function planCsv() {
@@ -2742,6 +2804,7 @@ function start() {
   on(root.child("planRules"), v => { D.rules = v || {}; });
   on(root.child("doorCommands"), v => { D.doorCmds = v || {}; });
   on(root.child("doorState"), v => { D.doorNow = v || {}; });
+  on(root.child("settings").child("idxRev"), v => { mIdxCode = String((v && v.code) || ""); });   // 商品画像の依頼に付ける連携コード
   on(db.ref("roster"), v => { D.roster = Array.isArray(v) ? v : (v ? Object.values(v) : []); });
   on(db.ref("custom"), v => { D.custom = v || {}; });
   on(db.ref("layout"), v => { D.layout = v || {}; });

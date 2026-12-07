@@ -3635,8 +3635,9 @@ function poShowImg(sku, img, title, row) {
     if (asked) return;
     asked = true;   // まだ調べていない、または在庫が古い → 依頼する（画像は先に出しておく）
     paint("wait", PIMG[sku]);
-    if (VIEW || !idxCode) { pimgStop(); paint(PIMG[sku] ? "done" : "ng", PIMG[sku]); return; }
-    fbDB.ref(IMG_REQ + "/" + sku).set({ at: Date.now(), state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : "plan" })
+    // 閲覧専用（スマホ）でも、商品画像の依頼（/dock/imgReq）だけは出す。計画・予約には書かない唯一の例外
+    if (!idxCode) { pimgStop(); paint(PIMG[sku] ? "done" : "ng", PIMG[sku]); return; }
+    fbDB.ref(IMG_REQ + "/" + sku).set({ at: Date.now(), state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : VIEW ? "plan-view" : "plan" })
       .catch(e => { console.error(e); pimgStop(); paint("ng", PIMG[sku]); });
   });
   const tm = setTimeout(() => { pimgStop(); paint("late", PIMG[sku]); }, 60000);
