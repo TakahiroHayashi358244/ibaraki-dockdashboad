@@ -32,6 +32,10 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
 .ver b{color:var(--ink);font-family:ui-monospace,Menlo,Consolas,monospace;}
 .ver.ng{color:#c62828;}
 .note{color:var(--sub);font-size:11.5px;}
+.cus{display:inline-flex;gap:4px;align-items:center;}
+.cus[hidden],.seg[hidden]{display:none;}
+.cus input{width:230px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;color:var(--ink);}
+.dev .lbl a{color:#8fa0b1;font-weight:600;text-decoration:none;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .dev .lbl a:hover{color:#fff;}
 .stage{display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px;padding:22px;}
 .dev{display:flex;flex-direction:column;gap:6px;}
 .dev .lbl{display:flex;justify-content:space-between;gap:10px;color:#c9d3dd;font-size:12px;font-weight:700;}
@@ -56,7 +60,8 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
   <h1 title="枠ごとに別々のページです（操作は本物と同じく保存されます。本番では本番のデータが変わります）。PCの大きさは Chrome を最大化したときの目安">表示の確認</h1>
   <span class="seg" id="src" aria-label="確認する版" title="本番＝GitHub Pages で公開中のページ（main）／テスト版＝テスト用ブランチの最新版（raw.githack）"><button type="button" data-s="live">本番</button><button type="button" data-s="test">テスト版</button></span>
   <span class="seg" id="mode" aria-label="確認する端末の種類"><button type="button" data-m="mob">モバイル</button><button type="button" data-m="pc" title="Windows ノートPC">PC</button></span>
-  <label title="確認するページ"><select id="url"><option value="plan.html">着車プラン</option><option value="m.html?v=plan">着車プラン（スマホの現場ビュー）</option><option value="haichi/index.html">配置ダッシュボード</option></select></label>
+  <label title="確認するページ。PC版とモバイル版があるページは、PC／モバイルの切替で出すページも変わる"><select id="page"></select></label>
+  <span class="cus" id="cus"><input type="url" id="cpc" list="hist" placeholder="PC版のURLを貼り付け" title="PCのときに出すURL"><input type="url" id="cmob" list="hist" placeholder="モバイル版のURL（空ならPC版と同じ）" title="モバイルのときに出すURL"><datalist id="hist"></datalist><button class="btn" id="cgo" type="button">表示</button></span>
   <span class="chips" id="devs" aria-label="表示する端末"></span>
   <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横</button>
   <label title="表示の大きさ"><select id="zoom"><option value="fit">合わせる</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
@@ -85,8 +90,22 @@ const isPC = () => st.mode === "pc";
 const curList = () => isPC() ? PCS : DEVS;
 const curOn = () => isPC() ? st.onPc : st.on;
 const KEY = "mobilePreview";
-let st = { url: "plan.html", mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit", src: "" };
+/* 確認するページ：PC のときとモバイルのときに出すページの組。URL を指定（custom）なら、貼り付けた URL をそのまま出す */
+const PAGESET = [
+  { k: "plan", n: "着車プラン", pc: "plan.html", mob: "m.html?v=plan" },
+  { k: "dock", n: "ドックダッシュボード", pc: "index.html", mob: "m.html?v=dock" },
+  { k: "haichi", n: "配置ダッシュボード", pc: "haichi/index.html", mob: "m.html?v=haichi" },
+  { k: "planpc", n: "着車プラン（PC版をそのまま）", pc: "plan.html", mob: "plan.html" },
+  { k: "custom", n: "URL を指定…" },
+];
+let st = { page: "", url: "", cpc: "", cmob: "", hist: [], mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit", src: "" };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+// 前の版の設定（url だけ）からの引き継ぎ
+if (!PAGESET.some(p => p.k === st.page)) st.page = /^haichi\//.test(st.url) ? "haichi" : st.url === "plan.html" ? "planpc" : "plan";   // 前の設定が無ければ着車プラン
+const pageDef = () => PAGESET.find(p => p.k === st.page) || PAGESET[0];
+const isCustom = () => st.page === "custom";
+// URL を正す（https:// が無ければ付ける）
+const normUrl = u => { u = String(u || "").trim(); if (!u) return ""; return /^[a-z]+:\/\//i.test(u) ? u : "https://" + u.replace(/^\/+/, ""); };
 st.onPc = (st.onPc || []).filter(k => ["wxga", "hd", "hdp"].includes(k)); if (!st.onPc.length) st.onPc = ["wxga", "hd", "hdp"];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const $ = id => document.getElementById(id);
@@ -98,9 +117,11 @@ function renderChips() {
   document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === (isPC() ? "pc" : "mob")));
   document.querySelectorAll("#src button").forEach(b => b.classList.toggle("on", b.dataset.s === srcMode()));
   $("zoom").value = st.zoom;
-  // 一覧にないページ（前に手で書いたもの）を開いていたときは、その名前も選べるように足す
-  if (![...$("url").options].some(o => o.value === st.url)) $("url").add(new Option(st.url, st.url));
-  $("url").value = st.url;
+  $("page").innerHTML = PAGESET.map(p => `<option value="${p.k}">${esc(p.n)}</option>`).join("");
+  $("page").value = st.page;
+  $("cus").hidden = !isCustom();
+  $("cpc").value = st.cpc || ""; $("cmob").value = st.cmob || "";
+  $("hist").innerHTML = (st.hist || []).map(u => `<option value="${esc(u)}"></option>`).join("");
 }
 function scaleFor(list) {
   if (st.zoom !== "fit") return +st.zoom;
@@ -116,12 +137,13 @@ function scaleFor(list) {
 function render() {
   const list = curList().filter(d => curOn().includes(d.k));
   if (!list.length) { $("stage").innerHTML = `<div class="empty">上で端末を選んでください</div>`; return; }
-  const z = scaleFor(list);
+  const z = scaleFor(list), src = frameSrc();
+  if (src === "about:blank" && isCustom()) { $("stage").innerHTML = `<div class="empty">上の欄にURLを貼り付けて「表示」を押してください（PC版とモバイル版が別のときは両方）。<br>ページによっては、枠の中で開くことを断っていて表示できません（そのときは枠の上のアドレスから別のタブで開けます）。</div>`; return; }
   $("stage").innerHTML = list.map(d => {
     const rot = st.rot && !isPC(), w = rot ? d.h : d.w, h = rot ? d.w : d.h;
-    return `<div class="dev"><div class="lbl">${isPC() ? `画面 ${esc(d.n)}（${esc(d.d)}）` : esc(d.n)} <span>${isPC() ? "ページ " : ""}${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%で表示` : ""}</span><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
-      <div class="frame${d.tab ? " tab" : ""}${isPC() ? " win" : ""}">${isPC() ? `<div class="tbar"><span class="tab">${esc(U())}</span><span class="ctl">–□×</span></div>` : ""}<div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
-        <iframe data-k="${d.k}" src="${esc(frameSrc())}" style="width:${w}px;height:${h}px;transform:scale(${z})" title="${esc(d.n)}"></iframe></div></div></div>`;
+    return `<div class="dev"><div class="lbl">${isPC() ? `画面 ${esc(d.n)}（${esc(d.d)}）` : esc(d.n)} <span>${isPC() ? "ページ " : ""}${w}×${h}${z !== 1 ? `・${Math.round(z * 100)}%で表示` : ""}</span><a href="${esc(src)}" target="_blank" rel="noopener" title="${esc(src)}（別のタブで開く）">別タブ↗</a><button type="button" data-re="${d.k}" title="この枠だけ読み込み直す">↻</button></div>
+      <div class="frame${d.tab ? " tab" : ""}${isPC() ? " win" : ""}">${isPC() ? `<div class="tbar"><span class="tab">${esc(U().replace(/^https?:\/\//, ""))}</span><span class="ctl">–□×</span></div>` : ""}<div class="screen" style="width:${Math.round(w * z)}px;height:${Math.round(h * z)}px">
+         <iframe data-k="${d.k}" src="${esc(src)}" style="width:${w}px;height:${h}px;transform:scale(${z})" title="${esc(d.n)}"></iframe></div></div></div>`;
   }).join("");
 }
 $("devs").addEventListener("click", e => {
@@ -135,7 +157,15 @@ $("mode").addEventListener("click", e => { const b = e.target.closest("[data-m]"
  $("src").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (!b) return; st.src = b.dataset.s; save(); renderChips(); LIVE = ""; refresh(); });
 $("rot").onclick = () => { st.rot = !st.rot; save(); renderChips(); render(); };
 $("zoom").onchange = e => { st.zoom = e.target.value; save(); render(); };
-$("url").onchange = e => { st.url = e.target.value.trim() || "plan.html"; save(); LIVE = ""; refresh(); };   // ページを変えたら、そのページの最新版を調べ直す
+$("page").onchange = e => { st.page = e.target.value; save(); renderChips(); LIVE = ""; refresh(); if (isCustom() && !st.cpc) $("cpc").focus(); };   // ページを変えたら、そのページの最新版を調べ直す
+// URL を指定：貼り付けて「表示」（または Enter）。使った URL は候補に残す（10件）
+function applyCustom() {
+  st.cpc = normUrl($("cpc").value); st.cmob = normUrl($("cmob").value);
+  st.hist = [st.cpc, st.cmob].filter(Boolean).concat(st.hist || []).filter((u, i, a) => a.indexOf(u) === i).slice(0, 10);
+  save(); renderChips(); refresh();
+}
+$("cgo").onclick = applyCustom;
+["cpc", "cmob"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") applyCustom(); }));
 $("reload").onclick = () => refresh();
 $("stage").addEventListener("click", e => {
   const b = e.target.closest("[data-re]"); if (!b) return;
@@ -153,7 +183,7 @@ const tgt = u => { const m = String(u || "").replace(/^\.?\//, "").match(/^haich
   return m ? { key: "haichi", repo: HAICHI.repo, branch: HAICHI.branch, path: m[1] || "index.html" } : { key: "dock", repo: REPO, branch: BRANCH, path: String(u || "").replace(/^\.?\//, "") }; };
 async function latestSha(T) {
   // 1) GitHub の API（いつも最新）→ 2) latest.json（GitHub、最大5分の遅れ。このリポジトリだけ）
-  T = T || tgt(st.url);
+  T = T || tgt(U());
   let last = "";
   try {
     const r = await fetch(`https://api.github.com/repos/${T.repo}/branches/${T.branch}`, { cache: "no-store" });
@@ -178,9 +208,13 @@ const PAGES = { dock: "https://takahirohayashi358244.github.io/ibaraki-dockdashb
 const srcMode = () => st.src === "live" || st.src === "test" ? st.src : (onGithack ? "test" : "live");
 let LIVE = "";   // 枠に読み込む版（コミット）
 // 枠に出すページ：モバイルで配置ダッシュボードを選んだときは、スマホ版（現場ビューの「配置」＝ m.html?v=haichi）を出す
-const U = () => !isPC() && tgt(st.url).key === "haichi" ? "m.html?v=haichi" : st.url;
+const U = () => {
+  if (isCustom()) return isPC() ? (st.cpc || st.cmob) : (st.cmob || st.cpc);
+  const p = pageDef(); return isPC() ? p.pc : p.mob;
+};
 const frameSrc = () => {
-  if (/^[a-z]+:\/\//i.test(U())) return U();
+  if (!U()) return "about:blank";
+  if (/^[a-z]+:\/\//i.test(U())) return U();   // 貼り付けた URL はそのまま
   const T = tgt(U());
   if (srcMode() === "live") {   // 本番：公開中のアドレス。古い版が出ないよう、版の印（r=）を付ける
     const u = PAGES[T.key] + T.path.replace(/^index\.html(?=$|\?)/, "");
@@ -192,6 +226,10 @@ const frameSrc = () => {
 };
 async function refresh() {
   const v = $("ver"), b = $("reload");
+  if (isCustom() || /^[a-z]+:\/\//i.test(U())) {   // 貼り付けた URL：版は調べず、そのまま読み込み直す
+    $("src").hidden = true; v.className = "ver"; v.textContent = U() ? "指定した URL" : "URL を貼り付けてください"; LIVE = ""; render(); return;
+  }
+  $("src").hidden = false;
   b.disabled = true; v.className = "ver"; v.textContent = "最新版を確認中…";
   const live = srcMode() === "live";
   try {
