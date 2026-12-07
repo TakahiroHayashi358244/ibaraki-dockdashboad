@@ -21,6 +21,7 @@ HFO1（茨城）の入荷ドックまわりの業務用 Web 画面集。GitHub P
 | `indirect-m.html` | 間接・TOT（スマホ）。`m.html` に埋め込む |
 | `plan_v2.html` / `plan-m.html` / `haichi-m.html` | 前のURLのために残しているだけの転送ページ。中身を足さない |
 | `prog.html` / `monitor.html` | 進捗管理・進捗モニター（Workers の API を読むだけ） |
+| `hub.html` / `hub.webmanifest` | 業務ランチャー（PC）。登録したページ（URL・ブラウザ）と必要なスクリプト（Tampermonkey）を一覧にして、まとめて開く。設定は PC ごと（localStorage `hub_cfg_v1`）で、書き出し・読み込みで他拠点へ。HFO1 フル版の初期値を持つ。デスクトップのアイコンは、アプリとして入れる（Chrome/Edge）か、ブラウザを分けて開くファイル（Windows `.cmd`・Mac `.command`）を書き出す。Firebase には触れない |
 | `appnav.js` | 全アプリ共通の画面切替メニュー。各ページの `</body>` 直前で `data-app="<id>"` を付けて読み込む。アプリの URL 一覧はこのファイルの `APPS` だけで管理する |
 | `version.json` | `version` / `date` / `notes`（更新内容の説明）。このリポジトリ内のページからは参照していない |
 
