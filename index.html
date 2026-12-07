@@ -199,8 +199,8 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
   font-size:11px;box-shadow:0 1px 3px rgba(40,60,80,.12);
   display:flex;flex-direction:column;gap:3px;overflow:hidden;
 }
-.bay-slot{container-type:size;}
-.bay-slot .card{position:relative;padding-top:4px;}
+.bay-slot .card{position:relative;padding-top:4px;flex-shrink:0;}
+.bay-slot .card>*{flex-shrink:0;}   /* 中身を縮めて隠さない（入りきらないときは fitBayCards が段階を上げる） */
 .bay-slot .card .c-topright{position:absolute;top:3px;right:4px;gap:4px;}
 .bay-slot .card .c-elrow{order:-2;display:flex;align-items:center;gap:4px;padding-right:44px;min-width:0;}
 .bay-slot .card .c-el{font-size:10.5px;white-space:nowrap;}
@@ -234,22 +234,22 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 .bay-slot .card .c-late{position:static;align-self:flex-start;font-size:9.5px;padding:1px 6px;}
 .bay-slot .card .c-topleft{position:static;}
 .bay-slot .c-id,.bay-slot .c-main{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-/* バースの枠が低い・狭いとき（ノートPCなど）：経過時間・便番号を残し、下の情報から隠す */
-@container (max-height:118px){ .bay-slot .card .c-memo,.bay-slot .card .c-plan,.bay-slot .card .c-topleft{display:none;} }
-@container (max-height:96px){ .bay-slot .card .c-main,.bay-slot .card .c-cmt{display:none;} .bay-slot .card .c-cmtb{display:inline-block;} .bay-slot .card .c-cmtok{display:none;} }
-@container (max-height:76px){ .bay-slot .card .c-idx{display:none;} .bay-slot .card .c-idxm{display:block;} .bay-slot .card{margin-top:4px;overflow:visible;} .bay-slot .card{gap:2px;padding-bottom:3px;} }
-@container (max-width:110px){
-  .bay-slot .card{padding-left:5px;padding-right:4px;}
-  .bay-slot .card .c-elrow{padding-right:16px;gap:3px;}
-  .bay-slot .card .c-el{font-size:10px;padding:0 4px;}
-  .bay-slot .card .c-detail{font-size:0;padding:0 5px;line-height:1.3;} .bay-slot .card .c-detail::after{content:"›";font-size:12px;font-weight:800;}
-  .bay-slot .card .c-id{font-size:9.5px;letter-spacing:-.4px;}
-  .bay-slot .card .c-idx{display:none;} .bay-slot .card .c-idxm{display:block;} .bay-slot .card{margin-top:4px;overflow:visible;}
-  /* コメント待ちの間は「›」の代わりに「済」を出す（済を押すと「›」に戻る） */
-  .bay-slot .card.needcmt .c-topright{display:none;}
-  .bay-slot .card.needcmt .c-elrow{padding-right:0;}
-  .bay-slot .card.needcmt .c-cmtb{display:inline-block;}
-}
+/* バースに入りきらないときだけ、カードを段階的に小さくする（fitBayCards が実際に測って lv1〜lv3 を付ける）
+   lv1：メモ・計画・取込時のドックを隠す／lv2：会社名を隠し、コメントは「済」だけ／lv3：IDX は左上の角に小さく、「詳細」は「›」 */
+.bay-slot .card.lv1 .c-memo,.bay-slot .card.lv1 .c-plan,.bay-slot .card.lv1 .c-topleft{display:none;}
+.bay-slot .card.lv2 .c-main,.bay-slot .card.lv2 .c-cmt,.bay-slot .card.lv2 .c-cmtok{display:none;}
+.bay-slot .card.lv2 .c-cmtb{display:inline-block;}
+.bay-slot .card.lv3{padding-left:5px;padding-right:4px;margin-top:4px;overflow:visible;gap:2px;padding-bottom:3px;}
+.bay-slot .card.lv3 .c-elrow{padding-right:16px;gap:3px;}
+.bay-slot .card.lv3 .c-el{font-size:10px;padding:0 4px;}
+.bay-slot .card.lv3 .c-detail{font-size:0;padding:0 5px;line-height:1.3;} .bay-slot .card.lv3 .c-detail::after{content:"›";font-size:12px;font-weight:800;}
+.bay-slot .card.lv3 .c-id{font-size:9.5px;letter-spacing:-.4px;}
+.bay-slot .card.lv3 .c-idx{display:none;} .bay-slot .card.lv3 .c-idxm{display:block;}
+/* コメント待ちの間は「›」の代わりに「済」を出す（済を押すと「›」に戻る） */
+.bay-slot .card.dtrow .c-topright{position:static;order:-3;align-self:flex-end;}
+.bay-slot .card.dtrow .c-elrow{padding-right:0;}
+.bay-slot .card.lv3.needcmt .c-topright{display:none;}
+.bay-slot .card.lv3.needcmt .c-elrow{padding-right:0;}
 
 /* ===== Card ===== */
 .card{
@@ -2906,11 +2906,31 @@ function loadZoom(){
 // 階層が縦に積まれる表示になったときを含む）は、着車の枠の中だけを自動で縮めて、全部のバースを縦・横ともスクロールなしで1画面に収める（最小35%）。
 // 入りきるときは縮めない。スマホ（560px以下）では今までどおり枠の中で縦にスクロールする
 let fitFloorsRaf=0;
+// バースの中のカード：入りきる限り今まで通りに出し、入らないときだけ段階的に小さくする（高さ・横幅を実際に測る）
+function fitBayCards(){
+  document.querySelectorAll('#floors .bay-slot .card').forEach(card=>{
+    const slot=card.parentElement, row=card.querySelector('.c-elrow');
+    card.classList.remove('lv1','lv2','lv3','dtrow');
+    // 順に試す：そのまま →「詳細」を1行目に分ける → 段階を上げる（lv3 では「詳細」は「›」で経過時間の横）
+    const steps=[[0,0],[0,1],[1,0],[1,1],[2,0],[2,1],[3,0]];
+    for(const [lv,dt] of steps){
+      card.classList.toggle('lv1', lv>=1); card.classList.toggle('lv2', lv>=2); card.classList.toggle('lv3', lv>=3);
+      card.classList.toggle('dtrow', !!dt);
+      const fitsH = slot.scrollHeight <= slot.clientHeight + 1 && card.scrollHeight <= card.clientHeight + 1;   // カードが縮められて中身が隠れていないかも見る
+      const fitsW = card.scrollWidth <= card.clientWidth + 1 && (!row || row.scrollWidth <= row.clientWidth + 1);
+      // 「詳細」ボタンが経過時間の行に重なっていないか
+      let fitsTop = true;
+      if(row){ const d=card.querySelector('.c-topright'), el=row.lastElementChild;
+        if(d && el && d.offsetParent){ const a=el.getBoundingClientRect(), b=d.getBoundingClientRect(); fitsTop = a.right <= b.left + 1 || a.bottom <= b.top || a.top >= b.bottom; } }
+      if(fitsH && fitsW && fitsTop) break;
+    }
+  });
+}
 function fitFloorsSoon(){ cancelAnimationFrame(fitFloorsRaf); fitFloorsRaf=requestAnimationFrame(fitFloors); }
 function fitFloors(){
   const el=document.getElementById('floors'); if(!el) return;
   el.style.zoom='';
-  if(window.matchMedia('(max-width:560px)').matches) return;
+  if(window.matchMedia('(max-width:560px)').matches){ fitBayCards(); return; }
   // 全部の階層・バースが縦・横とも着車の枠に収まるまで縮める（カードの中身ではなくバースの枠で判断。字が小さくなるのは許容。最小35%）
   let z=1;
   for(let i=0;i<5;i++){
@@ -2920,8 +2940,10 @@ function fitFloors(){
     el.style.zoom=String(z);
     if(z<=0.35) break;
   }
+  fitBayCards();
 }
 window.addEventListener('resize', fitFloorsSoon);
+setInterval(()=>{ if(!dragId && !touchCard) fitBayCards(); }, 30000);   // 経過時間の文字が長くなったとき（1:00 など）に測り直す
 function applyZoom(){
   const board=document.querySelector('.board');
   if(board){ board.style.zoom = (zoomPct/100); }
