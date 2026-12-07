@@ -1087,7 +1087,8 @@ function renderPlan() {
   const subs = [["dm", "ドックマスター"], ["haichi", "配置"], ["sum", "集計"]];
   const subSw = subs.map(([k, n]) => `<button class="${k === planSub ? "on" : ""}" onclick="setPlanSub('${k}')">${n}</button>`).join("");
   if (planSub !== "sum") {
-    const ori = planSub !== "sum" ? `<span class="sw-sep"></span><button class="${planTl ? "" : "on"}" onclick="setPlanTl(false)">グリッド</button><button class="${planTl ? "on" : ""}" onclick="setPlanTl(true)">タイムライン</button>` : "";
+    // 向きの切替は1つのボタン（押すたびにタイムライン⇄グリッド）。2つ並べるとスマホの幅からはみ出すため
+    const ori = planSub !== "sum" ? `<span class="sw-sep"></span><button class="${planTl ? "on" : ""}" onclick="setPlanTl(!planTl)" title="押すたびに、タイムライン（時刻が横）とグリッド（時刻が縦）を切り替える">⇆ タイムライン</button>` : "";
     document.getElementById("sw").innerHTML = subSw + ori;
     document.getElementById("sub").textContent = planFrDate ? planFrDate.slice(5).replace("-", "/") + " の計画" : "着車プラン";
     return;
