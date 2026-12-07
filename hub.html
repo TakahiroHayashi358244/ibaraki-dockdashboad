@@ -12,6 +12,21 @@
   --g0:#1f6f8b;--g1:#7b5ea7;--g2:#b3790c;--g3:#5c6b79;--g4:#2e7d32;}
 *{box-sizing:border-box;}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Meiryo",sans-serif;font-size:14px;}
+/* ホーム（小さな画面） */
+#home{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(160deg,#1f2b38,#24485a);}
+.hm-card{width:100%;max-width:340px;background:#fff;border-radius:18px;padding:26px 24px 20px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.35);}
+.hm-t{font-size:20px;font-weight:800;letter-spacing:.06em;}
+.hm-site{display:inline-block;margin:6px 0 20px;background:#eef2f6;border-radius:6px;padding:2px 12px;font-weight:700;color:var(--main);}
+.hm-go{display:block;width:100%;font:inherit;font-size:22px;font-weight:800;letter-spacing:.2em;color:#fff;background:var(--main);border:0;border-radius:14px;padding:20px 0;cursor:pointer;box-shadow:0 6px 16px rgba(31,111,139,.35);}
+.hm-go:hover{background:#185a71;} .hm-go:disabled{background:#9fb3bf;box-shadow:none;cursor:default;}
+.hm-sub{font-size:12px;color:var(--sub);margin:8px 0 0;min-height:16px;}
+.hm-msg{font-size:12px;text-align:left;margin-top:10px;}
+.hm-msg:empty{display:none;}
+.hm-msg div{border-radius:8px;padding:8px 10px;background:#fff6e5;border:1px solid #f3d6a3;color:#7a4b00;}
+.hm-msg div.ok{background:#eaf6ec;border-color:#bfe0c4;color:#1d5e22;}
+.hm-set{margin-top:16px;font:inherit;font-weight:700;color:var(--main);background:#fff;border:1px solid #c9d6e0;border-radius:10px;padding:8px 26px;cursor:pointer;}
+.hm-set:hover{background:#f3f8fb;}
+.tabs button.back{color:#fff;border:1px solid rgba(255,255,255,.4);margin-left:8px;}
 header{position:sticky;top:0;z-index:10;background:#1f2b38;color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap;}
 header h1{margin:0;font-size:18px;letter-spacing:.04em;}
 header .site{background:rgba(255,255,255,.14);border-radius:6px;padding:2px 10px;font-weight:700;}
@@ -73,31 +88,34 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
 </style>
 </head>
 <body>
+<!-- ホーム：アイコンから開いたときの小さな画面（開始・設定の2つだけ） -->
+<div id="home">
+  <div class="hm-card">
+    <div class="hm-t">業務ランチャー</div>
+    <div class="hm-site" id="siteName">—</div>
+    <button class="hm-go" type="button" id="goBtn" onclick="start()">開始</button>
+    <div class="hm-sub" id="goSub"></div>
+    <div class="hm-msg" id="goMsg"></div>
+    <button class="hm-set" type="button" onclick="openSettings()">設定</button>
+  </div>
+</div>
+
+<div id="setWrap" hidden>
 <header>
-  <h1>業務ランチャー</h1><span class="site" id="siteName">—</span>
+  <h1>業務ランチャー　設定</h1><span class="site" id="siteName2">—</span>
   <nav class="tabs">
-    <button type="button" data-t="run" class="on">起動</button>
-    <button type="button" data-t="set">設定</button>
+    <button type="button" data-t="set" class="on">開くページ</button>
     <button type="button" data-t="icon">デスクトップのアイコン</button>
+    <button type="button" class="back" onclick="closeSettings()">戻る</button>
   </nav>
 </header>
 <main>
-  <!-- 起動 -->
-  <section id="t-run">
-    <div class="bar">
-      <button class="btn primary" type="button" onclick="openAuto()" id="openAll">まとめて開く</button>
-      <span class="note" id="runNote"></span>
-    </div>
-    <div id="runMsg"></div>
-    <div class="grid" id="runGrid"></div>
-  </section>
-
   <!-- 設定 -->
   <section id="t-set" hidden>
     <div class="card">
       <h2>初期設定</h2>
       <div class="row">拠点名 <input type="text" id="cfSite" style="width:120px" onchange="setSite(this.value)"></div>
-      <div class="row"><b>使う分類</b><span class="note">チェックを外した分類は「起動」に出しません（登録は残ります）</span></div>
+      <div class="row"><b>使う分類</b><span class="note">チェックを外した分類のページは「開始」で開きません（登録は残ります）</span></div>
       <div class="gsel" id="cfGroups"></div>
       <div class="row" style="margin-top:12px">
         <button class="btn" type="button" onclick="loadPreset()">HFO1 フル版を読み込む</button>
@@ -110,14 +128,14 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
 
     <div class="card">
       <h2>システム（開くページ）</h2>
-      <div class="note" style="margin-bottom:6px">「起動時」にチェックしたものが「まとめて開く」とデスクトップのアイコンで開きます。ブラウザは、デスクトップのアイコンから開くときに使います。</div>
+      <div class="note" style="margin-bottom:6px">「起動時」にチェックしたものが「開始」で開きます（ブラウザを分けて開くファイルでも同じ）。ブラウザは、デスクトップのアイコンから開くときに使います。</div>
       <table class="ed"><thead><tr><th>使う</th><th>分類</th><th style="width:16%">名前</th><th style="width:28%">URL</th><th>ブラウザ</th><th>起動時</th><th style="width:22%">必要なスクリプト</th><th></th></tr></thead><tbody id="cfSys"></tbody></table>
       <div class="row"><button class="btn sm" type="button" onclick="addSys()">＋ システムを足す</button></div>
     </div>
 
     <div class="card">
       <h2>スクリプト（Tampermonkey）</h2>
-      <div class="note" style="margin-bottom:6px">ここに登録したスクリプトを、上の「必要なスクリプト」で選びます。「入れる URL」があれば「起動」の画面から入れられます（無ければファイル名を見て、手で入れてください）。</div>
+      <div class="note" style="margin-bottom:6px">ここに登録したスクリプトを、上の「必要なスクリプト」で選びます。「入れる URL」があると、ブラウザで開いて Tampermonkey に入れられます（無ければファイル名を見て、手で入れてください）。</div>
       <table class="ed"><thead><tr><th style="width:22%">名前</th><th>版</th><th style="width:20%">ファイル名</th><th style="width:22%">入れる URL</th><th style="width:22%">対象のページ・メモ</th><th></th></tr></thead><tbody id="cfScr"></tbody></table>
       <div class="row"><button class="btn sm" type="button" onclick="addScr()">＋ スクリプトを足す</button></div>
     </div>
@@ -130,7 +148,7 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
       <ol class="steps">
         <li>このページを Chrome（または Edge）で開いたまま、アドレス欄の右にある「インストール」のマーク、またはメニューの「キャスト、保存、共有」→「ページをアプリとしてインストール」を押す。</li>
         <li>デスクトップ（Mac は Launchpad・Dock）に「業務ランチャー」のアイコンができます。押すとこの画面が別のウィンドウで開きます。</li>
-        <li>最初に「まとめて開く」を押したとき、ポップアップを止めた知らせが出たら「常に許可」を選んでください（まとめて開くのに必要です）。</li>
+        <li>最初に「開始」を押したとき、ポップアップを止めた知らせが出たら「常に許可」を選んでください（まとめて開くのに必要です）。アイコンから開くと、「開始」と「設定」だけの小さな画面になります。</li>
       </ol>
     </div>
     <div class="card">
@@ -155,6 +173,7 @@ table.ed details .scrsel{margin-top:4px;padding:4px;border:1px solid #e3e8ee;bor
     </div>
   </section>
 </main>
+</div>
 
 <script>
 /* ============================================================
@@ -227,56 +246,42 @@ const grpOf = id => C.groups.find(g => g.id === id);
 const scrOf = id => C.scripts.find(s => s.id === id);
 const activeSys = () => C.systems.filter(s => s.use && s.url && (grpOf(s.group) || {}).on !== false);
 
-/* ---------- 起動 ---------- */
-let tab = "run";
+/* ---------- ホーム（開始・設定） ---------- */
+let tab = "set";
+const standalone = () => matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: window-controls-overlay)").matches;
+// アプリとして入れたウィンドウは、ホームでは小さく、設定では大きくする（ブラウザのタブでは何もしない）
+function fitWin(big) {
+  if (!standalone()) return;
+  const w = big ? Math.min(1200, screen.availWidth - 40) : 400, h = big ? Math.min(860, screen.availHeight - 40) : 520;
+  try { window.resizeTo(w, h); if (!big) window.moveTo(Math.max(0, (screen.availWidth - w) / 2), Math.max(0, (screen.availHeight - h) / 3)); } catch (e) { /* 無視 */ }
+}
+function openSettings() { document.getElementById("home").hidden = true; document.getElementById("setWrap").hidden = false; fitWin(true); setTab(tab); }
+function closeSettings() { document.getElementById("setWrap").hidden = true; document.getElementById("home").hidden = false; fitWin(false); render(); }
 function setTab(t) {
   tab = t;
-  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-  ["run", "set", "icon"].forEach(k => document.getElementById("t-" + k).hidden = k !== t);
+  document.querySelectorAll(".tabs button[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  ["set", "icon"].forEach(k => document.getElementById("t-" + k).hidden = k !== t);
   render();
 }
-document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.t)));
-function curBrowser() {
-  const u = navigator.userAgent;
-  return /Edg\//.test(u) ? "edge" : /Firefox\//.test(u) ? "firefox" : /Chrome\//.test(u) ? "chrome" : /Safari\//.test(u) ? "safari" : "default";
+document.querySelectorAll(".tabs button[data-t]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.t)));
+function renderHome() {
+  const L = activeSys().filter(s => s.auto);
+  const b = document.getElementById("goBtn");
+  b.disabled = !L.length;
+  document.getElementById("goSub").textContent = L.length ? `${L.length}件のページを開きます` : "「設定」で、開くページを選んでください";
+  b.title = L.map(s => s.name).join("\n");
 }
-function renderRun() {
-  const A = activeSys(), auto = A.filter(s => s.auto);
-  document.getElementById("openAll").textContent = `まとめて開く（${auto.length}件）`;
-  document.getElementById("openAll").disabled = !auto.length;
-  document.getElementById("runNote").textContent = auto.length ? "「起動時」にチェックしたページを、このブラウザの新しいタブで開きます" : "「設定」で、起動時に開くページにチェックを入れてください";
-  const here = curBrowser();
-  const groups = C.groups.filter(g => g.on !== false);
-  document.getElementById("runGrid").innerHTML = groups.map((g, gi) => {
-    const L = A.filter(s => s.group === g.id);
-    if (!L.length) return "";
-    return `<div class="grp"><div class="grp-h" style="border-top:4px solid var(--g${gi % 5})"><b>${esc(g.name)}</b><span class="n">${L.length}件</span>
-      <button class="btn sm" type="button" onclick="openGroup('${esc(g.id)}')">この分類を全部開く</button></div>`
-      + L.map(s => {
-        const other = s.browser !== "default" && s.browser !== here;
-        const sc = (s.scripts || []).map(scrOf).filter(Boolean);
-        return `<div class="sys"><div class="r1"><input type="checkbox" title="起動時に開く" ${s.auto ? "checked" : ""} onchange="setAuto('${s.id}',this.checked)"><span class="nm">${esc(s.name)}</span>
-          <span class="bw ${esc(s.browser)}" title="${other ? "デスクトップのアイコンから開くと、このブラウザで開きます" : ""}">${esc(bwName(s.browser))}</span>
-          <button class="btn sm" type="button" onclick="openOne('${s.id}')">開く</button></div>
-          <div class="url">${esc(s.url)}</div>
-          ${sc.length ? `<div class="sc">${sc.map(x => x.url
-            ? `<a class="chip scr" href="${esc(x.url)}" target="_blank" rel="noopener" title="押すと Tampermonkey で入れる・更新する">${esc(x.name)} ${esc(x.ver)}</a>`
-            : `<span class="chip scr" title="${esc((x.file ? "ファイル：" + x.file : "") + (x.note ? "\n" + x.note : ""))}">${esc(x.name)} ${esc(x.ver)}</span>`).join("")}</div>` : ""}</div>`;
-      }).join("") + `</div>`;
-  }).join("") || `<div class="empty">開くページがありません。「設定」で登録してください。</div>`;
-}
-function setAuto(id, v) { const s = C.systems.find(x => x.id === id); if (s) { s.auto = v; save(); renderRun(); } }
-function openUrls(L) {
+// 開始：設定で「起動時」にしたページを、すべて新しいタブで開く
+function start() {
+  const L = activeSys().filter(s => s.auto); if (!L.length) return;
   let blocked = 0;
-  L.forEach(s => { const w = window.open(s.url, "_blank", "noopener"); if (w === null) blocked++; });
-  // noopener を付けると戻り値が null になるブラウザがあるので、2件目以降が開いたかは知らせだけにする
-  const m = document.getElementById("runMsg");
-  m.innerHTML = L.length > 1 ? `<div class="msg warn">開かないタブがあるときは、アドレス欄の右に出る「ポップアップがブロックされました」を押して「常に許可」を選び、もう一度押してください。</div>` : "";
-  return blocked;
+  L.forEach(s => { const w = window.open(s.url, "_blank"); if (!w) blocked++; else try { w.opener = null; } catch (e) { /* 無視 */ } });
+  const m = document.getElementById("goMsg");
+  m.innerHTML = blocked
+    ? `<div>${blocked}件が開きませんでした。アドレス欄の右（アプリのときは右上）の「ポップアップがブロックされました」を押し、「常に許可」を選んでから、もう一度「開始」を押してください。</div>`
+    : `<div class="ok">${L.length}件を開きました。</div>`;
+  setTimeout(() => { if (!blocked) m.innerHTML = ""; }, 6000);
 }
-function openOne(id) { const s = C.systems.find(x => x.id === id); if (s) openUrls([s]); }
-function openGroup(g) { openUrls(activeSys().filter(s => s.group === g)); }
-function openAuto() { openUrls(activeSys().filter(s => s.auto)); }
 
 /* ---------- 設定 ---------- */
 function setSite(v) { C.site = String(v || "").trim(); save(); render(); }
@@ -378,12 +383,13 @@ function showScript(k) { prevKind = k; document.getElementById("icPrev").textCon
 /* ---------- 共通 ---------- */
 function render() {
   document.getElementById("siteName").textContent = C.site || "（拠点名なし）";
+  document.getElementById("siteName2").textContent = C.site || "（拠点名なし）";
   document.title = "業務ランチャー" + (C.site ? "（" + C.site + "）" : "");
-  if (tab === "run") renderRun();
-  else if (tab === "set") renderSet();
-  else showScript(prevKind);
+  renderHome();
+  if (document.getElementById("setWrap").hidden) return;
+  if (tab === "set") renderSet(); else showScript(prevKind);
 }
-load(); save(); render();
+load(); save(); render(); fitWin(false);
 </script>
 </body>
 </html>
