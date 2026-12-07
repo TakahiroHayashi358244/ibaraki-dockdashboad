@@ -676,6 +676,7 @@ html.view .test-bar{display:flex;align-items:center;justify-content:space-betwee
 html.view .vsum{max-width:720px;}
 html:not(.view) .vsum .vs-kpis{grid-template-columns:repeat(6,minmax(0,150px));}
 html:not(.view) .vsum .vs-kpi b{font-size:19px;}
+#unTgl{font-size:12px;padding:4px 10px;color:#6b5a00;border-color:#e6d27a;background:#fffbe6;} #unTgl.on{background:#f5e08a;color:#3d3300;}
 .sh-bar{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:12px;color:var(--sub);}
 .sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
 .xsh{overflow:auto;max-height:calc(100vh - 260px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
@@ -889,6 +890,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="dseg mx" id="dmOri" title="表の向き：グリッド＝時刻が縦・バースが横／タイムライン＝時刻が横・バースが縦（IDX の Timeline View と同じ向き）"><button type="button" data-o="grid" onclick="setTl(false)">グリッド</button><button type="button" data-o="tl" onclick="setTl(true)">タイムライン</button></span>
     <span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
+    <button type="button" class="btn mx o-un" id="unTgl" onclick="toggleUn()" hidden title="どのフロアにも置かれていない便（ドックマスターのドアがバースに当てはまらない便）。押すと表に出す／隠す">ドック外</button>
     <span class="zoom-ctl mx o-zoom" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
     <button class="btn primary mx o-imp" onclick="idxImport()" title="翌日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込む（割当は残す）。当日分はドックダッシュボードで取り込む。毎日22時にも自動で取り込む">IDXから取込</button>
     <span class="o-more"><button class="btn mmore" type="button" onclick="toggleMore(event)" aria-expanded="false">その他 ▾</button><span class="morepop">
@@ -1131,6 +1133,10 @@ const S = {
   sel: null,
 };
 let CFG = { subsecOff: [], axS: null, axE: null, shift: "日勤", capMode: "person" };
+// ドック外（どのフロアにも置かれていない便）：既定は表に出さない。見出しの「ドック外 n台」を押すと出す／隠す
+const unList = () => S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s);
+const unShown = () => !!CFG.showUn;
+function toggleUn() { CFG.showUn = !CFG.showUn; try { saveCfg(); } catch (e) { /* 無視 */ } render(); }
 try { Object.assign(CFG, JSON.parse(localStorage.getItem(LS_KEY) || "{}")); } catch (e) {}
 // 2026-12：処理能力（TP）は配置ダッシュボードの工程のTP（配置した人の UPH × LH）を時間ごとに分けたものを既定にする（目標UPH×LHは設定で選べる）
 if (!CFG.cmPerson) { CFG.capMode = "person"; CFG.cmPerson = 1; try { localStorage.setItem(LS_KEY, JSON.stringify(CFG)); } catch (e) {} }
@@ -1776,6 +1782,10 @@ function render() {
   renderLater = false;
   const wrap = document.getElementById("gridWrap");
   applyMFl();
+  { // 見出しの「ドック外 n台」：ドック外の便があるときだけ出す（押すと表に出す／隠す）
+    const ub = document.getElementById("unTgl"), nU = unList().length;
+    if (ub) { ub.hidden = !nU || isSum(); ub.textContent = `ドック外 ${nU}台${unShown() ? "（表示中）" : ""}`; ub.classList.toggle("on", unShown()); }
+  }
   const R = LAST = compute();
   embPost();
   renderStats(R);
@@ -1928,7 +1938,7 @@ function hcCols(R, availW) {
     const ends = []; list.forEach(a => { const w = winOf(a); let i = ends.findIndex(e => e <= w.s); if (i < 0) { i = ends.length; ends.push(0); } ends[i] = w.e; pos[a.key] = i; });
     nL[fl.name] = Math.max(2, ends.length);
   });
-  const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s);
+  const un = unShown() ? unList() : [];   // ドック外は既定で出さない
   const ue = [], unPos = {}; un.forEach(a => { const w = winOf(a); let i = ue.findIndex(e => e <= w.s); if (i < 0) { i = ue.length; ue.push(0); } ue[i] = w.e; unPos[a.key] = i; });
   const vis = visFloors();
   const nLanes = vis.reduce((n, f) => n + nL[f.name], 0) + ue.length;
@@ -1995,7 +2005,7 @@ const usedLane = (R, f, j) => Object.values(R.BY[f].pos).some(p => p.lane === j)
 function dmCols(R, availW) {
   // 列の幅：画面の幅に収まる幅（MINW〜MAXW）。MINW でも収まらないときは全体を縮小（幅合わせ）
   if (availW) {
-    const nUn0 = (() => { const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s); const e = []; un.forEach(a => { const w = winOf(a); let i = e.findIndex(v => v <= w.s); if (i < 0) { i = e.length; e.push(0); } e[i] = w.e; }); return e.length; })();
+    const nUn0 = (() => { const un = unShown() ? unList() : []; const e = []; un.forEach(a => { const w = winOf(a); let i = e.findIndex(v => v <= w.s); if (i < 0) { i = e.length; e.push(0); } e[i] = w.e; }); return e.length; })();
     // 全体：カードのないバースは細く（EMPR 倍）して、使っているバースを広く見せる
     EMPR = allNar() ? 0.12 : 0.35;
     const nE = isAllOnly() ? visFloors().reduce((n, f) => n + R.BY[f.name].lanes.filter((ln, j) => !usedLane(R, f.name, j)).length, 0) : 0;
@@ -2007,7 +2017,7 @@ function dmCols(R, availW) {
   }
   const cols = []; let x = 0;
   // 未割当：時間が重ならないように段（列）を分ける
-  const un = S.appts.filter(a => !cellOf(a).f).sort((p, q) => winOf(p).s - winOf(q).s);
+  const un = unShown() ? unList() : [];   // ドック外は既定で出さない（見出しの「ドック外 n台」で出す）
   const ends = [], unPos = {};
   un.forEach(a => { const w = winOf(a); let i = ends.findIndex(e => e <= w.s); if (i < 0) { i = ends.length; ends.push(0); } ends[i] = w.e; unPos[a.key] = i; });
   // ドアが分からない便（ドック外）があるときだけ左端に列を出す
