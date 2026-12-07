@@ -1681,7 +1681,9 @@ function cellOf(a) {
 }
 function axis(spans) {
   let a = 24, b = 0;
-  S.appts.forEach(x => { const h = cellOf(x).h; a = Math.min(a, h); b = Math.max(b, h + 1); });
+  // 表に出さないドック外の便（例：0:00〜24:00 の「No Carrier」）は、時間の範囲に入れない
+  const vis = unShown() ? S.appts : S.appts.filter(x => cellOf(x).f);
+  vis.forEach(x => { const h = cellOf(x).h; a = Math.min(a, h); b = Math.max(b, h + 1); });
   spans.forEach(p => { a = Math.min(a, Math.floor(p.s)); b = Math.max(b, Math.ceil(p.e)); });
   // 稼働時間（既定 8〜18時）。予約がはみ出す場合だけ広げる
   const night = CFG.shift === "夜勤";
@@ -1689,7 +1691,7 @@ function axis(spans) {
   const sp1 = spans.length ? Math.ceil(Math.max(...spans.map(p => p.e))) : 30;
   a = (CFG.axS != null && CFG.axS !== "") ? +CFG.axS : (night ? sp0 : 8);
   b = (CFG.axE != null && CFG.axE !== "") ? +CFG.axE : (night ? sp1 : 18);
-  S.appts.forEach(x => { const w = winOf(x); if (Math.floor(w.s / 60) < a) a = Math.floor(w.s / 60); if (Math.ceil(w.e / 60) > b) b = Math.ceil(w.e / 60); });
+  vis.forEach(x => { const w = winOf(x); if (Math.floor(w.s / 60) < a) a = Math.floor(w.s / 60); if (Math.ceil(w.e / 60) > b) b = Math.ceil(w.e / 60); });
   a = Math.max(0, a); b = Math.min(30, Math.max(a + 1, b));
   return { a, b };
 }
