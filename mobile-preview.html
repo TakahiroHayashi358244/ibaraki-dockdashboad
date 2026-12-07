@@ -53,9 +53,10 @@ select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inher
 </head>
 <body>
 <div class="bar">
-  <h1 title="枠ごとに別々のページです（操作は本物と同じく保存されます）。PCの大きさは Chrome を最大化したときの目安">表示の確認</h1>
+  <h1 title="枠ごとに別々のページです（操作は本物と同じく保存されます。本番では本番のデータが変わります）。PCの大きさは Chrome を最大化したときの目安">表示の確認</h1>
+  <span class="seg" id="src" aria-label="確認する版" title="本番＝GitHub Pages で公開中のページ（main）／テスト版＝テスト用ブランチの最新版（raw.githack）"><button type="button" data-s="live">本番</button><button type="button" data-s="test">テスト版</button></span>
   <span class="seg" id="mode" aria-label="確認する端末の種類"><button type="button" data-m="mob">モバイル</button><button type="button" data-m="pc" title="Windows ノートPC">PC</button></span>
-  <label title="確認するページ（テスト版）"><select id="url"><option value="plan.html">着車プラン</option><option value="m.html?v=plan">着車プラン（スマホの現場ビュー）</option><option value="haichi/index.html">配置ダッシュボード</option></select></label>
+  <label title="確認するページ"><select id="url"><option value="plan.html">着車プラン</option><option value="m.html?v=plan">着車プラン（スマホの現場ビュー）</option><option value="haichi/index.html">配置ダッシュボード</option></select></label>
   <span class="chips" id="devs" aria-label="表示する端末"></span>
   <button class="chip" id="rot" type="button" aria-pressed="false" title="縦・横を切り替える">横</button>
   <label title="表示の大きさ"><select id="zoom"><option value="fit">合わせる</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
@@ -84,7 +85,7 @@ const isPC = () => st.mode === "pc";
 const curList = () => isPC() ? PCS : DEVS;
 const curOn = () => isPC() ? st.onPc : st.on;
 const KEY = "mobilePreview";
-let st = { url: "plan.html", mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit" };
+let st = { url: "plan.html", mode: "mob", on: ["se", "i13", "mini"], onPc: ["wxga", "hd", "hdp"], rot: false, zoom: "fit", src: "" };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 st.onPc = (st.onPc || []).filter(k => ["wxga", "hd", "hdp"].includes(k)); if (!st.onPc.length) st.onPc = ["wxga", "hd", "hdp"];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
@@ -95,6 +96,7 @@ function renderChips() {
   $("devs").innerHTML = curList().map(d => `<button class="chip" type="button" data-k="${d.k}" aria-pressed="${curOn().includes(d.k)}" title="${esc(d.d ? `画面 ${d.n}（${d.d}）→ ページの大きさ ${d.w}×${d.h}` : `${d.n} ${d.w}×${d.h}`)}">${esc(d.s || d.n)}${d.d ? `<small>${esc(d.d.split("・")[0])}</small>` : ""}</button>`).join("");
   $("rot").setAttribute("aria-pressed", st.rot); $("rot").hidden = isPC();
   document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === (isPC() ? "pc" : "mob")));
+  document.querySelectorAll("#src button").forEach(b => b.classList.toggle("on", b.dataset.s === srcMode()));
   $("zoom").value = st.zoom;
   // 一覧にないページ（前に手で書いたもの）を開いていたときは、その名前も選べるように足す
   if (![...$("url").options].some(o => o.value === st.url)) $("url").add(new Option(st.url, st.url));
@@ -130,6 +132,7 @@ $("devs").addEventListener("click", e => {
   save(); renderChips(); render();
 });
 $("mode").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; st.mode = b.dataset.m; save(); renderChips(); LIVE = ""; refresh(); });   // モバイル／PC で出すページが変わることがあるので、最新版を調べ直す
+ $("src").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (!b) return; st.src = b.dataset.s; save(); renderChips(); LIVE = ""; refresh(); });
 $("rot").onclick = () => { st.rot = !st.rot; save(); renderChips(); render(); };
 $("zoom").onchange = e => { st.zoom = e.target.value; save(); render(); };
 $("url").onchange = e => { st.url = e.target.value.trim() || "plan.html"; save(); LIVE = ""; refresh(); };   // ページを変えたら、そのページの最新版を調べ直す
@@ -169,26 +172,35 @@ async function latestSha(T) {
 /* 枠の中は、いつもテスト用ブランチの最新版を読み込む（確認ページを開き直さなくてよい）
    「最新版で全部再読込」を押すたびに最新版を調べ直す。調べられないときはこの確認ページと同じ版を出す */
 const onGithack = /githack\.com$/.test(location.hostname) && !!curSha();
+// 本番：GitHub Pages で公開中のページ（main）。どこで開いても、枠の中は本番のアドレスを読む（ローカルサーバーは使わない）
+const PAGES = { dock: "https://takahirohayashi358244.github.io/ibaraki-dockdashboad/", haichi: "https://takahirohayashi358244.github.io/ibaraki-haichi-dashboard/" };
+// 既定：テスト用URL（raw.githack）で開いたらテスト版、それ以外（GitHub Pages・手元）では本番
+const srcMode = () => st.src === "live" || st.src === "test" ? st.src : (onGithack ? "test" : "live");
 let LIVE = "";   // 枠に読み込む版（コミット）
 // 枠に出すページ：モバイルで配置ダッシュボードを選んだときは、スマホ版（現場ビューの「配置」＝ m.html?v=haichi）を出す
 const U = () => !isPC() && tgt(st.url).key === "haichi" ? "m.html?v=haichi" : st.url;
 const frameSrc = () => {
   if (/^[a-z]+:\/\//i.test(U())) return U();
   const T = tgt(U());
-  // 配置ダッシュボードは別のリポジトリなので、この確認ページをどこで開いていても raw.githack の最新版を読み込む
-  if (LIVE && (onGithack || T.key === "haichi")) return `https://raw.githack.com/${T.repo}/${LIVE}/${T.path}`;
+  if (srcMode() === "live") {   // 本番：公開中のアドレス。古い版が出ないよう、版の印（r=）を付ける
+    const u = PAGES[T.key] + T.path.replace(/^index\.html(?=$|\?)/, "");
+    return u + (u.includes("?") ? "&" : "?") + "r=" + (LIVE ? LIVE.slice(0, 7) : Date.now());
+  }
+  // テスト版：テスト用ブランチの最新版（raw.githack）。配置ダッシュボードは別のリポジトリ
+  if (LIVE) return `https://raw.githack.com/${T.repo}/${LIVE}/${T.path}`;
   return T.key === "haichi" ? "about:blank" : U();
 };
 async function refresh() {
   const v = $("ver"), b = $("reload");
-  if (!onGithack && tgt(U()).key !== "haichi") { LIVE = ""; render(); return; }
   b.disabled = true; v.className = "ver"; v.textContent = "最新版を確認中…";
+  const live = srcMode() === "live";
   try {
-    LIVE = await latestSha(tgt(U()));
-    const t = new Date(); v.innerHTML = `版 <b>${LIVE.slice(0, 7)}</b>`; v.title = `${LATEST_SRC}で確認（${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}）${LATEST_SRC === "GitHub" ? "" : "。GitHub に聞けなかったので、push から数分遅れることがあります"}`; if (LATEST_SRC !== "GitHub") v.innerHTML += ` <small>(数分遅れあり)</small>`;
+    const T0 = tgt(U());
+    LIVE = await latestSha(live ? Object.assign({}, T0, { branch: "main", key: T0.key === "dock" ? "dock-main" : T0.key }) : T0);
+    const t = new Date(); v.innerHTML = `${live ? "本番" : "テスト版"} <b>${LIVE.slice(0, 7)}</b>`; v.title = `${LATEST_SRC}で確認（${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}）${LATEST_SRC === "GitHub" ? "" : "。GitHub に聞けなかったので、push から数分遅れることがあります"}`; if (LATEST_SRC !== "GitHub") v.innerHTML += ` <small>(数分遅れあり)</small>`;
   } catch (e) {
-    LIVE = tgt(U()).key === "dock" ? (LIVE || curSha()) : LIVE;
-    v.className = "ver ng"; v.innerHTML = `確認できず <b>${LIVE.slice(0, 7)}</b>`; v.title = `最新版を確認できませんでした（${e.message}）。この版を表示しています`;
+    LIVE = live ? "" : tgt(U()).key === "dock" ? (LIVE || curSha()) : LIVE;
+    v.className = "ver ng"; v.innerHTML = `確認できず <b>${LIVE.slice(0, 7) || (live ? "本番" : "")}</b>`; v.title = `最新版を確認できませんでした（${e.message}）。この版を表示しています`;
   }
   b.disabled = false; render();
 }
