@@ -489,6 +489,28 @@ body.dragmode .tcol .lm{cursor:copy;}
 .dmpop .pp-tg{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 8px;}
 .dmpop .pp-tg i{font-style:normal;font-size:10.5px;font-weight:700;background:#eef1f5;border-radius:5px;padding:1px 6px;}
 .dmpop .pp-n{padding:0 10px 8px;font-size:10.5px;color:#b35c00;}
+/* 商品（FCリサーチ）：POの商品発注書の中身 */
+.dmpop.wide{width:330px;}
+.dmpop .pp-po{border-top:1px solid #e3e8ee;padding:6px 10px 8px;}
+.dmpop .pp-poh{display:flex;align-items:center;gap:6px;font-weight:800;font-size:11.5px;}
+.dmpop .pp-poh button{margin-left:auto;min-height:22px;padding:1px 8px;border-radius:6px;border:1px solid #1f2b38;background:#fff;color:#1f2b38;font:inherit;font-size:11px;font-weight:800;cursor:pointer;}
+.dmpop .pp-poh button:disabled{opacity:.45;cursor:default;}
+.dmpop .pp-pos{margin-top:3px;font-size:10.5px;color:var(--sub);}
+.dmpop .pp-pos.err{color:#c0392b;}
+#poImgView{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+#poImgView .piv{background:#fff;border-radius:12px;padding:12px;max-width:min(560px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.4);cursor:default;}
+#poImgView .pivh{display:flex;gap:8px;align-items:baseline;font-size:12px;margin-bottom:8px;} #poImgView .pivh b{font-family:monospace;font-size:13px;} #poImgView .pivh span{color:#556;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#poImgView img{display:block;max-width:100%;max-height:60vh;margin:0 auto;object-fit:contain;}
+#poImgView .pivn{padding:40px 20px;color:#889;text-align:center;font-size:12px;}
+#poImgView .pivf{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;} #poImgView .pivf a{font-weight:800;color:#1d4ed8;} #poImgView .pivf span{color:#99a;}
+.dmpop .pp-pot tr[data-posku]{cursor:pointer;} .dmpop .pp-pot tr[data-posku]:hover td{background:#eef4ff;}
+.dmpop .pp-pot{margin-top:4px;max-height:210px;overflow:auto;border:1px solid #e3e8ee;border-radius:6px;}
+.dmpop .pp-pot table{width:100%;border-collapse:collapse;font-size:10.5px;}
+.dmpop .pp-pot th{position:sticky;top:0;background:#eef1f5;text-align:left;font-weight:700;padding:2px 4px;white-space:nowrap;}
+.dmpop .pp-pot td{padding:2px 4px;border-top:1px solid #eef1f5;vertical-align:top;}
+.dmpop .pp-pot td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.dmpop .pp-pot td.k{white-space:nowrap;font-variant-numeric:tabular-nums;}
+.dmpop .pp-pot td.t{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dmpop .pp-tg,.dmpop .pp-h,.dmpop .pp-c,.dmpop .pp-t,.dmpop .pp-q,.dmpop .pp-l,.dmpop .pp-n{width:auto;height:auto;}
 
 /* ===== 全体モード：文字が切れないように ===== */
@@ -796,7 +818,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-パスワード本番用）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-パスワード本番用</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-商品FCリサーチ・全便確認）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-商品FCリサーチ</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1110,10 +1132,13 @@ function ingestCSVText(text, name) {
   if (!headers.includes(ID_FIELD)) { toast("「" + ID_FIELD + "」列がありません"); return; }
   const valueRows = rows.slice(1).map(r => headers.map((h, i) => (r[i] || "").trim()));
   const payload = { headers, rows: valueRows, name, savedAt: Date.now() };
+  poClearFor(valueRows.map(r => r[headers.indexOf(ID_FIELD)]));   // 商品（FCリサーチ）の確認結果は、CSVを取り込み直したら消す
   archiveMaster(S.masters.next);   // 差し替える前の分（当日分）を念のため保存
   S.masters.next = payload; S.src = "next"; document.getElementById("srcSel").value = "next";
   undoStack = [];
   rebuildAppts(true);
+  // 商品（FCリサーチ）：取り込んだ全便をまとめて確認に出す（IDXのマスターPCが順番に調べる）
+  poRequestAll(valueRows.map(r => r[headers.indexOf(ID_FIELD)]), "CSVを取り込んだので");
   if (TEST) toast(valueRows.length + "件 読込みました（テスト版：この画面だけで使い、共有はしません）");
   else if (fbDB) {
     fbDB.ref(DOCK_ROOT + "/nextMaster").set(payload)
@@ -2301,7 +2326,8 @@ function popHTML(a) {
     <div class="pp-q"><span>P <b>${a.pallets == null ? "-" : fmt(a.pallets)}</b></span><span>C <b>${a.cartons == null ? "-" : fmt(a.cartons)}</b></span><span>U <b>${a.units == null ? "-" : fmt(a.units)}</b></span></div>
     ${cl ? `<div class="pp-l ${lv}">${esc(c.f)} ${hl(c.h)} の負荷 <b>${lmPct(cl) || "0%"}</b>（能力 ${fmt(cl.cap)}U・残 ${fmt(cl.backlog)}U）</div>` : ""}
     ${tags.length ? `<div class="pp-tg">${tags.map(t => `<i>${esc(t)}</i>`).join("")}</div>` : ""}
-    ${c.t != null && !fixed ? `<div class="pp-n">ダブルクリックで予約時刻に戻す</div>` : ""}`;
+    ${c.t != null && !fixed ? `<div class="pp-n">ダブルクリックで予約時刻に戻す</div>` : ""}
+    ${poHTML(a)}`;
 }
 /* ---- バース固定：今のバースに固定する／解除する。固定したカードはドラッグで動かせない ---- */
 const isPinned = a => { const x = a && S.plan.assign[a.key]; return !!(x && x.f && x.bm); };
@@ -2344,7 +2370,8 @@ function showPop(key, sticky) {
   const el = [...document.querySelectorAll(".dmc[data-k]")].find(x => x.dataset.k === key && !x.classList.contains("ghost"));
   if (!el) return popHide();
   clearTimeout(popT);
-  p.innerHTML = popHTML(a); p.hidden = false; p.dataset.k = key; p.dataset.sticky = sticky ? "1" : "";
+  poLoad(a.id);
+  p.innerHTML = popHTML(a); p.classList.toggle("wide", poHasRows(a.id)); p.hidden = false; p.dataset.k = key; p.dataset.sticky = sticky ? "1" : "";
   const gw = document.getElementById("gridWrap"); popSc = gw ? [gw.scrollLeft, gw.scrollTop] : null;
   const r = el.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
   let x = r.right + 8, y = r.top - 4;
@@ -2360,10 +2387,14 @@ document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-pin]");
   if (b) { e.preventDefault(); e.stopPropagation(); togglePin(b.dataset.pin); return; }
   const r = e.target.closest && e.target.closest("[data-back]");
-  if (r) { e.preventDefault(); e.stopPropagation(); restorePos(r.dataset.back); }
+  if (r) { e.preventDefault(); e.stopPropagation(); restorePos(r.dataset.back); return; }
+  const im = e.target.closest && e.target.closest("[data-posku]");
+  if (im) { e.preventDefault(); e.stopPropagation(); poShowImg(im.dataset.posku, im.dataset.poimg, im.dataset.potitle); return; }
+  const q = e.target.closest && e.target.closest("[data-po]");
+  if (q) { e.preventDefault(); e.stopPropagation(); poRequest(q.dataset.po); }
 });
 // 詳細の外を押したら閉じる／表をスクロールしたら閉じる
-document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc")) popHide(); }, true);
+document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc") && !e.target.closest("#poImgView")) popHide(); }, true);
 // 描き直しでスクロール位置が一瞬戻されたときや、指のわずかなぶれでは閉じない（実際にスクロールしたときだけ閉じる）
 document.getElementById("gridWrap").addEventListener("scroll", e => {
   const w = e.currentTarget;
@@ -3193,6 +3224,159 @@ function planScore() {
   const rsv = reservedBays();
   const ng = S.appts.filter(ruleNg).length;
   return { alert, warn, end, over, un, ng };
+}
+
+/* ============ 商品（FCリサーチ）：POの商品発注書の中身を小窓に出す ============
+   小窓の「確認」→ /dock/poReq/<Appointment Id> に依頼を書く。
+   CSVを取り込んだときは全便をまとめて依頼する（bulk。小窓で押した分が先に調べられる）。
+   IDXを開いているマスターPCのスクリプト（IDX End Date超過アラート 1.55.0〜、設定の「商品（FCリサーチ）」）が
+   IDX の予約の情報から PO を読み、FCリサーチで引いた表を /dock/poInfo/<Appointment Id> に書き戻す。
+   届いた表は {at, pos:[PO], tables:[{po, title, cols:[見出し], rows:[[セル]]}], err} */
+const PO_REQ = DOCK_ROOT + "/poReq", PO_INFO = DOCK_ROOT + "/poInfo";
+const PO_WAIT = 5 * 60000;   // これ以上返事がなければ「応答なし」と出す
+const PO_WAIT_BULK = 30 * 60000;   // まとめて出した確認は順番に調べるので長めに待つ
+const PO = {};               // Appointment Id → {info, req, loaded, watch}
+const poId = id => String(id || "").replace(/[.#$\[\]\/]/g, "");
+function poRefresh(id) {
+  const p = document.getElementById("dmPop");
+  if (!p || p.hidden || !p.dataset.k) return;
+  const a = S.appts.find(x => x.key === p.dataset.k);
+  if (a && poId(a.id) === id) showPop(a.key, p.dataset.sticky === "1");
+}
+// 小窓を開いたときに、保存済みの結果を1回読む（依頼中なら返事が来るまで見張る）
+function poLoad(raw) {
+  const id = poId(raw); if (!id || !fbDB) return;
+  const o = PO[id] || (PO[id] = {});
+  if (o.loaded) return;
+  o.loaded = true;
+  fbDB.ref(PO_INFO + "/" + id).once("value", s => { o.info = s.val(); poRefresh(id); });
+  fbDB.ref(PO_REQ + "/" + id).once("value", s => { o.req = s.val(); if (o.req && o.req.state !== "error") poWatch(id); poRefresh(id); });
+}
+function poWatch(id) {
+  const o = PO[id]; if (!o || o.watch || !fbDB) return;
+  const ri = fbDB.ref(PO_INFO + "/" + id), rr = fbDB.ref(PO_REQ + "/" + id);
+  const fi = ri.on("value", s => { const v = s.val(); const fresh = v && o.req && (v.at || 0) >= (o.req.at || 0); o.info = v; if (fresh) poStop(id); poRefresh(id); });
+  const fr = rr.on("value", s => { o.req = s.val(); if (!o.req) poStop(id); poRefresh(id); });
+  o.watch = () => { ri.off("value", fi); rr.off("value", fr); };
+}
+// CSVを取り込み直したら、その便の確認結果（/dock/poInfo）を消す。テスト版はこの画面の中だけ消す（本番の結果は消さない）
+function poClearFor(ids) {
+  const up = {};
+  (ids || []).map(poId).filter(id => /^\d{10,12}$/.test(id)).forEach(id => { poStop(id); delete PO[id]; up[PO_INFO.slice(DOCK_ROOT.length + 1) + "/" + id] = null; });
+  if (!TEST && fbDB && Object.keys(up).length) fbDB.ref(DOCK_ROOT).update(up).catch(e => console.warn("確認結果の削除", e));
+}
+// 商品画像：小窓の表の行を押すと大きく出す。画像は押した商品だけ取りに行く
+//   /dock/poImg/<ASIN> = {i: 画像のファイル名（無ければ ""）, at} に答えがあればすぐ出す。無ければ /dock/imgReq/<ASIN> に依頼し、
+//   IDXのマスターPCが FCリサーチの「製品」欄から取って書くのを待つ。画像はアマゾンの画像サーバーから直接（Firebase にはファイル名だけ）
+const PO_IMG = DOCK_ROOT + "/poImg", IMG_REQ = DOCK_ROOT + "/imgReq";
+const PIMG = {};   // ASIN → 画像のファイル名（"" は画像なし）
+let pimgWait = null;
+function poShowImg(sku, img, title) {
+  let o = document.getElementById("poImgView");
+  if (!o) {
+    o = document.createElement("div"); o.id = "poImgView";
+    o.addEventListener("click", ev => { if (!ev.target.closest("a")) { o.remove(); pimgStop(); } });
+    document.body.appendChild(o);
+  }
+  o.dataset.sku = sku;
+  const paint = (state, im) => {
+    if (o.dataset.sku !== sku || !o.isConnected) return;
+    const src = im ? `https://m.media-amazon.com/images/I/${encodeURIComponent(im).replace(/%2B/g, "+")}._SL500_.jpg` : "";
+    const body = src ? `<img src="${src}" alt="" onerror="this.onerror=null;this.src=this.src.replace('._SL500_','')">`
+      : `<div class="pivn">${state === "wait" ? "画像を取りに行っています…（IDXのマスターPCが調べます。数秒かかります）"
+        : state === "late" ? "返事がありません（IDXのマスターPCで調査用スクリプトが動いているか確認してください）"
+        : state === "ng" ? "画像を取りに行けません（このページでは依頼できません）" : "この商品の画像はありません"}</div>`;
+    o.innerHTML = `<div class="piv"><div class="pivh"><b>${esc(sku)}</b><span>${esc(title)}</span></div>${body}` +
+      `<div class="pivf"><a href="https://www.amazon.jp/gp/product/${encodeURIComponent(sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a><span>画面のどこかを押すと閉じます</span></div></div>`;
+  };
+  pimgStop();
+  if (img) PIMG[sku] = img;
+  if (sku in PIMG) { paint("done", PIMG[sku]); return; }
+  paint("wait");
+  if (!fbDB || !/^[0-9A-Z]{10}$/.test(sku)) { paint("ng"); return; }
+  const ref = fbDB.ref(PO_IMG + "/" + sku);
+  let asked = false;
+  const fn = ref.on("value", s => {
+    const v = s.val();
+    if (v && typeof v.i === "string") { PIMG[sku] = v.i; pimgStop(); paint("done", v.i); return; }
+    if (asked) return;
+    asked = true;   // まだ誰も調べていない → 依頼する
+    if (VIEW || !idxCode) { pimgStop(); paint("ng"); return; }
+    fbDB.ref(IMG_REQ + "/" + sku).set({ at: Date.now(), state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : "plan" })
+      .catch(e => { console.error(e); pimgStop(); paint("ng"); });
+  });
+  const tm = setTimeout(() => { pimgStop(); paint("late"); }, 60000);
+  pimgWait = () => { ref.off("value", fn); clearTimeout(tm); };
+}
+function pimgStop() { if (pimgWait) { pimgWait(); pimgWait = null; } }
+function poStop(id) { const o = PO[id]; if (o && o.watch) { o.watch(); o.watch = null; } }
+function poRequest(raw) {
+  const id = poId(raw);
+  if (roBlock()) return;
+  if (!fbDB) { toast("Firebaseに接続していないため確認できません"); return; }
+  if (!idxCode) { toast("連携コードが未設定です。ドックダッシュボードの設定で「逆連携」の連携コードを入れてください"); return; }
+  const o = PO[id] || (PO[id] = { loaded: true });
+  o.req = { at: Date.now(), state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : "plan" };
+  fbDB.ref(PO_REQ + "/" + id).set(o.req).then(() => toast("FCリサーチの確認を依頼しました（IDXのマスターPCが調べます）"))
+    .catch(e => { console.error(e); toast("依頼を送れませんでした"); });
+  poWatch(id); poRefresh(id);
+}
+// 全便をまとめて確認に出す（CSV取り込みの後）。押した「確認」より後回しにするよう bulk を付ける
+function poRequestAll(rawIds, why) {
+  if (VIEW || !fbDB || !idxCode) { if (!VIEW) toast("商品（FCリサーチ）の確認を出せません（連携コードかFirebaseの接続を確認してください）"); return; }
+  const ids = [...new Set((rawIds || []).map(poId).filter(id => /^\d{10,12}$/.test(id)))];
+  if (!ids.length) return;
+  const at = Date.now(), up = {};
+  ids.forEach((id, i) => {
+    up[id] = { at: at + i, state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : "plan", bulk: true };
+    poStop(id); delete PO[id];   // 小窓を開いたときに読み直す
+  });
+  fbDB.ref(PO_REQ).update(up).then(() => toast(`${why || ""}全${ids.length}便の商品（FCリサーチ）の確認を依頼しました（IDXのマスターPCが順番に調べます）`))
+    .catch(e => { console.error(e); toast("確認の依頼を送れませんでした"); });
+}
+// テスト用：今の便をCSV取り込み直後とみなして、全便を確認に出す
+function poTestAll() {
+  const ids = S.appts.map(a => a.id);
+  if (!confirm(`表示中の${new Set(ids).size}便を、CSVを取り込んだ直後とみなして全部確認に出します。よろしいですか？`)) return;
+  poRequestAll(ids, "");
+}
+// 表示する列：SKU・数・タイトル（POが2つ以上のときはPOも）。見出しの名前で探し、無ければ先頭の列を使う
+function poCols(cols) {
+  const f = re => cols.findIndex(c => re.test(c));
+  const po = f(/発注書|^PO/i), sku = f(/SKU|FNSKU|ASIN/i), n = f(/残数|数量|期待|Expected|Qty|Quantity|Units?/i), t = f(/タイトル|Title|商品名|品名/i);
+  return { po, sku: sku >= 0 ? sku : 0, n, t };
+}
+function poRows(info) {
+  const out = [];
+  ((info && info.tables) || []).forEach(tb => {
+    const c = poCols(tb.cols || []);
+    (tb.rows || []).forEach(r => out.push({ po: c.po >= 0 ? r[c.po] : tb.po || "", sku: r[c.sku] || "", n: c.n >= 0 ? r[c.n] : "", t: c.t >= 0 ? r[c.t] : "",
+      img: (info.imgs && info.imgs[r[c.sku]]) || "" }));
+  });
+  return out;
+}
+const poHasRows = raw => { const o = PO[poId(raw)]; return !!(o && poRows(o.info).length); };
+function poHTML(a) {
+  const id = poId(a.id); if (!id) return "";
+  const o = PO[id] || {}, info = o.info, req = o.req;
+  const busy = req && (req.state === "pending" || req.state === "running") && !(info && (info.at || 0) >= (req.at || 0));
+  const late = busy && Date.now() - (req.at || 0) > (req.bulk ? PO_WAIT_BULK : PO_WAIT);
+  let st = "", cls = "";
+  if (busy) st = late ? "マスターPCから返事がありません（IDXのタブと「着車プランの商品確認を受け付ける」を確認してください）" : req.state === "running" ? "マスターPCが調べています…" : "マスターPCの順番待ちです…";
+  else if (req && req.state === "error") { st = "確認できませんでした：" + (req.message || ""); cls = "err"; }
+  else if (info && info.err) { st = "確認できませんでした：" + info.err; cls = "err"; }
+  else if (!info && o.loaded) st = VIEW ? "まだ確認していません（PCの着車プランから確認できます）" : "まだ確認していません";
+  const rows = poRows(info);
+  const pos = info && info.pos && info.pos.length ? info.pos : [];
+  if (info && !info.err && !busy) {
+    const d = new Date(info.at || 0);
+    st = `${d.getMonth() + 1}/${d.getDate()} ${hmm(d.getHours() * 60 + d.getMinutes())} 確認　PO ${pos.join("・") || "—"}　${rows.length}品目` + (rows.length ? "" : "（表が見つかりません）");
+  }
+  const many = new Set(rows.map(r => r.po).filter(Boolean)).size > 1;
+  const btn = VIEW ? "" : `<button type="button" data-po="${esc(id)}"${busy && !late ? " disabled" : ""}>${info ? "再確認" : "確認"}</button>`;
+  const tbl = rows.length ? `<div class="pp-pot"><table><tr>${many ? "<th>PO</th>" : ""}<th>SKU</th><th>数</th><th>タイトル</th></tr>${rows.slice(0, 200).map(r =>
+    `<tr data-poimg="${esc(r.img)}" data-posku="${esc(r.sku)}" data-potitle="${esc(r.t)}" title="押すと商品画像">${many ? `<td class="k">${esc(r.po)}</td>` : ""}<td class="k">${esc(r.sku)}</td><td class="n">${esc(r.n)}</td><td class="t" title="${esc(r.t)}">${esc(r.t)}</td></tr>`).join("")}</table></div>` : "";
+  return `<div class="pp-po"><div class="pp-poh">商品（FCリサーチ）${btn}</div>${st ? `<div class="pp-pos ${cls}">${esc(st)}</div>` : ""}${tbl}</div>`;
 }
 
 /* ============ ドックマスタへ反映 ============
