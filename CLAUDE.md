@@ -63,9 +63,9 @@ IDX 側の Tampermonkey スクリプトとは、Firebase を介してやり取�
 ## 開発ルール
 
 - **着車プランはファイルを複製しない。** テスト用ブランチ（`claude/plan-v2-mobile`）で `plan.html` を直し、テスト用URL（`https://raw.githack.com/TakahiroHayashi358244/ibaraki-dockdashboad/<コミット>/plan.html`）で確認する。`raw.githack.com`・`localhost`・`127.0.0.1` で開くとテスト版、それ以外は本番。本番に出すときはテスト用ブランチを main に取り込むだけ。
-- テスト版は本番の `dock/plans`・`dock/nextMaster`・`dock/planRules` やドック反映に書き込まない。`TEST` フラグで分岐している箇所を壊さないこと。閲覧専用（`VIEW`）では Firebase への書き込みを止めている。例外は商品画像の依頼（`dock/imgReq/<ASIN>`）だけで、閲覧専用の着車プランと `m.html`（集計の詳細）からも出す。
+- テスト版は本番の `dock/plans`・`dock/nextMaster`・`dock/planRules` やドック反映に書き込まない。`TEST` フラグで分岐している箇所を壊さないこと。閲覧専用（`VIEW`）では Firebase への書き込みを止めている。例外は商品（FCリサーチ）の確認の依頼（`dock/poReq/<便>`、1便ずつ）と商品画像の依頼（`dock/imgReq/<ASIN>`）だけで、閲覧専用の着車プランと `m.html`（集計の詳細）からも出す。
 - **動作確認で本番の Firebase に接続しない。** ページを開くだけでも保管処理やCSVの保存が走ることがある。ブラウザで確認するときは、Playwright で `gstatic.com/firebasejs` の読み込みを偽の `firebase` オブジェクトに差し替え、サンプルデータで開く。
 - **main への push はユーザーの OK をもらってから行う。** push した時点で本番に出る。テスト用ブランチへの push はかまわない。
 - 日付はローカル時刻で扱う（`ymd()` を使う。`toISOString()` は使わない）。
 - HTML に値を入れるときは `esc()` を通す。
-- スマホ用ページは閲覧専用。変更操作は PC 版に置く（商品画像の依頼 `dock/imgReq` だけは例外）。
+- スマホ用ページは閲覧専用。変更操作は PC 版に置く（商品の確認・画像の依頼 `dock/poReq`・`dock/imgReq` だけは例外）。

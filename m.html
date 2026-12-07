@@ -127,7 +127,7 @@ body[data-v="ind"] header{background:#334155;}
 .xsh td.xfl{font-weight:800;}
 .xsh td.xlk{color:#0f5f86;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
 .sheet .po{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;}
-.sheet .po h3{margin:0 0 4px;font-size:13px;} .sheet .po .pst{font-size:12px;color:var(--sub);margin-bottom:4px;} .sheet .po .pst.err{color:#b91c1c;}
+.sheet .po h3{margin:0 0 4px;font-size:13px;display:flex;align-items:center;} .sheet .po .prq{margin-left:auto;font:inherit;font-size:12px;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:2px 10px;} .sheet .po .prq:disabled{opacity:.5;} .sheet .po .pst{font-size:12px;color:var(--sub);margin-bottom:4px;} .sheet .po .pst.err{color:#b91c1c;}
 .sheet .po .ptw{max-height:40vh;overflow:auto;border:1px solid var(--line);}
 .sheet .po table{border-collapse:collapse;width:100%;font-size:11.5px;font-variant-numeric:tabular-nums;}
 .sheet .po th,.sheet .po td{border-bottom:1px solid #eef1f4;padding:3px 5px;text-align:left;vertical-align:top;}
@@ -1241,9 +1241,11 @@ function fillPlanSheet(id) {
   // 商品（FCリサーチ）
   const k = String(id).replace(/[.#$\[\]\/]/g, ""), o = PO_INFO_M[k] || {}, info = o.info;
   let st = "", cls = "", tbl = "";
-  if (!o.loaded) st = "読み込み中…";
-  else if (!info) st = "まだ確認していません（PCの着車プランから確認できます）";
-  else if (info.err) { st = "確認できませんでした：" + info.err + "（PCの着車プランの「再確認」で確認し直せます）"; cls = " err"; }
+  const rq = mPoReq[k], busy = rq && !(info && (info.at || 0) >= rq.at);
+  if (busy) st = Date.now() - rq.at > 5 * 60000 ? "マスターPCから返事がありません（IDXのタブを確認してください）" : "マスターPCが調べています…";
+  else if (!o.loaded) st = "読み込み中…";
+  else if (!info) st = "まだ確認していません（「確認」で調べます）";
+  else if (info.err) { st = "確認できませんでした：" + info.err + "（「再確認」で調べ直します）"; cls = " err"; }
   else {
     const rows = [];
     (info.tables || []).forEach(tb => { const c = poColsM(tb.cols || []); (tb.rows || []).forEach(r => rows.push({ sku: r[c.sku] || "", n: c.n >= 0 ? r[c.n] : "", t: c.t >= 0 ? r[c.t] : "" })); });
@@ -1255,8 +1257,29 @@ function fillPlanSheet(id) {
   let po = document.getElementById("s-po");
   if (!po) { po = document.createElement("div"); po.id = "s-po"; po.className = "po"; document.getElementById("s-dl").after(po); }
   po.hidden = false;
-  po.innerHTML = `<h3>商品（FCリサーチ）</h3><div class="pst${cls}">${esc(st)}</div>${tbl}`;
+  po.innerHTML = `<h3>商品（FCリサーチ）<button type="button" class="prq" onclick="mPoRequest('${esc(id)}')"${busy && Date.now() - rq.at < 5 * 60000 ? " disabled" : ""}>${info ? "再確認" : "確認"}</button></h3><div class="pst${cls}">${esc(st)}</div>${tbl}`;
   if (mImg.sku) mPaintImg();
+}
+/* 商品（FCリサーチ）の確認の依頼：/dock/poReq/<便> に書く（スマホで書き込むのは、この依頼と商品画像の依頼だけ）。
+   結果（/dock/poInfo/<便>）が届くまで見張る */
+const mPoReq = {};   // 便 → {at, stop}
+function mPoRequest(id) {
+  const k = String(id).replace(/[.#$\[\]\/]/g, "");
+  if (!mIdxCode) { alert("連携コードが読めないため依頼できません"); return; }
+  let db; try { db = firebase.database(); } catch (e) { return; }
+  if (mPoReq[k] && mPoReq[k].stop) mPoReq[k].stop();
+  const at = Date.now();
+  mPoReq[k] = { at };
+  db.ref(DOCK_ROOT + "/poReq/" + k).set({ at, state: "pending", site: "HFO1", code: mIdxCode, from: "m" }).catch(() => {});
+  const ref = db.ref(DOCK_ROOT + "/poInfo/" + k);
+  const fn = ref.on("value", s => {
+    const v = s.val();
+    if (v && (v.at || 0) >= at) { PO_INFO_M[k] = { loaded: true, info: v }; if (mPoReq[k] && mPoReq[k].stop) mPoReq[k].stop(); }
+    if (planOpenId === id) fillPlanSheet(id);
+  });
+  const tm = setTimeout(() => { if (planOpenId === id) fillPlanSheet(id); }, 5 * 60000 + 1000);
+  mPoReq[k].stop = () => { ref.off("value", fn); clearTimeout(tm); mPoReq[k].stop = null; };
+  fillPlanSheet(id);
 }
 /* 商品画像と在庫：/dock/poImg/<ASIN> を読む。無い・在庫が古いときは /dock/imgReq/<ASIN> に依頼する
    （スマホで書き込むのはこの依頼だけ。IDXのマスターPCが FCリサーチで調べて poImg に書く） */

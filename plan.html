@@ -3645,13 +3645,13 @@ function poShowImg(sku, img, title, row) {
 }
 function pimgStop() { if (pimgWait) { pimgWait(); pimgWait = null; } }
 function poStop(id) { const o = PO[id]; if (o && o.watch) { o.watch(); o.watch = null; } }
+// 閲覧専用（スマホ）でも依頼は出せる（/dock/poReq だけ。計画・予約には書かない）
 function poRequest(raw) {
   const id = poId(raw);
-  if (roBlock()) return;
   if (!fbDB) { toast("Firebaseに接続していないため確認できません"); return; }
   if (!idxCode) { toast("連携コードが未設定です。ドックダッシュボードの設定で「逆連携」の連携コードを入れてください"); return; }
   const o = PO[id] || (PO[id] = { loaded: true });
-  o.req = { at: Date.now(), state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : "plan" };
+  o.req = { at: Date.now(), state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : VIEW ? "plan-view" : "plan" };
   fbDB.ref(PO_REQ + "/" + id).set(o.req).then(() => toast("FCリサーチの確認を依頼しました（IDXのマスターPCが調べます）"))
     .catch(e => { console.error(e); toast("依頼を送れませんでした"); });
   poWatch(id); poRefresh(id);
@@ -3700,7 +3700,7 @@ function poHTML(a) {
   if (busy) st = late ? "マスターPCから返事がありません（IDXのタブと「着車プランの商品確認を受け付ける」を確認してください）" : req.state === "running" ? "マスターPCが調べています…" : "マスターPCの順番待ちです…";
   else if (req && req.state === "error") { st = "確認できませんでした：" + (req.message || ""); cls = "err"; }
   else if (info && info.err) { st = "確認できませんでした：" + info.err; cls = "err"; }
-  else if (!info && o.loaded) st = VIEW ? "まだ確認していません（PCの着車プランから確認できます）" : "まだ確認していません";
+  else if (!info && o.loaded) st = "まだ確認していません（「確認」で調べます）";
   const rows = poRows(info);
   const pos = info && info.pos && info.pos.length ? info.pos : [];
   if (info && !info.err && !busy) {
@@ -3708,7 +3708,7 @@ function poHTML(a) {
     st = `${d.getMonth() + 1}/${d.getDate()} ${hmm(d.getHours() * 60 + d.getMinutes())} 確認　PO ${pos.join("・") || "—"}　${rows.length}品目` + (rows.length ? "" : "（表が見つかりません）");
   }
   const many = new Set(rows.map(r => r.po).filter(Boolean)).size > 1;
-  const btn = VIEW ? "" : `<button type="button" data-po="${esc(id)}"${busy && !late ? " disabled" : ""}>${info ? "再確認" : "確認"}</button>`;
+  const btn = `<button type="button" data-po="${esc(id)}"${busy && !late ? " disabled" : ""}>${info ? "再確認" : "確認"}</button>`;
   const tbl = rows.length ? `<div class="pp-pot"><table><tr>${many ? "<th>PO</th>" : ""}<th>SKU</th><th>数</th><th>タイトル</th></tr>${rows.slice(0, 200).map(r =>
     `<tr data-poimg="${esc(r.img)}" data-posku="${esc(r.sku)}" data-potitle="${esc(r.t)}" title="押すと商品画像">${many ? `<td class="k">${esc(r.po)}</td>` : ""}<td class="k">${esc(r.sku)}</td><td class="n">${esc(r.n)}</td><td class="t" title="${esc(r.t)}">${esc(r.t)}</td></tr>`).join("")}</table></div>` : "";
   return `<div class="pp-po"><div class="pp-poh">商品（FCリサーチ）${btn}</div>${st ? `<div class="pp-pos ${cls}">${esc(st)}</div>` : ""}${tbl}</div>`;
@@ -3916,11 +3916,12 @@ let dbStarted = false;
 function setupDB() {
   if (dbStarted) return; dbStarted = true;
   fbDB = firebase.database();
-  if (VIEW) {   // 閲覧専用：Firebaseへの書き込みをすべて止める（読込だけ）
+  if (VIEW) {   // 閲覧専用：Firebaseへの書き込みを止める（読込だけ）。例外は商品（FCリサーチ）の確認と商品画像の依頼（/dock/poReq/<便>・/dock/imgReq/<ASIN>）だけ
     const no = () => Promise.reject(new Error("閲覧専用のため書き込みません"));
     const guard = r => { if (!r || r.__ro) return r; ["set", "update", "remove", "push", "transaction", "setPriority", "setWithPriority", "onDisconnect"].forEach(m => { if (typeof r[m] === "function") r[m] = no; });
       const ch = r.child && r.child.bind(r); if (ch) r.child = c => guard(ch(c)); r.__ro = true; return r; };
-    const ref0 = fbDB.ref.bind(fbDB); fbDB.ref = p => guard(ref0(p));
+    const okPath = p => new RegExp("^" + DOCK_ROOT + "/(poReq|imgReq)/[^/]+$").test(String(p || ""));
+    const ref0 = fbDB.ref.bind(fbDB); fbDB.ref = p => okPath(p) ? ref0(p) : guard(ref0(p));
     fbDB.ref(DOCK_ROOT + "/doorCommands").on("value", s => { S.doorCmds = s.val() || {}; if (isSum()) render(); });
   }
   // 読込エラー（権限など）を画面上部に表示
