@@ -541,6 +541,12 @@ body.dragmode .tcol .lm{cursor:copy;}
 #poImgView .pivn{padding:30px 10px;color:#889;text-align:center;font-size:11.5px;}
 #poImgView .pivf{margin-top:6px;font-size:11px;} #poImgView .pivf a{font-weight:800;color:#1d4ed8;}
 .dmpop .pp-pot tr.on td{background:#dbe8ff;}
+#poImgView .pinv{margin:0 0 6px;border:1px solid #e3e8ee;border-radius:6px;padding:4px 6px;background:#f7f9fb;}
+#poImgView .pinh{font-size:11px;color:#556;display:flex;gap:4px;align-items:baseline;flex-wrap:wrap;} #poImgView .pinh b{color:#1f2b38;font-size:12px;} #poImgView .pinh small{margin-left:auto;color:#99a;font-size:10px;}
+#poImgView .pinl{max-height:116px;overflow:auto;margin-top:3px;}
+#poImgView .pinl div{display:flex;gap:6px;align-items:baseline;font-size:11.5px;line-height:17px;border-top:1px solid #eef1f4;}
+#poImgView .pinl span{font-family:monospace;flex:1;min-width:0;} #poImgView .pinl b{font-variant-numeric:tabular-nums;} #poImgView .pinl i{font-style:normal;font-size:10px;color:#b35c00;background:#fff0d9;border-radius:3px;padding:0 3px;}
+#poImgView .pinn{font-size:11px;color:#889;}
 .dmpop .pp-pot tr[data-posku]{cursor:pointer;} .dmpop .pp-pot tr[data-posku]:hover td{background:#eef4ff;}
 .dmpop .pp-pot{margin-top:4px;max-height:210px;overflow:auto;border:1px solid #e3e8ee;border-radius:6px;}
 .dmpop .pp-pot table{width:100%;border-collapse:collapse;font-size:10.5px;}
@@ -857,7 +863,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-タイムライン）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-タイムライン</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-在庫BIN）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-在庫BIN</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -3364,7 +3370,7 @@ function poClearFor(ids) {
 //   /dock/poImg/<ASIN> = {i: 画像のファイル名（無ければ ""）, at} に答えがあればすぐ出す。無ければ /dock/imgReq/<ASIN> に依頼し、
 //   IDXのマスターPCが FCリサーチの「製品」欄から取って書くのを待つ。画像はアマゾンの画像サーバーから直接（Firebase にはファイル名だけ）
 const PO_IMG = DOCK_ROOT + "/poImg", IMG_REQ = DOCK_ROOT + "/imgReq";
-const PIMG = {};   // ASIN → 画像のファイル名（"" は画像なし）
+const PIMG = {};   // ASIN → {i: 画像のファイル名（"" は画像なし）, inv: [[BIN, 数量, 引当]], invAt}
 let pimgWait = null;
 // 吹き出しを閉じる（×、小窓を閉じたとき、同じ行をもう一度押したとき）
 function poImgClose() {
@@ -3391,6 +3397,8 @@ function poImgPlace(o, row) {
   }
   o.className = side; o.style.left = x + "px"; o.style.top = y + "px";
 }
+// 在庫（BIN・数量）は変わるので、これより古ければ押したときに取り直す（画像はそのまま使う）
+const INV_FRESH = 10 * 60000;
 function poShowImg(sku, img, title, row) {
   let o = document.getElementById("poImgView");
   if (o && o.dataset.sku === sku) { poImgClose(); return; }   // 同じ行をもう一度押すと閉じる
@@ -3402,35 +3410,50 @@ function poShowImg(sku, img, title, row) {
   document.querySelectorAll(".dmpop .pp-pot tr.on").forEach(t => t.classList.remove("on"));
   if (row) row.classList.add("on");
   o.dataset.sku = sku;
-  const paint = (state, im) => {
+  // state：wait＝取りに行っている／late＝返事なし／ng＝依頼できない／done＝届いた。v＝{i:画像, inv:[[BIN,数量,引当]], invAt}
+  const paint = (state, v) => {
     if (o.dataset.sku !== sku || !o.isConnected) return;
-    const src = im ? `https://m.media-amazon.com/images/I/${encodeURIComponent(im).replace(/%2B/g, "+")}._SL500_.jpg` : "";
+    v = v || {};
+    const hasImg = typeof v.i === "string";
+    const src = v.i ? `https://m.media-amazon.com/images/I/${encodeURIComponent(v.i).replace(/%2B/g, "+")}._SL500_.jpg` : "";
+    const msg = state === "wait" ? "取りに行っています…（IDXのマスターPCが調べます。数秒かかります）"
+      : state === "late" ? "返事がありません（IDXのマスターPCで「商品（FCリサーチ）」の受付がオンか確認してください）"
+      : state === "ng" ? "取りに行けません（このページでは依頼できません）" : "";
+    // 在庫：画像の上。BIN ごとの数量（引当があれば添える）
+    let inv;
+    if (Array.isArray(v.inv) || (v.invAt && !v.inv)) {
+      const L = v.inv || [], tot = L.reduce((n, r) => n + (+r[1] || 0), 0), d = new Date(v.invAt || 0);
+      const old = Date.now() - (v.invAt || 0) > INV_FRESH;
+      inv = `<div class="pinv"><div class="pinh">在庫 <b>${L.length}</b>か所・計 <b>${fmt(tot)}</b><small>${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} 時点${old && state === "wait" ? "・確認し直しています…" : ""}</small></div>`
+        + (L.length ? `<div class="pinl">${L.map(r => `<div><span>${esc(r[0])}</span><b>${fmt(+r[1] || 0)}</b>${+r[2] ? `<i title="出荷の引当">引当${fmt(+r[2])}</i>` : ""}</div>`).join("")}</div>` : `<div class="pinn">在庫はありません</div>`) + `</div>`;
+    } else inv = `<div class="pinv"><div class="pinn">${state === "done" ? "在庫は確認できませんでした" : "在庫：" + (msg || "確認しています…")}</div></div>`;
     const body = src ? `<img src="${src}" alt="" onerror="this.onerror=null;this.src=this.src.replace('._SL500_','')">`
-      : `<div class="pivn">${state === "wait" ? "画像を取りに行っています…（IDXのマスターPCが調べます。数秒かかります）"
-        : state === "late" ? "返事がありません（IDXのマスターPCで調査用スクリプトが動いているか確認してください）"
-        : state === "ng" ? "画像を取りに行けません（このページでは依頼できません）" : "この商品の画像はありません"}</div>`;
-    o.innerHTML = `<button class="pivx" type="button" title="閉じる">×</button><div class="pivh"><b>${esc(sku)}</b><span title="${esc(title)}">${esc(title)}</span></div>${body}` +
+      : `<div class="pivn">${hasImg ? "この商品の画像はありません" : msg || "この商品の画像はありません"}</div>`;
+    o.innerHTML = `<button class="pivx" type="button" title="閉じる">×</button><div class="pivh"><b>${esc(sku)}</b><span title="${esc(title)}">${esc(title)}</span></div>${inv}${body}` +
       `<div class="pivf"><a href="https://www.amazon.jp/gp/product/${encodeURIComponent(sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a></div>`;
     poImgPlace(o, row);
     const img2 = o.querySelector("img"); if (img2) img2.addEventListener("load", () => poImgPlace(o, row), { once: true });   // 画像の大きさが決まったら置き直す
   };
   pimgStop();
-  if (img) PIMG[sku] = img;
-  if (sku in PIMG) { paint("done", PIMG[sku]); return; }
-  paint("wait");
-  if (!fbDB || !/^[0-9A-Z]{10}$/.test(sku)) { paint("ng"); return; }
+  if (img && !PIMG[sku]) PIMG[sku] = { i: img };
+  const fresh = v => v && typeof v.i === "string" && v.invAt && Date.now() - v.invAt < INV_FRESH;
+  if (fresh(PIMG[sku])) { paint("done", PIMG[sku]); return; }
+  paint("wait", PIMG[sku]);
+  if (!fbDB || !/^[0-9A-Z]{10}$/.test(sku)) { paint("ng", PIMG[sku]); return; }
   const ref = fbDB.ref(PO_IMG + "/" + sku);
   let asked = false;
   const fn = ref.on("value", s => {
     const v = s.val();
-    if (v && typeof v.i === "string") { PIMG[sku] = v.i; pimgStop(); paint("done", v.i); return; }
+    if (v && typeof v.i === "string") PIMG[sku] = v;
+    if (fresh(v)) { pimgStop(); paint("done", v); return; }   // 画像も在庫も新しい
     if (asked) return;
-    asked = true;   // まだ誰も調べていない → 依頼する
-    if (VIEW || !idxCode) { pimgStop(); paint("ng"); return; }
+    asked = true;   // まだ調べていない、または在庫が古い → 依頼する（画像は先に出しておく）
+    paint("wait", PIMG[sku]);
+    if (VIEW || !idxCode) { pimgStop(); paint(PIMG[sku] ? "done" : "ng", PIMG[sku]); return; }
     fbDB.ref(IMG_REQ + "/" + sku).set({ at: Date.now(), state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : "plan" })
-      .catch(e => { console.error(e); pimgStop(); paint("ng"); });
+      .catch(e => { console.error(e); pimgStop(); paint("ng", PIMG[sku]); });
   });
-  const tm = setTimeout(() => { pimgStop(); paint("late"); }, 60000);
+  const tm = setTimeout(() => { pimgStop(); paint("late", PIMG[sku]); }, 60000);
   pimgWait = () => { ref.off("value", fn); clearTimeout(tm); };
 }
 function pimgStop() { if (pimgWait) { pimgWait(); pimgWait = null; } }
