@@ -269,7 +269,6 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 .empty-hint{color:#a4b1bd;font-size:12px;text-align:center;padding:18px 6px;}
 /* IDXへの反映状況（逆連携） */
 .c-plan{display:inline-block;font-size:10px;font-weight:800;padding:1px 7px;border-radius:9px;margin:0 4px 4px 0;color:#fff;background:var(--pfc,#697a8c);}
-.c-dock.chg{background:#fff0d9;box-shadow:0 0 0 2px #f3a94a;}   /* ドックマスターで変わったドック */
 .c-dock{display:inline-block;font-size:10px;font-weight:800;padding:1px 7px;border-radius:9px;margin:0 4px 4px 0;color:var(--dfc,#546e7a);background:#fff;border:1px solid var(--dfc,#546e7a);}
 .c-plan.mv{background:#fff;color:var(--pfc,#697a8c);border:1px solid var(--pfc,#697a8c);}
 .c-idx{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:9px;margin:0 0 4px;}
@@ -1613,7 +1612,7 @@ function syncDoorMemos(){
   });
 }
 // 取込時のCSVの Dock をバース表記にしてカード上部に出す（予定のカードのみ。ルール外の Dock は出さない）
-// ドックマスターでドアが変わっていたら、変更後のドックを出す（橙の枠。前のドックは押さえておく）
+// ドックマスターでドアが変わっていたら、変更後のドックを出す（見た目は同じ。マウスを合わせると取込時のドックが出る）
 function dockBadgeOf(c){
   if(c.status!=='plan') return '';
   const nd=idxDoorOf(c);
