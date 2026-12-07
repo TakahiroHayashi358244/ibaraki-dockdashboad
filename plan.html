@@ -1232,6 +1232,9 @@ function ingestCSVText(text, name) {
 function ingestRows(headers, valueRows, opt) {
   opt = opt || {};
   const now = Date.now();
+  // キャンセル済みの便は取り込まない（IDX の一覧には入るが、CSV には出ない）
+  const stI = headers.indexOf("Status");
+  if (stI >= 0) valueRows = valueRows.filter(r => !/CANCEL/i.test(String(r[stI] || "")));
   const payload = { headers, rows: valueRows, name: opt.name || "", savedAt: now };
   const date = masterDate(payload);
   if (date && date <= planToday()) {
@@ -1240,17 +1243,18 @@ function ingestRows(headers, valueRows, opt) {
   }
   const prevM = S.masters.next;
   const hist = importDiffPlan(prevM, payload, date, opt);
-  // 商品（FCリサーチ）の確認結果は、取り込み直したら消して確認し直す。前の取込との違いが分かるときは、追加・数量が変わった便だけ
+  // 商品（FCリサーチ）：今ある確認結果は消さない（読み込んだ商品・画像もそのまま）。
+  //  数量が変わった便だけ消して確認し直し、ほかはまだ結果が無い便・失敗した便だけ確認に出す（poRecheck）
   const allIds = valueRows.map(r => r[headers.indexOf(ID_FIELD)]);
-  const poIds = hist.first ? allIds : [...hist.add, ...hist.qty.map(x => x.id)];
-  poClearFor(poIds);
+  const poCand = hist.first ? allIds : hist.add.slice(), poChanged = hist.qty.map(x => x.id);
+  poClearFor(poChanged);
   archiveMaster(S.masters.next);   // 差し替える前の分（当日分）を念のため保存
   S.masters.next = payload; S.src = "next";
   document.getElementById("srcSel").value = S.src;
   undoStack = [];
   rebuildAppts(true);
   // 商品（FCリサーチ）：取り込んだ全便をまとめて確認に出す（IDXのマスターPCが順番に調べる）
-  if (poIds.length) poRequestAll(poIds, opt.src === "idx" ? "IDXから取り込んだので" : "CSVを取り込んだので");
+  poRecheck(poCand, poChanged, opt.src === "idx" ? "IDXから取り込んだので" : "CSVを取り込んだので");
   const what = opt.src === "idx" ? "ドックマスター（IDX）から取り込みました" : "読込みました";
   if (TEST) toast(valueRows.length + "件 " + what + "（テスト版：この画面だけで使い、共有はしません）");
   else if (fbDB) {
@@ -3594,6 +3598,22 @@ function poWatch(id) {
   const fi = ri.on("value", s => { const v = s.val(); const fresh = v && o.req && (v.at || 0) >= (o.req.at || 0); o.info = v; if (fresh) poStop(id); poRefresh(id); });
   const fr = rr.on("value", s => { o.req = s.val(); if (!o.req) poStop(id); poRefresh(id); });
   o.watch = () => { ri.off("value", fi); rr.off("value", fr); };
+}
+// 取込のあと、要る便だけ確認に出す：数量が変わった便（changed）と、まだ結果が無い・前の確認で失敗した便
+async function poRecheck(cands, changed, why) {
+  if (VIEW || !fbDB) return;
+  const ch = new Set((changed || []).map(poId));
+  const ids = [...new Set([...(cands || []), ...(changed || [])].map(poId))].filter(id => /^\d{10,12}$/.test(id));
+  const need = [];
+  await Promise.all(ids.map(async id => {
+    if (ch.has(id)) { need.push(id); return; }
+    try {
+      const [a, e] = await Promise.all([fbDB.ref(PO_INFO + "/" + id + "/at").once("value"), fbDB.ref(PO_INFO + "/" + id + "/err").once("value")]);
+      if (a.val() && !e.val()) return;   // 結果がある → そのまま
+    } catch (err) { /* 読めなければ確認に出す */ }
+    need.push(id);
+  }));
+  if (need.length) poRequestAll(need, why);
 }
 // CSVを取り込み直したら、その便の確認結果（/dock/poInfo）を消す。テスト版はこの画面の中だけ消す（本番の結果は消さない）
 function poClearFor(ids) {
