@@ -1965,8 +1965,8 @@ document.addEventListener("click", e => { const w = document.querySelector(".o-m
 function toggleMMenu() { const on = document.body.classList.toggle("mopen"); const b = document.getElementById("mMenuBtn"); if (b) { b.setAttribute("aria-expanded", on); b.textContent = on ? "閉じる" : "メニュー"; } }
 if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remove("mopen"); if (S.appts.length || S.date) render(); }; MQ_NARROW.addEventListener ? MQ_NARROW.addEventListener("change", f) : MQ_NARROW.addListener(f); }
 // 表示は「ドックマスター」と「配置」の2つ（「全体」は配置に統合。前に全体を選んでいた人は配置にする）
-// PCの「配置」表示は廃止（集計のフロア別の配置に置き換え）。スマホの現場ビューが埋め込む閲覧専用だけ残す
-const isHaichi = () => VIEW && (CFG.dmView === "haichi" || CFG.dmView === "all");
+// 「配置」表示は廃止（PC・スマホとも。集計のフロア別の配置に置き換え）
+const isHaichi = () => false;
 const isAll = () => isHaichi();
 const isSum = () => CFG.dmView === "sum";   // 集計（便の一覧の表）
 function setDmView(v) { CFG.dmView = v === "sum" ? "sum" : ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
