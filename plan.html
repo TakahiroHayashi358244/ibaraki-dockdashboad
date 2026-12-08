@@ -698,8 +698,8 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 .sp .tm{font-size:9.5px;color:#8796a5;flex:none;}
 .sp-e{font-size:11px;color:#8796a5;}
 .sh-side .vs-fl.dov{box-shadow:0 0 0 2px #f5b400 inset;background:#fffbe6;}
-.sh-side{flex:0 0 340px;max-height:calc(100vh - 170px);overflow:auto;}
-.sh-side .vs-sec{margin-top:0;}
+.sh-side{flex:0 0 340px;max-height:calc(100vh - 170px);overflow:auto;box-sizing:border-box;border:1px solid #c9d2da;background:#f7f9fa;padding:6px 6px 2px;}
+.sh-side .vs-sec{position:sticky;top:-6px;z-index:1;background:#f7f9fa;margin:-6px -6px 5px;padding:6px 8px 4px;}
 .sh-side .vs-fl{cursor:pointer;} .sh-side .vs-fl:hover{background:#fbfcfd;} .sh-side .vs-fl.on{box-shadow:0 0 0 2px #0f5f86 inset;}
 .sh-side .vs-un{border-left-color:#b45309;} .sh-side .vs-un .nm{color:#b45309;}
 html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:100%;max-height:none;}
@@ -1830,7 +1830,7 @@ function render() {
     wrap.innerHTML = `<div class="empty">${dateLabel(S.date)} の予約がありません。<br>翌日分のCSVを「CSV読込」またはこの画面へドラッグ&ドロップしてください。<br>${S.outOfDate ? `（他の日付の予約 ${S.outOfDate}件は対象外）` : ""}</div>`;
     return;
   }
-  if (isSum()) { markDmView(); wrap.innerHTML = viewSumHTML(R); return; }
+  if (isSum()) { markDmView(); wrap.innerHTML = viewSumHTML(R); fitShSide(); return; }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
   NMW = allNar() ? 46 : isTL() ? 40 : 64;   // 配置の名前の列：スマホの「全部」では細く。タイムラインでは名前を横に並べる帯の高さ
@@ -2453,6 +2453,14 @@ function shCsv() {
   const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv" }), u = URL.createObjectURL(blob), el = document.createElement("a");
   el.href = u; el.download = "着車プラン_" + (S.date || "") + (shFl ? "_" + (shFl === "-" ? "未割当" : shFl) : "") + ".csv"; document.body.appendChild(el); el.click(); el.remove();
   setTimeout(() => URL.revokeObjectURL(u), 3000);
+}
+// 右の「フロア別の配置」の枠：上下を左の一覧の表（見出し〜合計の行）にそろえ、入りきらない分は枠の中でスクロール
+// 絞り込みで便が少なく表が短いときは、狭くなりすぎないよう 320px は取る
+function fitShSide() {
+  const l = document.querySelector(".sh-list"), sd = document.querySelector(".sh-side"); if (!l || !sd || VIEW) return;
+  const t = document.getElementById("xsh") || l.querySelector(".empty") || l;
+  sd.style.marginTop = Math.max(0, t.getBoundingClientRect().top - l.getBoundingClientRect().top) + "px";
+  sd.style.height = sd.style.maxHeight = Math.max(320, t.offsetHeight) + "px";
 }
 function viewSumHTML(R) {
   shR = R;
