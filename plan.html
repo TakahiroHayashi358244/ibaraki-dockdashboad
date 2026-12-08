@@ -835,7 +835,7 @@ html.ixv:not(.view):not(.embed) .ixempty{display:inline-flex;}
 .ixempty i::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#1f2a33;transition:left .15s;}
 .ixempty input:checked + i{background:#1f6f8b;border-color:#1f6f8b;} .ixempty input:checked + i::after{left:18px;background:#fff;}
 #dmSrcL{font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;margin:0 -2px 0 0;}
-html.ixv #dmModeL,html.ixv #dmMode,html.ixv #unTgl{display:none!important;}   /* IDX表示は見るだけ：移動範囲・ドック外は使わない */
+html.ixv #dmModeL,html.ixv #dmMode,html.ixv #unTgl,html.ixv #mFl{display:none!important;}   /* IDX表示は見るだけ：移動範囲・ドック外・フロアの切替は使わない */   /* IDX表示は見るだけ：移動範囲・ドック外は使わない */
 html.view #dmSrcL,html.view #dmSrc,html.embed #dmSrcL,html.embed #dmSrc{display:none!important;}
 /* ===== IDX表示（ドックマスターと同じ並び） ===== */
 .ix{position:relative;font-family:inherit;color:#1f2a33;background:#fff;}
@@ -1190,7 +1190,12 @@ if (EMBED) {
   try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); c.mFl = "all"; c.lmHide = true; c.fit = false; c.zoom = 1; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ }
   const tl0 = (location.search.match(/[?&]tl=([01])/) || [])[1];   // タイムライン表示（m.html の切替）
   if (tl0) { try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); c.tl = tl0 === "1"; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ } }
-  window.addEventListener("message", e => { const d = e.data || {}; if (d.planView === "dm" || d.planView === "haichi") setDmView(d.planView); if (typeof d.planTl === "boolean" && d.planTl !== !!CFG.tl) setTl(d.planTl); });
+  // 表示（IDX／フロア）と空のドア（m.html の切替）
+  const src0 = (location.search.match(/[?&]src=(idx|floor)/) || [])[1], ie0 = (location.search.match(/[?&]ie=([01])/) || [])[1];
+  try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); if (src0) c.dmSrc = src0; if (ie0) c.ixEmpty = ie0 === "1"; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ }
+  window.addEventListener("message", e => { const d = e.data || {}; if (d.planView === "dm" || d.planView === "haichi") setDmView(d.planView); if (typeof d.planTl === "boolean" && d.planTl !== !!CFG.tl) setTl(d.planTl);
+    if (d.planSrc === "idx" || d.planSrc === "floor") { CFG.dmSrc = d.planSrc; render(); }
+    if (typeof d.planIe === "boolean") { CFG.ixEmpty = d.planIe; render(); } });
 }
 // 単体で開いたとき（前の「着車プラン（スマホ）」をホーム画面に保存していた等）は、スマホの現場ビューの着車プランへ移す（確認用に ?direct=1 で単体表示）
 if (VIEW && !EMBED && !/[?&]direct=1/.test(location.search)) location.replace("m.html?v=plan");
@@ -2001,8 +2006,9 @@ function idxHTML(availW) {
   const out = [];
   if (!isTL()) {
     // グリッド：左に 時刻・P・C・U、上にドア
-    const TW = 54, SW = 56, HD = 44, ROW = 24, left = TW + SW * 3;
-    const CW = Math.max(96, Math.floor((availW - left) / doors.length));
+    const nar = isNarrow();   // スマホ：左の列を細く
+    const TW = nar ? 40 : 54, SW = nar ? 38 : 56, HD = 44, ROW = 24, left = TW + SW * 3;
+    const CW = Math.max(nar ? 84 : 96, Math.floor((availW - left) / doors.length));
     const W = left + CW * doors.length, H = HD + NH * 4 * ROW;
     out.push(`<div class="ix" style="width:${W}px;height:${H}px">`);
     // 見出し
@@ -2027,7 +2033,7 @@ function idxHTML(availW) {
     return out.join("");
   }
   // タイムライン：左にドア、上に時刻（1時間ごとの P・C・U）
-  const DW = 96, HD1 = 26, HD2 = 22, HD = HD1 + HD2, LH = 46;
+  const DW = isNarrow() ? 64 : 96, HD1 = 26, HD2 = 22, HD = HD1 + HD2, LH = 46;
   const QW = Math.max(14, Math.floor((availW - DW) / (NH * 4)));
   const rowsY = []; let y = HD; doors.forEach(d => { rowsY.push(y); y += LH * lanes[d]; });
   const W = DW + QW * NH * 4, H = y;
