@@ -3067,7 +3067,17 @@ document.addEventListener("click", e => {
   if (q) { e.preventDefault(); e.stopPropagation(); poRequest(q.dataset.po); }
 });
 // 詳細の外を押したら閉じる／表をスクロールしたら閉じる
-document.addEventListener("pointerdown", e => { if (!e.target.closest(".dmpop") && !e.target.closest(".dmc") && !e.target.closest("[data-sumk]") && !e.target.closest("#poImgView")) popHide(); }, true);
+//   商品画像を出しているときに外を押したら、画像だけ閉じて詳細は残す（その1回の押下はほかに使わない：別のカードを開いたり動かしたりしない）
+document.addEventListener("pointerdown", e => {
+  if (document.getElementById("poImgView") && !e.target.closest("#poImgView") && !e.target.closest(".dmpop")) {
+    poImgClose(); e.stopPropagation();
+    const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    document.addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener("click", eat, { capture: true }), 700);
+    return;
+  }
+  if (!e.target.closest(".dmpop") && !e.target.closest(".dmc") && !e.target.closest("[data-sumk]") && !e.target.closest("#poImgView")) popHide();
+}, true);
 // 描き直しでスクロール位置が一瞬戻されたときや、指のわずかなぶれでは閉じない（実際にスクロールしたときだけ閉じる）
 document.getElementById("gridWrap").addEventListener("scroll", e => {
   const w = e.currentTarget;
