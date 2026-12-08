@@ -1295,6 +1295,23 @@ const M_INV_FRESH = 10 * 60000;
 let mImg = { sku: "", t: "", v: null, state: "", stop: null };
 let mIdxCode = "";
 function mImgStop() { if (mImg.stop) { mImg.stop(); mImg.stop = null; } }
+/* アマゾンの商品ページ：iPhone のホーム画面アプリでは、普通のリンクだとアプリ内のブラウザが上にかぶさり、
+   アマゾンのアプリに移ったあと空の白い画面が残る（左上の×で閉じる必要があった）。
+   ホーム画面アプリのときは、アマゾンのアプリを直接開く（com.amazon.mobile.shopping.web://）。
+   アプリが無く開けなかったとき（2.5秒たってもこの画面のまま）は、今までどおりブラウザで開く */
+function amzOpen(e, asin) {
+  let st = false; try { st = !!(window.top.navigator.standalone || navigator.standalone); } catch (x) { st = !!navigator.standalone; }
+  if (!st || !/^[0-9A-Z]{10}$/.test(String(asin || ""))) return true;   // ふだんのリンクのまま
+  if (e) e.preventDefault();
+  let left = false;
+  const onHide = () => { if (document.hidden) left = true; };
+  document.addEventListener("visibilitychange", onHide);
+  window.addEventListener("blur", () => { left = true; }, { once: true });   // 「Amazonで開きますか？」の確認が出たとき
+  const app = "com.amazon.mobile.shopping.web://amazon.co.jp/dp/" + asin;
+  try { window.top.location.href = app; } catch (x) { location.href = app; }
+  setTimeout(() => { document.removeEventListener("visibilitychange", onHide); if (!left && !document.hidden) window.open("https://www.amazon.co.jp/dp/" + asin, "_blank", "noopener"); }, 2500);
+  return false;
+}
 function mShowImg(tr) {
   const sku = tr.dataset.sku, t = tr.dataset.t || "";
   mImgStop();
@@ -1336,7 +1353,7 @@ function mPaintImg() {
   }
   box.innerHTML = `<div class="pih"><b>${esc(mImg.sku)}</b><span>${esc(mImg.t)}</span></div>${msg ? `<div class="pinn">${esc(msg)}</div>` : ""}${inv}`
     + (src ? `<img src="${src}" alt="" onerror="this.onerror=null;this.src=this.src.replace('._SL500_','')">` : (st === "done" ? `<div class="pinn">この商品の画像はありません</div>` : ""))
-    + `<a href="https://www.amazon.jp/gp/product/${encodeURIComponent(mImg.sku)}" target="_blank" rel="noopener">アマゾンの商品ページを開く</a>`;
+    + `<a href="https://www.amazon.co.jp/dp/${encodeURIComponent(mImg.sku)}" target="_blank" rel="noopener" onclick="return amzOpen(event,'${esc(mImg.sku)}')">アマゾンの商品ページを開く</a>`;
 }
 // 表の中身をCSVで保存（この端末に保存するだけ。Firebaseには書かない）
 function planCsv() {
