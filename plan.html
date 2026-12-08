@@ -796,8 +796,8 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
   header #hcSrc{order:7;margin-left:6px;} header .hstats{order:8;}   /* 1段目の空いたところに、配置の日付と集計 */
   header .o-imp{order:9;} header .o-more{order:10;} header #srcInfo{order:6;}
   header .pcbr{display:block;order:11;flex-basis:100%;height:0;}
-  header #dmView{order:15;} header #dmOri{order:16;} header #dmMode{order:17;} header .o-zoom{order:18;}   /* 2段目：表示の切り替え（左詰め） */
-  header #dmView,header #dmOri,header #dmMode,header .o-zoom{flex:none;}
+  header #dmView{order:15;} header #dmOri{order:16;} header #dmModeL{order:17;} header #dmMode{order:17;} header .o-zoom{order:18;}   /* 2段目：表示の切り替え（左詰め） */
+  header #dmView,header #dmOri,header #dmModeL,header #dmMode,header .o-zoom{flex:none;}
   /* その他：自動割当・割当解除・サマリ・ドック反映・ルール・過去分を書き出す・設定 */
   header .o-more{position:relative;display:inline-flex;}
   header .morepop{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:1300;flex-direction:column;align-items:stretch;gap:4px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(20,30,40,.18);}
@@ -824,7 +824,10 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
   header .hstats .st-date{display:none;}   /* 計画日は1段目の日付と同じなので出さない */
   header .hstats .legend{margin-left:10px;}
 }
+#dmModeL{font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;margin:0 -2px 0 4px;}
+html.view #dmModeL{display:none!important;}
 @media (max-width:900px),(max-height:500px){
+  #dmModeL{display:none!important;}
   header{gap:5px!important;padding:6px 8px!important;align-items:center;}
   header > *{order:4;}
   /* 2段目：表示の切り替え（ドックマスター／全体／配置）と、ドラッグで動かすもの（バースのみ／時刻も）は常に出す */
@@ -942,9 +945,9 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="mbr" aria-hidden="true"></span>
     <span class="pcbr" aria-hidden="true"></span><span class="sp sp2" aria-hidden="true"></span>
     <button class="btn mmenu" type="button" id="mMenuBtn" onclick="toggleMMenu()" aria-expanded="false">メニュー</button>
-    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／配置＝全フロア・全時間を1画面に収め、各フロアの配置（個人名）と見比べながら動かす"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="haichi" onclick="setDmView('haichi')" title="全フロア・全時間を1画面に収めて動かし、各フロアの配置（個人名）と見比べる">配置</button><button type="button" data-v="sum" onclick="setDmView('sum')" title="便の一覧を表計算のような表で見る（1行＝1便。並べ替え・合計・CSVで保存）">集計</button></span>
+    <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／集計＝便の一覧とフロア別の配置"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="sum" onclick="setDmView('sum')" title="便の一覧を表計算のような表で見る（1行＝1便。並べ替え・合計・CSVで保存）">集計</button></span>
     <span class="dseg mx" id="dmOri" title="表の向き：グリッド＝時刻が縦・バースが横／タイムライン＝時刻が横・バースが縦（IDX の Timeline View と同じ向き）"><button type="button" data-o="grid" onclick="setTl(false)">グリッド</button><button type="button" data-o="tl" onclick="setTl(true)">タイムライン</button></span>
-    <span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
+    <span class="dlbl" id="dmModeL">移動範囲</span><span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
     <button type="button" class="btn mx o-un" id="unTgl" onclick="toggleUn()" hidden title="どのフロアにも置かれていない便（ドックマスターのドアがバースに当てはまらない便）。押すと表に出す／隠す">ドック外</button>
     <span class="zoom-ctl mx o-zoom" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
@@ -1959,7 +1962,8 @@ document.addEventListener("click", e => { const w = document.querySelector(".o-m
 function toggleMMenu() { const on = document.body.classList.toggle("mopen"); const b = document.getElementById("mMenuBtn"); if (b) { b.setAttribute("aria-expanded", on); b.textContent = on ? "閉じる" : "メニュー"; } }
 if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remove("mopen"); if (S.appts.length || S.date) render(); }; MQ_NARROW.addEventListener ? MQ_NARROW.addEventListener("change", f) : MQ_NARROW.addListener(f); }
 // 表示は「ドックマスター」と「配置」の2つ（「全体」は配置に統合。前に全体を選んでいた人は配置にする）
-const isHaichi = () => CFG.dmView === "haichi" || CFG.dmView === "all";
+// PCの「配置」表示は廃止（集計のフロア別の配置に置き換え）。スマホの現場ビューが埋め込む閲覧専用だけ残す
+const isHaichi = () => VIEW && (CFG.dmView === "haichi" || CFG.dmView === "all");
 const isAll = () => isHaichi();
 const isSum = () => CFG.dmView === "sum";   // 集計（便の一覧の表）
 function setDmView(v) { CFG.dmView = v === "sum" ? "sum" : ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
