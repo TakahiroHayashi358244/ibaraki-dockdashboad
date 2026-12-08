@@ -34,6 +34,7 @@ HFO1（茨城）の入荷ドックまわりの業務用 Web 画面集。GitHub P
   - 当日分はルート直下：`roster` / `custom` / `layout` / `floorMove` / `dayMeta`
   - 翌日分は `next/` の下：`next/roster` など、`next/meta`
   - 共通：`master`（工程マスタ）、`targetUPH`
+  - 例外：着車プランの集計（右の「フロア別の配置」）で名前をほかのフロアへ動かしたときだけ、`floorMove/<人のキー>`（翌日分は `next/floorMove`）と、配置ダッシュボードの操作の記録 `opLog`（`next/opLog`）に書く（工程の `layout` は変えない。あちらの「1つ戻す」で戻せる）。テスト版は画面の中だけで書かない
 - このリポジトリのデータは `dock/` の下：
   - `dock/master`：ドックで表示中の予約
   - `dock/nextMaster`：翌日分の予約CSV
