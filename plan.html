@@ -839,8 +839,13 @@ html.ixv #dmModeL,html.ixv #dmMode,html.ixv #unTgl{display:none!important;}   /*
 html.view #dmSrcL,html.view #dmSrc,html.embed #dmSrcL,html.embed #dmSrc{display:none!important;}
 /* ===== IDX表示（ドックマスターと同じ並び） ===== */
 .ix{position:relative;font-family:inherit;color:#1f2a33;background:#fff;}
-.ix .ixh{position:sticky;top:0;z-index:5;background:#eef1f4;border-bottom:2px solid #c9d2da;}
-.ix .ixl{position:sticky;left:0;z-index:4;background:#fff;}
+.ix .ixh{background:#eef1f4;border-bottom:2px solid #c9d2da;}
+.ix .ixl{background:#fff;}
+/* 列・行の固定：スクロールした分だけずらして、見出し（上）と時刻・P/C/U・ドア（左）を画面に残す（--sx・--sy は JS が入れる） */
+.ix .fxt{transform:translateY(var(--sy,0px));z-index:6;background:#eef1f4;}
+.ix .fxl{transform:translateX(var(--sx,0px));z-index:5;background:#fff;}
+.ix .fxlt{transform:translate(var(--sx,0px),var(--sy,0px));z-index:7;}
+.ix .ixh.fxt{z-index:5;}
 .ix .ixcell{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;}
 .ix .ixdoor{font-weight:800;font-size:13px;color:#1f2a33;}
 .ix .ixdoor small{display:block;font-weight:600;font-size:9.5px;color:#8796a5;}
@@ -1905,7 +1910,7 @@ function render() {
       const zv = document.getElementById("zoomVal");
       if (zv) { zv.textContent = CFG.fit !== false ? "幅合わせ" : Math.round(z * 100) + "%"; zv.title = CFG.fit !== false ? "画面の幅に合わせて表示中（−／＋・ピンチで拡大）" : "クリックで画面の幅に合わせる"; }
     }
-    wrap.scrollTop = sc0; wrap.scrollLeft = sl0; return;
+    wrap.scrollTop = sc0; wrap.scrollLeft = sl0; ixFix(); return;
   }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
@@ -1964,6 +1969,13 @@ function render() {
    取り込んだ予約を、今のドア（IDXから返ってきたドア。無ければ取込時の Dock）の列に置く。見るだけ（動かすのはフロア表示で）。
    グリッド＝時刻が縦・ドアが横（左に1時間ごとの P・C・U）／タイムライン＝ドアが縦・時刻が横（見出しに1時間ごとの P・C・U）。
    並べるのは予約のあるドアだけ（番号の小さい順。「空のドアも表示」で予約の無いドアも）。ドアの無い便は「未設定」の列。キャンセルの便は出さない（IDX と同じ） */
+// 列・行の固定：表の拡大率で割って、スクロールした分だけ見出し・左の列をずらす
+function ixFix() {
+  const w = document.getElementById("gridWrap"), r = w && w.querySelector(".ix"); if (!r) return;
+  const z = parseFloat(r.style.zoom) || 1;
+  r.style.setProperty("--sx", (w.scrollLeft / z) + "px"); r.style.setProperty("--sy", (w.scrollTop / z) + "px");
+}
+document.getElementById("gridWrap").addEventListener("scroll", ixFix, { passive: true });
 function idxHTML(availW) {
   const base = dateBase(), L = S.appts.filter(a => a.dt);
   if (!L.length) return `<div class="empty">${dateLabel(S.date)} の予約がありません</div>`;
@@ -1994,15 +2006,14 @@ function idxHTML(availW) {
     const W = left + CW * doors.length, H = HD + NH * 4 * ROW;
     out.push(`<div class="ix" style="width:${W}px;height:${H}px">`);
     // 見出し
-    out.push(`<div class="ixh" style="position:absolute;left:0;top:0;width:${W}px;height:${HD}px">`);
-    out.push(`<div class="ixcell ixl" style="left:0;top:0;width:${TW}px;height:${HD}px;font-weight:800;font-size:12px;background:#eef1f4">Dock<br>Door</div>`);
-    ["P", "C", "U"].forEach((k, i) => out.push(`<div class="ixcell" style="left:${TW + SW * i}px;top:0;width:${SW}px;height:${HD}px;flex-direction:column;border-left:1px solid #d8dee4"><span style="font-size:11px;color:#55606b;font-weight:800">${k}</span><span class="ixtot">${fm(tot[k.toLowerCase()])}</span></div>`));
-    doors.forEach((d, i) => out.push(`<div class="ixcell ixdoor" style="left:${left + CW * i}px;top:0;width:${CW}px;height:${HD}px;flex-direction:column;border-left:1px solid #d8dee4">${esc(d)}<small>${L.filter(a => doorOf(a) === d).length}台</small></div>`));
-    out.push(`</div>`);
+    out.push(`<div class="ixh fxt" style="position:absolute;left:0;top:0;width:${W}px;height:${HD}px"></div>`);   // 見出しの帯（上に固定）
+    out.push(`<div class="ixcell ixl fxlt" style="left:0;top:0;width:${TW}px;height:${HD}px;font-weight:800;font-size:12px;background:#eef1f4">Dock<br>Door</div>`);
+    ["P", "C", "U"].forEach((k, i) => out.push(`<div class="ixcell fxlt" style="background:#eef1f4;left:${TW + SW * i}px;top:0;width:${SW}px;height:${HD}px;flex-direction:column;border-left:1px solid #d8dee4"><span style="font-size:11px;color:#55606b;font-weight:800">${k}</span><span class="ixtot">${fm(tot[k.toLowerCase()])}</span></div>`));
+    doors.forEach((d, i) => out.push(`<div class="ixcell ixdoor fxt" style="left:${left + CW * i}px;top:0;width:${CW}px;height:${HD}px;flex-direction:column;border-left:1px solid #d8dee4">${esc(d)}<small>${L.filter(a => doorOf(a) === d).length}台</small></div>`));
     // 時刻と P・C・U
     for (let h = 0; h < NH; h++) {
-      for (let q = 0; q < 4; q++) { const y = HD + (h * 4 + q) * ROW; out.push(`<div class="ixslot ixt${q ? "" : " hr"}${q === 3 ? " hr" : ""}" style="left:0;top:${y}px;width:${TW}px;height:${ROW}px;color:${q ? "#55606b" : "#1f2a33"}">${mm((h0 + h) * 60 + q * 15)}</div>`); }
-      ["p", "c", "u"].forEach((k, i) => out.push(`<div class="ixcell ixs" style="left:${TW + SW * i}px;top:${HD + h * 4 * ROW}px;width:${SW}px;height:${4 * ROW}px">${fm(hs[h][k])}</div>`));
+      for (let q = 0; q < 4; q++) { const y = HD + (h * 4 + q) * ROW; out.push(`<div class="ixslot fxl ixt${q ? "" : " hr"}${q === 3 ? " hr" : ""}" style="left:0;top:${y}px;width:${TW}px;height:${ROW}px;color:${q ? "#55606b" : "#1f2a33"}">${mm((h0 + h) * 60 + q * 15)}</div>`); }
+      ["p", "c", "u"].forEach((k, i) => out.push(`<div class="ixcell ixs fxl" style="left:${TW + SW * i}px;top:${HD + h * 4 * ROW}px;width:${SW}px;height:${4 * ROW}px">${fm(hs[h][k])}</div>`));
     }
     // ドアの枠（15分ごとの薄いドア番号）
     doors.forEach((d, i) => { for (let r = 0; r < NH * 4; r++) out.push(`<div class="ixslot${r % 4 === 3 ? " hr" : ""}" style="left:${left + CW * i}px;top:${HD + r * ROW}px;width:${CW}px;height:${ROW}px">${esc(d)}</div>`); });
@@ -2021,17 +2032,16 @@ function idxHTML(availW) {
   const rowsY = []; let y = HD; doors.forEach(d => { rowsY.push(y); y += LH * lanes[d]; });
   const W = DW + QW * NH * 4, H = y;
   out.push(`<div class="ix" style="width:${W}px;height:${H}px">`);
-  out.push(`<div class="ixh" style="position:absolute;left:0;top:0;width:${W}px;height:${HD}px">`);
-  out.push(`<div class="ixcell ixl" style="left:0;top:0;width:${DW}px;height:${HD}px;font-weight:800;font-size:13px;background:#eef1f4">Dock Door</div>`);
+  out.push(`<div class="ixh fxt" style="position:absolute;left:0;top:0;width:${W}px;height:${HD}px"></div>`);
+  out.push(`<div class="ixcell ixl fxlt" style="left:0;top:0;width:${DW}px;height:${HD}px;font-weight:800;font-size:13px;background:#eef1f4">Dock Door</div>`);
   for (let h = 0; h < NH; h++) {
     const x = DW + h * 4 * QW;
-    out.push(`<div class="ixcell" style="left:${x}px;top:0;width:${4 * QW}px;height:${HD1}px;font-weight:800;font-size:13px;border-left:1px solid #d8dee4">${hh(h0 + h)}</div>`);
-    out.push(`<div class="ixcell" style="left:${x}px;top:${HD1}px;width:${4 * QW}px;height:${HD2}px;font-size:11px;font-weight:700;gap:6px;border-left:1px solid #d8dee4;white-space:nowrap;overflow:hidden">P:${fm(hs[h].p)} C:${fm(hs[h].c)} U:${fm(hs[h].u)}</div>`);
+    out.push(`<div class="ixcell fxt" style="left:${x}px;top:0;width:${4 * QW}px;height:${HD1}px;font-weight:800;font-size:13px;border-left:1px solid #d8dee4">${hh(h0 + h)}</div>`);
+    out.push(`<div class="ixcell fxt" style="left:${x}px;top:${HD1}px;width:${4 * QW}px;height:${HD2}px;font-size:11px;font-weight:700;gap:6px;border-left:1px solid #d8dee4;white-space:nowrap;overflow:hidden">P:${fm(hs[h].p)} C:${fm(hs[h].c)} U:${fm(hs[h].u)}</div>`);
   }
-  out.push(`</div>`);
   doors.forEach((d, i) => {
     const ry = rowsY[i], rh = LH * lanes[d];
-    out.push(`<div class="ixcell ixl ixdoor" style="left:0;top:${ry}px;width:${DW}px;height:${rh}px;flex-direction:column;border-bottom:1px solid #d8dee4;border-right:1px solid #d8dee4"><small>ONSITE DOCK</small>${esc(d)}</div>`);
+    out.push(`<div class="ixcell ixl ixdoor fxl" style="left:0;top:${ry}px;width:${DW}px;height:${rh}px;flex-direction:column;border-bottom:1px solid #d8dee4;border-right:1px solid #d8dee4"><small>ONSITE DOCK</small>${esc(d)}</div>`);
     for (let q = 0; q < NH * 4; q++) out.push(`<div class="ixslot${q % 4 === 3 ? " hrv" : ""}" style="left:${DW + q * QW}px;top:${ry}px;width:${QW}px;height:${rh}px;border-bottom-color:#d8dee4"></div>`);
   });
   L.forEach(a => {
@@ -2936,6 +2946,7 @@ function zoomAt(nz, cx, cy) {
   root.style.zoom = CFG.zoom;
   wrap.scrollLeft = px * CFG.zoom / oz - (cx - r.left);
   wrap.scrollTop = py * CFG.zoom / oz - (cy - r.top);
+  if (root.classList.contains("ix")) ixFix();
   const zv = document.getElementById("zoomVal"); zv.textContent = Math.round(CFG.zoom * 100) + "%"; zv.title = "クリックで画面の幅に合わせる";
   clearTimeout(pzSaveT); pzSaveT = setTimeout(saveCfg, 400);
 }
