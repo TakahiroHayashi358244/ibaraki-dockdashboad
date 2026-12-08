@@ -1116,13 +1116,19 @@ let planSub = "dm", planFrDate = "";
 // 着車プランの向き：false＝グリッド（時刻が縦）／true＝タイムライン（時刻が横・バースが縦）。ドックマスター・配置の両方
 let planTl = false;
 function setPlanTl(v) { planTl = !!v; try { localStorage.setItem("mPlanTl", planTl ? "1" : "0"); } catch (e) { /* 無視 */ } const f = document.querySelector("#v-plan > iframe"); if (f && f.contentWindow) f.contentWindow.postMessage({ planTl }, "*"); render(); }
+// 表示：idx＝ドックマスター（IDX）と同じ並び／floor＝フロア×バース（PC版と同じ切替）。空ドア＝IDX表示で予約の無いドアも出す。この端末で覚える
+let planSrc = "floor", planIe = false;
+try { planSrc = localStorage.getItem("mPlanSrc") === "idx" ? "idx" : "floor"; planIe = localStorage.getItem("mPlanIe") === "1"; } catch (e) { /* 無視 */ }
+function planPost(m) { const f = document.querySelector("#v-plan > iframe"); if (f && f.contentWindow) f.contentWindow.postMessage(m, "*"); }
+function setPlanSrc(v) { planSrc = v === "idx" ? "idx" : "floor"; try { localStorage.setItem("mPlanSrc", planSrc); } catch (e) { /* 無視 */ } planPost({ planSrc }); render(); }
+function setPlanIe(v) { planIe = !!v; try { localStorage.setItem("mPlanIe", planIe ? "1" : "0"); } catch (e) { /* 無視 */ } planPost({ planIe }); render(); }
 function setPlanSub(v) { planSub = v; try { localStorage.setItem("mPlanSub", v); } catch (e) { /* 無視 */ } planFrame(); render(); }
 function planFrame() {
   const box = document.getElementById("v-plan"), fr = view === "plan" && planSub !== "sum";
   box.classList.toggle("fr", fr);
   if (!fr) return;
   let f = box.querySelector("iframe");
-  if (!f) { f = document.createElement("iframe"); f.title = "着車プラン"; f.src = "plan.html?view=1&embed=1&v=" + planSub + "&tl=" + (planTl ? 1 : 0); box.appendChild(f); }
+  if (!f) { f = document.createElement("iframe"); f.title = "着車プラン"; f.src = "plan.html?view=1&embed=1&v=" + planSub + "&tl=" + (planTl ? 1 : 0) + "&src=" + planSrc + "&ie=" + (planIe ? 1 : 0); box.appendChild(f); }
   else if (f.contentWindow) f.contentWindow.postMessage({ planView: planSub }, "*");
 }
 window.addEventListener("message", e => { const d = e.data || {}; if (d.planDate == null) return; planFrDate = d.planDate; if (view === "plan" && planSub !== "sum") render(); });
@@ -1135,7 +1141,9 @@ function renderPlan() {
   if (planSub !== "sum") {
     // 向きの切替は1つのボタン（押すたびにタイムライン⇄グリッド）。2つ並べるとスマホの幅からはみ出すため
     const ori = planSub !== "sum" ? `<span class="sw-sep"></span><button class="${planTl ? "on" : ""}" onclick="setPlanTl(!planTl)" title="押すたびに、タイムライン（時刻が横）とグリッド（時刻が縦）を切り替える">⇆ タイムライン</button>` : "";
-    document.getElementById("sw").innerHTML = subSw + ori;
+    const src = `<span class="sw-sep"></span><button class="${planSrc === "idx" ? "on" : ""}" onclick="setPlanSrc('idx')" title="ドックマスター（IDX）と同じ並び（今のドアの列）">IDX</button><button class="${planSrc !== "idx" ? "on" : ""}" onclick="setPlanSrc('floor')" title="フロア×バースの計画">フロア</button>`
+      + (planSrc === "idx" ? `<button class="${planIe ? "on" : ""}" onclick="setPlanIe(!planIe)" title="予約の無いドアも出す（ドックマスターの Show empty dock doors）">空ドア</button>` : "");
+    document.getElementById("sw").innerHTML = subSw + src + ori;
     document.getElementById("sub").textContent = planFrDate ? planFrDate.slice(5).replace("-", "/") + " の計画" : "着車プラン";
     return;
   }
