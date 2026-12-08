@@ -674,12 +674,19 @@ html.view .test-bar:not(:has(#tbUpd:not([hidden]))){display:none;}
 html.view .test-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .vsum{padding:7px 8px 14px;margin:0 auto;}
 html.view .vsum{max-width:720px;}
-html:not(.view) .vsum .vs-kpis{grid-template-columns:repeat(6,minmax(0,150px));}
-html:not(.view) .vsum .vs-kpi b{font-size:19px;}
+/* 集計の数値は横1列・1段（ラベルと数値を横に並べる）にして、下の一覧の場所を広く取る */
+.sh-bar .vs-kpis{display:flex;flex-wrap:wrap;gap:5px;margin:0;}
+.sh-bar .vs-kpi{display:flex;align-items:baseline;gap:6px;padding:3px 10px;border-radius:7px;}
+.sh-bar .vs-kpi span{display:inline;font-size:11px;}
+.sh-bar .vs-kpi b{font-size:15px;line-height:1.25;}
+.sh-bar .sh-dt{white-space:nowrap;}
+html.view .sh-bar{flex-wrap:wrap;}
+html.view .sh-bar .vs-kpis{width:100%;}
+html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 #unTgl{font-size:12px;padding:4px 10px;color:#6b5a00;border-color:#e6d27a;background:#fffbe6;} #unTgl.on{background:#f5e08a;color:#3d3300;}
 .sh-bar{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:12px;color:var(--sub);}
 .sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
-.xsh{overflow:auto;max-height:calc(100vh - 260px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
+.xsh{overflow:auto;max-height:calc(100vh - 200px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
 .xsh table{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .xsh th,.xsh td{border-right:1px solid #dde3e8;border-bottom:1px solid #dde3e8;padding:3px 8px;height:22px;}
 .xsh thead th{position:sticky;top:0;z-index:2;background:#eef1f4;color:#33414e;font-weight:700;text-align:center;cursor:pointer;user-select:none;}
@@ -2405,8 +2412,7 @@ function viewSumHTML(R) {
   const foot = `<tr><td class="xrn"></td>${SH_COLS.map(c => c.k === "id" ? `<td class="xid">合計 ${L.length}便</td>`
     : c.k === "p" ? `<td class="xn">${fmt(sum("pallets"))}</td>` : c.k === "cc" ? `<td class="xn">${fmt(sum("cartons"))}</td>` : c.k === "u" ? `<td class="xn">${fmt(sum("units"))}</td>` : "<td></td>").join("")}</tr>`;
   return `<div class="vsum">
-    <div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div>
-    <div class="sh-bar"><span>${esc(dateLabel(S.date))}　${L.length}便${un ? "（未割当 " + un + "）" : ""}</span><button type="button" onclick="shCsv()">CSVで保存</button></div>
+    <div class="sh-bar"><div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div><span class="sh-dt">${esc(dateLabel(S.date))}　${L.length}便${un ? "（未割当 " + un + "）" : ""}</span><button type="button" onclick="shCsv()">CSVで保存</button></div>
     ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">この日の予約はありません</div>`}
     <div class="vs-ft">${VIEW ? "閲覧専用です。変更はPCの着車プランから行ってください。" : ""}見出しを押すと並べ替えます。便番号を押すと詳細を出します。</div></div>`;
 }
