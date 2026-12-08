@@ -707,6 +707,9 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 .sh-sbox .vs-fl .nm{font-size:1.25em;} .sh-sbox .vs-fl .n{font-size:1.17em;} .sh-sbox .vs-fl .n small{font-size:.8em;}
 .sh-sbox .vs-fl .u{font-size:1em;} .sh-sbox .vs-fl .r2{font-size:.92em;gap:.7em;} .sh-sbox .vs-fl .r2 b{font-size:1.1em;}
 .sh-sbox .vs-bar{height:.42em;margin-top:.3em;}
+.sh-sbox .vs-fl .r1x{gap:.7em;white-space:nowrap;overflow:hidden;}   /* 1行目に値をまとめる */
+.sh-sbox .vs-fl .r1x .kv{font-size:.92em;color:var(--sub);font-variant-numeric:tabular-nums;} .sh-sbox .vs-fl .r1x .kv b{color:var(--ink);font-size:1.1em;}
+.sh-sbox .vs-fl .r1x .u{flex:none;}
 .sh-sbox .sps{grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:.2em .35em;margin-top:.4em;}
 .sh-sbox .sp{font-size:.96em;line-height:1.55;gap:.25em;padding:0 .35em 0 .15em;}
 .sh-sbox .sps .sp .nm{font-size:1em;}
@@ -2481,7 +2484,8 @@ function fitShSide() {
 }
 // 配置の枠：スクロールなしで枠いっぱいに収まる文字の大きさを探す（大きすぎず小さすぎず 0.6〜2倍）
 function fitShBox(bx) {
-  const ok = z => { bx.style.setProperty("--sz", z); return bx.scrollHeight <= bx.clientHeight + 1; };
+  const rows = bx.querySelectorAll(".r1x");   // 1行目（値）がはみ出さない大きさまで
+  const ok = z => { bx.style.setProperty("--sz", z); return bx.scrollHeight <= bx.clientHeight + 1 && [...rows].every(r => r.scrollWidth <= r.clientWidth + 1); };
   bx.style.overflow = "hidden";
   let lo = 0.6, hi = 2;
   if (!ok(lo)) { bx.style.overflow = "auto"; return; }   // いちばん小さくしても入らないときはスクロール
@@ -2522,9 +2526,8 @@ function viewSumHTML(R) {
     const ps = (R.spans || []).filter(p => p.floor === f.name).sort((a, b) => ("RS".indexOf(spCat(a)) + 3) % 3 - ("RS".indexOf(spCat(b)) + 3) % 3 || a.s - b.s || String(a.name).localeCompare(String(b.name), "ja"));
     const hh = v => { const h = Math.floor(v % 24), m = Math.round((v % 1) * 60); return h + (m ? ":" + String(m).padStart(2, "0") : ""); };
     const pc = ps.map(p => { const cat = spCat(p); return `<span class="sp${VIEW ? "" : " dg"}"${VIEW ? "" : ` draggable="true" data-pk="${esc(p.k)}"`} title="${esc(`${p.name}\n${p.sub}　${hh(p.s)}〜${hh(p.e)}　LH ${fmt1(p.lh)}${p.uph ? `　UPH ${fmt(p.uph)}` : ""}${VIEW ? "" : "\nほかのフロアへ動かすと配置ダッシュボードの配置も変わります"}`)}"><i class="c-${cat}">${cat}</i><span class="nm">${esc(p.name)}</span><span class="tm">${hh(p.s)}-${hh(p.e)}</span></span>`; }).join("");
-    return `<div class="vs-fl${shFl === f.name ? " on" : ""}" data-fl="${esc(f.name)}" style="border-left-color:${col}" onclick="setShFl('${esc(f.name)}')" title="押すとこのフロアの便だけ一覧に出します"><div class="r1"><span class="nm" style="color:${col}">${esc(f.name)}</span><span class="n">${fmt(t.n)}<small>台</small></span><span class="u">${fmt(t.u)}U</span></div>
-      <div class="r2"><span>HC <b>${fmt(t.hc)}</b></span><span>LH <b>${fmt1(t.lh)}</b></span><span>UPH <b>${fmt(t.lh > 0 ? t.cap / t.lh : 0)}</b></span></div>
-      <div class="r2"><span>処理可能 <b>${fmt(t.cap)}</b></span><span style="color:${d < 0 ? "var(--alert,#d32f2f)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span></div>
+    return `<div class="vs-fl${shFl === f.name ? " on" : ""}" data-fl="${esc(f.name)}" style="border-left-color:${col}" onclick="setShFl('${esc(f.name)}')" title="押すとこのフロアの便だけ一覧に出します"><div class="r1 r1x"><span class="nm" style="color:${col}">${esc(f.name)}</span><span class="n">${fmt(t.n)}<small>台</small></span>
+      <span class="kv">HC <b>${fmt(t.hc)}</b></span><span class="kv">LH <b>${fmt1(t.lh)}</b></span><span class="kv">UPH <b>${fmt(t.lh > 0 ? t.cap / t.lh : 0)}</b></span><span class="kv">処理可能 <b>${fmt(t.cap)}</b></span><span class="kv" style="color:${d < 0 ? "var(--alert,#d32f2f)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span><span class="u">${fmt(t.u)}U</span></div>
       <div class="vs-bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div>
       <div class="sps">${pc || `<span class="sp-e">配置なし</span>`}</div></div>`;
   }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
