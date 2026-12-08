@@ -1207,7 +1207,7 @@ if (EMBED) {
   // 表示（IDX／フロア）と空のドア（m.html の切替）
   const src0 = (location.search.match(/[?&]src=(idx|floor)/) || [])[1], ie0 = (location.search.match(/[?&]ie=([01])/) || [])[1];
   try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); if (src0) c.dmSrc = src0; if (ie0) c.ixEmpty = ie0 === "1"; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ }
-  window.addEventListener("message", e => { const d = e.data || {}; if (d.planView === "dm" || d.planView === "haichi") setDmView(d.planView); if (typeof d.planTl === "boolean" && d.planTl !== !!CFG.tl) setTl(d.planTl);
+  window.addEventListener("message", e => { const d = e.data || {}; if ((d.planView === "dm" || d.planView === "haichi") && d.planView !== CFG.dmView) setDmView(d.planView); if (typeof d.planTl === "boolean" && d.planTl !== !!CFG.tl) setTl(d.planTl);
     if (d.planSrc === "idx" || d.planSrc === "floor") { CFG.dmSrc = d.planSrc; render(); }
     if (typeof d.planIe === "boolean") { CFG.ixEmpty = d.planIe; render(); }
     if (d.planRepaint) { const h = document.documentElement; h.style.opacity = "0.999"; requestAnimationFrame(() => requestAnimationFrame(() => { h.style.opacity = ""; })); render(); } });
@@ -4404,7 +4404,14 @@ function setupDB() {
   });
   // ドックの予約：「ドック表示中」のとき、または IDX からの追加・時刻の変更を重ねるとき（どの予約を見ていても）に作り直す
   // ドックダッシュボードの状態（当日の便の着車・完了）
-  listen(dock.child("placement"), "dock/placement", s => { S.place = s.val() || {}; if (S.date && S.date === planToday() && S.appts.length) render(); });
+  // メモなどの書き込みでは描き直さない：当日の便の状態（着車・完了・来ない）が変わったときだけ
+  let placeSig = "";
+  listen(dock.child("placement"), "dock/placement", s => {
+    S.place = s.val() || {};
+    const sig = Object.keys(S.place).sort().map(k => { const p = S.place[k] || {}; return k + ":" + (p.noshow ? "n" : p.status || "") + (p.arriveAt || "") + "/" + (p.doneAt || ""); }).join(",");
+    if (sig === placeSig) return; placeSig = sig;
+    if (S.date && S.date === planToday() && S.appts.length) render();
+  });
   listen(dock.child("master"), "dock/master", s => { S.masters.current = normalizeMaster(s.val()); gotCur = true; if (S.date && (S.src === "current" || S.idxAdded)) rebuildAppts(false); else first(); });
   listen(dock.child("idxAdded"), "dock/idxAdded", s => { const v = s.val() || null; if (JSON.stringify(v) === JSON.stringify(S.idxAdded || null)) return; S.idxAdded = v; if (S.date) rebuildAppts(false); });
   listen(dock.child("doorState"), "dock/doorState", s => { S.doorNow = s.val() || {}; doorLoaded = true; setTimeout(archiveOld, 3000); if (document.getElementById("dpModal").classList.contains("show") && !dpList.some(x => x.key)) { dpList = doorDiff().map(x => ({ ...x, key: null, sel: false })); renderDoorTab(); } });

@@ -1136,7 +1136,8 @@ function planFrame() {
   if (!fr) return;
   let f = box.querySelector("iframe");
   if (!f) { f = document.createElement("iframe"); f.title = "着車プラン"; f.src = "plan.html?view=1&embed=1&v=" + planSub + "&tl=" + (planTl ? 1 : 0) + "&src=" + planSrc + "&ie=" + (planIe ? 1 : 0); box.appendChild(f); }
-  else if (f.contentWindow) f.contentWindow.postMessage({ planView: planSub }, "*");
+  else if (f.contentWindow && f.dataset.pv !== planSub) f.contentWindow.postMessage({ planView: planSub }, "*");   // 切り替えたときだけ送る（30秒ごとの描き直しで埋め込みを描き直させない）
+  f.dataset.pv = planSub;
 }
 window.addEventListener("message", e => { const d = e.data || {}; if (d.planDate == null) return; planFrDate = d.planDate; if (view === "plan" && planSub !== "sum") render(); });
 function renderPlan() {
