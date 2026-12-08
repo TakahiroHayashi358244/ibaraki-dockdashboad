@@ -690,6 +690,7 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 .sh-bar .sh-br{flex:3.5 1 0;min-width:0;display:flex;align-items:center;gap:8px;}
 html:not(.view) .sh-bar{gap:14px;}
 .sh-bar .sh-all{margin:0;}
+.sh-bar .sh-kf{align-self:center;font-weight:800;font-size:13px;color:#fff;background:var(--fc);border-radius:6px;padding:3px 10px;}
 .sh-bar button.sh-csv{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
 .sh-main{display:flex;gap:14px;align-items:flex-start;}
 .sh-list{min-width:0;flex:6.5 1 0;}   /* 一覧：右の配置＝6.5：3.5。狭い画面では一覧の幅を詰め、表は枠の中で横にスクロール */
@@ -2523,7 +2524,15 @@ function viewSumHTML(R) {
   const ALL = shRows(), un = ALL.filter(a => !cellOf(a).f).length;
   if (shFl && shFl !== "-" && !S.floors.some(f => f.name === shFl)) shFl = "";
   const L = ALL.filter(shPass);
+  // 上の数値：右で選んだフロアの分（「全て」は全フロア＋未割当の便）。未割当を選んだときは人員の値は出さない
   const kpi = (l, v, al) => `<div class="vs-kpi${al ? " alert" : ""}"><span>${l}</span><b>${v}</b></div>`;
+  const uOf = list => list.reduce((t, a) => t + (a.units || 0), 0);
+  const k = shFl === "-" ? { n: L.length, u: uOf(L), hc: null, lh: null, cap: null }
+    : shFl ? (t => ({ n: L.length, u: t.u, hc: t.hc || 0, lh: t.lh, cap: t.cap }))(R.F[shFl].tot)
+    : { n: ALL.length, u: tot.u + uOf(ALL.filter(a => !cellOf(a).f)), hc: tot.hc, lh: tot.lh, cap: tot.cap };
+  const dash = v => v == null ? "—" : v;
+  const kpiH = (shFl ? `<span class="sh-kf" style="--fc:${shFl === "-" ? "#b45309" : floorColor(S.floors.findIndex(f => f.name === shFl))}">${esc(shFl === "-" ? "未割当" : shFl)}</span>` : "")
+    + kpi("予約", fmt(k.n)) + kpi("Units", fmt(k.u)) + kpi("IN HC", dash(k.hc == null ? null : fmt(k.hc))) + kpi("IN LH", dash(k.lh == null ? null : fmt1(k.lh))) + kpi("処理可能", dash(k.cap == null ? null : fmt(k.cap)));
   const fi = {}; S.floors.forEach((f, i) => fi[f.name] = i);
   const head = `<tr><th class="xrn"></th>${SH_COLS.map(c => `<th class="${c.c === "xid" ? "xid " : ""}${shSort.k === c.k ? "on" : ""}" onclick="setShSort('${c.k}')">${esc(c.h)}${shSort.k === c.k ? (shSort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
   const body = L.map((a, i) => `<tr><td class="xrn">${i + 1}</td>${SH_COLS.map(c => {
@@ -2554,7 +2563,7 @@ function viewSumHTML(R) {
       <div class="sps">${pc || `<span class="sp-e">配置なし</span>`}</div></div>`;
   }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
   return `<div class="vsum">
-    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span></div><div class="sh-br">${S.floors.length ? `<button type="button" class="sh-all${shFl ? "" : " on"}" onclick="setShFl('')" title="右のフロアの枠を押すとそのフロアの便だけ一覧に出します。ここで全ての便に戻します">全て <small>${ALL.length}</small></button>` : ""}<button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
+    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpiH}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span></div><div class="sh-br">${S.floors.length ? `<button type="button" class="sh-all${shFl ? "" : " on"}" onclick="setShFl('')" title="右のフロアの枠を押すとそのフロアの便だけ一覧に出します。ここで全ての便に戻します">全て <small>${ALL.length}</small></button>` : ""}<button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
     <div class="sh-main"><div class="sh-list">
     ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">${ALL.length ? "このフロアの便はありません" : "この日の予約はありません"}</div>`}</div>
     ${S.floors.length ? `<div class="sh-side"><div class="sh-sbox">${side}</div></div>` : ""}</div>
