@@ -65,6 +65,11 @@ body[data-v="ind"] header{background:#334155;}
 .sw{display:flex;gap:5px;margin-top:6px;}
 .sw button{flex:none;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:7px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
 .sw button.on{background:#fff;color:#2e7d5b;}
+/* 着車プラン：当日（作業中の日）はオレンジ・翌日（計画）は青緑で見分ける（PC版と同じ色） */
+.sw button.dd-today{box-shadow:inset 0 -3px 0 #f59e0b;} .sw button.on.dd-today{background:#f59e0b;color:#fff;}
+.sw button.dd-next{box-shadow:inset 0 -3px 0 #1f6f8b;} .sw button.on.dd-next{background:#1f6f8b;color:#fff;}
+.ddtag{display:inline-block;font-size:11px;font-weight:800;border-radius:5px;padding:1px 6px;margin-right:4px;color:#fff;}
+.ddtag.today{background:#f59e0b;} .ddtag.next{background:#1f6f8b;} .ddtag.past{background:#9aa5b1;}
 .sw{overflow-x:auto;scrollbar-width:none;} .sw::-webkit-scrollbar{display:none;} .sw[hidden]{display:none;} .sw-sep{flex:none;width:1px;background:rgba(255,255,255,.35);margin:3px 2px;}
 .view{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;}
 .view[hidden]{display:none;}
@@ -1080,6 +1085,8 @@ function buildPlan() {
   planAssign = pl.assign || {}; planUph = pl.uph || null; planUphF = pl.uphF || {};
 }
 function setPlanDate(d) { planSel = d; buildPlan(); render(); }
+function planDayKind(d) { const t = planToday(); return !d ? "" : d === t ? "today" : d < t ? "past" : "next"; }
+function planDayTag(d) { const k = planDayKind(d); return k ? `<span class="ddtag ${k}">${k === "today" ? "当日" : k === "next" ? "翌日" : "過去"}</span>` : ""; }
 function planDateLabel(d) {
   const t = planToday(), x = new Date(d + "T00:00:00"), tm = new Date(t + "T00:00:00"); tm.setDate(tm.getDate() + 1);
   const w = "日月火水木金土"[x.getDay()];
@@ -1144,16 +1151,16 @@ function renderPlan() {
     const src = `<span class="sw-sep"></span><button class="${planSrc === "idx" ? "on" : ""}" onclick="setPlanSrc('idx')" title="ドックマスター（IDX）と同じ並び（今のドアの列）">IDX</button><button class="${planSrc !== "idx" ? "on" : ""}" onclick="setPlanSrc('floor')" title="フロア×バースの計画">フロア</button>`
       + (planSrc === "idx" ? `<button class="${planIe ? "on" : ""}" onclick="setPlanIe(!planIe)" title="予約の無いドアも出す（ドックマスターの Show empty dock doors）">空ドア</button>` : "");
     document.getElementById("sw").innerHTML = subSw + src + ori;
-    document.getElementById("sub").textContent = planFrDate ? planFrDate.slice(5).replace("-", "/") + " の計画" : "着車プラン";
+    document.getElementById("sub").innerHTML = planFrDate ? planDayTag(planFrDate) + esc(planFrDate.slice(5).replace("-", "/")) + " の計画" : "着車プラン";
     return;
   }
   document.getElementById("sw").innerHTML = subSw + `<span class="sw-sep"></span>` + sh.map(x => `<button class="${x === shift ? "on" : ""}" onclick="setShift('${esc(x)}')">${esc(x)}</button>`).join("")
-    + (planOpts.length > 1 ? `<span class="sw-sep"></span>` + planOpts.map(d => `<button class="${d === planDate ? "on" : ""}" onclick="setPlanDate('${esc(d)}')">${esc(planDateLabel(d))}</button>`).join("") : "");
+    + (planOpts.length > 1 ? `<span class="sw-sep"></span>` + planOpts.map(d => `<button class="${d === planDate ? "on" : ""} ${planDayKind(d) ? "dd-" + planDayKind(d) : ""}" onclick="setPlanDate('${esc(d)}')">${esc(planDateLabel(d))}</button>`).join("") : "");
   const F = planCalc();
   const tot = { n: 0, u: 0, hc: 0, lh: 0, cap: 0 };
   D.floors.forEach(f => { const x = F[f.name]; tot.n += x.n; tot.u += x.u; tot.hc += x.hc; tot.lh += x.lh; tot.cap += x.cap; });
   const un = planAppts.filter(a => !(planAssign[a.key] || {}).f).length;
-  if (view === "plan") document.getElementById("sub").textContent = planDate ? planDate.slice(5).replace("-", "/") + " の計画" : "計画なし";
+  if (view === "plan") document.getElementById("sub").innerHTML = planDate ? planDayTag(planDate) + esc(planDate.slice(5).replace("-", "/")) + " の計画" : "計画なし";
 
   document.getElementById("pKpis").innerHTML =
     `<div class="kpi"><span>予約</span><b>${fmtN(planAppts.length)}</b></div>
