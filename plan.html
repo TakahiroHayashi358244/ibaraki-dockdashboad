@@ -1136,6 +1136,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
       <div class="note">チェックした工程の人員だけを時間別HC/LHと処理能力に含めます（このPCに保存）。</div>
       <div class="sec-title">カードの色</div>
       <div class="row-inp"><label><input type="checkbox" id="cardFloorChk" onchange="CFG.cardStyle=this.checked?'floor':'dm';saveCfg();render();"> フロアの色で表示する（オフ＝ドックマスターと同じ色・表示）</label></div>
+      <div class="row-inp"><label><input type="checkbox" id="show9999Chk" onchange="CFG.show9999=this.checked;saveCfg();rebuildAppts(false);"> ドック9999の便も表示する（IDX が入荷の作業用に作る受け皿。オフ＝出さず、台数・負荷にも数えない）</label></div>
       <div class="sec-title">稼働時間（表示する時間帯）</div>
       <div class="row-inp">
         <label>開始 <input type="number" id="axS" min="0" max="29" placeholder="8"> 時</label>
@@ -1675,6 +1676,8 @@ function rebuildAppts(resetDate) {
     Object.keys(IA.ids || {}).forEach(id => { if (!have.has(id) && cur.has(id)) all.push(cur.get(id)); });
   }
   all.forEach(a => { if (IA.ids && IA.ids[a.id]) a.added = true; if (IA.chg && IA.chg[a.id]) a.chg = IA.chg[a.id]; });
+  // ドック9999の便（IDX が入荷の作業用に作る受け皿）は、設定でオンにしたときだけ出す
+  if (!CFG.show9999) for (let i = all.length - 1; i >= 0; i--) if (/(^|\D)9999(\D|$)/.test(String((all[i].raw || {}).Dock || "").trim())) all.splice(i, 1);
   // 計画日：未設定 or CSV差替時は最多の日付
   if (resetDate || !S.date) {
     const cnt = {}; all.forEach(a => { if (a.dt) { const k = ymd(a.dt); cnt[k] = (cnt[k] || 0) + 1; } });
@@ -3476,6 +3479,7 @@ document.getElementById("srcSel").addEventListener("change", e => { S.src = e.ta
 /* ============ 設定 ============ */
 function openSettings() {
   { const c = document.getElementById("cardFloorChk"); if (c) c.checked = dmStyle() === "floor"; }
+  { const c = document.getElementById("show9999Chk"); if (c) c.checked = !!CFG.show9999; }
   document.getElementById("uphDay").value = (S.plan.uph && S.plan.uph.日勤) || "";
   document.getElementById("uphNight").value = (S.plan.uph && S.plan.uph.夜勤) || "";
   document.getElementById("uphDay").placeholder = (S.targetUPH.日勤 && S.targetUPH.日勤.in) || "未設定";
