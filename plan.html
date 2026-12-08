@@ -794,7 +794,8 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
   header .o-src{order:3;margin-left:6px;} header .o-shift{order:4;} header .o-csv{order:5;} header #saveSt{order:6;}
   header .sp{display:none!important;}
   header #hcSrc{order:7;margin-left:6px;} header .hstats{order:8;}   /* 1段目の空いたところに、配置の日付と集計 */
-  header .o-imp{order:9;} header .o-more{order:10;} header #srcInfo{order:6;}
+  header .o-more{order:10;} header #srcInfo{order:6;}
+  header .o-imp{order:41;} header .o-pof{order:40;margin-left:auto;}   /* 2段目の右詰め：詳細取得・IDXから取込 */
   header .pcbr{display:block;order:11;flex-basis:100%;height:0;}
   header #dmView{order:15;} header #dmOri{order:16;} header #dmModeL{order:17;} header #dmMode{order:17;} header .o-zoom{order:18;}   /* 2段目：表示の切り替え（左詰め） */
   header #dmView,header #dmOri,header #dmModeL,header #dmMode,header .o-zoom{flex:none;}
@@ -812,7 +813,7 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
   header .hstats .stat{padding:3px 7px!important;}
   header .hstats .legend{display:grid;grid-template-columns:auto auto;gap:0 8px;font-size:10px;line-height:13px;}   /* 色の見方は2段に畳んで幅を取らない */
   /* 2段目は折り返さない：集計が入りきらないときは集計の部分だけ横にスクロールし、右のボタンは必ず同じ段に置く */
-  header #hcSrc,header .o-imp,header .o-more{flex:none;}
+  header #hcSrc,header .o-imp,header .o-pof,header .o-more{flex:none;}
   header .hstats{flex:1 1 0!important;min-width:0;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;}
   header .hstats::-webkit-scrollbar{display:none;}
   header .hstats > *{flex:none;}
@@ -828,6 +829,8 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
 html:not(.view) header :is(#dmView,#dmOri,#dmMode) button{width:var(--segw,auto);text-align:center;}
 #dmModeL{font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;margin:0 -2px 0 4px;}
 html.view #dmModeL{display:none!important;}
+html.view header .o-pof{display:none!important;}
+header .o-pof.busy{background:#fff6d6;border-color:#e6c25a;color:#7a5a00;}
 @media (max-width:900px),(max-height:500px){
   #dmModeL{display:none!important;}
   html:not(.view) header :is(#dmView,#dmOri,#dmMode) button{width:auto;}
@@ -954,11 +957,11 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="stats hstats" id="stats"></span>
     <button type="button" class="btn mx o-un" id="unTgl" onclick="toggleUn()" hidden title="どのフロアにも置かれていない便（ドックマスターのドアがバースに当てはまらない便）。押すと表に出す／隠す">ドック外</button>
     <span class="zoom-ctl mx o-zoom" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
+    <button class="btn mx o-pof" id="pofBtn" type="button" onclick="poJobStart()">詳細取得</button>
     <button class="btn primary mx o-imp" onclick="idxImport()" title="翌日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込む（割当は残す）。当日分はドックダッシュボードで取り込む。毎日22時にも自動で取り込む">IDXから取込</button>
     <span class="o-more"><button class="btn mmore" type="button" onclick="toggleMore(event)" aria-expanded="false">その他 ▾</button><span class="morepop">
     <button class="btn mx o-pdf" onclick="makePDF()">PDF作成</button>
     <button class="btn mx o-implog" onclick="openImportLog()" title="予約の取込（CSV・IDX）の履歴">取込の履歴</button>
-    <button class="btn mx o-poall" onclick="poTestAll()" title="表示中の全便の商品（FCリサーチ）を、IDXのマスターPCにまとめて確認し直してもらう（「確認できませんでした」の便も含む）">全便の商品を確認し直す</button>
     <button class="btn mx o-auto" onclick="autoAssign()">自動割当</button>
     <button class="btn danger mx o-clr" onclick="clearAssign()">割当解除</button>
     <button class="btn mx o-sum" onclick="toggleSummary()">サマリ</button>
@@ -969,7 +972,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     </span></span>
     <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none">
   </header>
-  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-IDXから取込）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-IDXから取込</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button><button class="btn" onclick="poTestAll()" title="CSVを取り込んだ直後と同じように、全便の商品（FCリサーチ）を確認に出します">全便の商品を確認</button></div>
+  <div class="test-bar"><span class="tb-long">テスト版：ここで動かした計画は本番の着車プラン・ドックダッシュボードには反映されません <small style="opacity:.8">（12/7-IDXから取込）</small></span><span class="tb-view">閲覧専用（本番の計画）</span><span class="tb-short">テスト版 <small style="opacity:.8">12/7-IDXから取込</small></span><button class="btn tb-upd" id="tbUpd" type="button" onclick="gotoLatest()" hidden>最新版に更新</button><button class="btn" onclick="recopyPlan()">本番の計画を写し直す</button></div>
   <div class="demo-bar" id="msgBar" hidden></div>
   <div class="mfl" id="mFl" role="group" aria-label="表示するフロア"></div>
 
@@ -1311,18 +1314,13 @@ function ingestRows(headers, valueRows, opt) {
   }
   const prevM = S.masters.next;
   const hist = importDiffPlan(prevM, payload, date, opt);
-  // 商品（FCリサーチ）：今ある確認結果は消さない（読み込んだ商品・画像もそのまま）。
-  //  数量が変わった便だけ消して確認し直し、ほかはまだ結果が無い便・失敗した便だけ確認に出す（poRecheck）
-  const allIds = valueRows.map(r => r[headers.indexOf(ID_FIELD)]);
-  const poCand = hist.first ? allIds : hist.add.slice(), poChanged = hist.qty.map(x => x.id);
-  poClearFor(poChanged);
+  // 商品（FCリサーチ）の詳細・画像は、取込では集めない。IDXのマスターPCが夜間（23〜6時）に、追加・数量が変わった便だけ集める。
+  //  日中に集めたいときは「詳細取得」ボタン（/dock/poJobReq）。今ある確認結果・画像は消さない
   archiveMaster(S.masters.next);   // 差し替える前の分（当日分）を念のため保存
   S.masters.next = payload; S.src = "next";
   document.getElementById("srcSel").value = S.src;
   undoStack = [];
   rebuildAppts(true);
-  // 商品（FCリサーチ）：取り込んだ全便をまとめて確認に出す（IDXのマスターPCが順番に調べる）
-  poRecheck(poCand, poChanged, opt.src === "idx" ? "IDXから取り込んだので" : "CSVを取り込んだので");
   const what = opt.src === "idx" ? "ドックマスター（IDX）から取り込みました" : "読込みました";
   if (TEST) toast(valueRows.length + "件 " + what + "（テスト版：この画面だけで使い、共有はしません）");
   else if (fbDB) {
@@ -3784,28 +3782,6 @@ function poWatch(id) {
   const fr = rr.on("value", s => { o.req = s.val(); if (!o.req) poStop(id); poRefresh(id); });
   o.watch = () => { ri.off("value", fi); rr.off("value", fr); };
 }
-// 取込のあと、要る便だけ確認に出す：数量が変わった便（changed）と、まだ結果が無い・前の確認で失敗した便
-async function poRecheck(cands, changed, why) {
-  if (VIEW || !fbDB) return;
-  const ch = new Set((changed || []).map(poId));
-  const ids = [...new Set([...(cands || []), ...(changed || [])].map(poId))].filter(id => /^\d{10,12}$/.test(id));
-  const need = [];
-  await Promise.all(ids.map(async id => {
-    if (ch.has(id)) { need.push(id); return; }
-    try {
-      const [a, e] = await Promise.all([fbDB.ref(PO_INFO + "/" + id + "/at").once("value"), fbDB.ref(PO_INFO + "/" + id + "/err").once("value")]);
-      if (a.val() && !e.val()) return;   // 結果がある → そのまま
-    } catch (err) { /* 読めなければ確認に出す */ }
-    need.push(id);
-  }));
-  if (need.length) poRequestAll(need, why);
-}
-// CSVを取り込み直したら、その便の確認結果（/dock/poInfo）を消す。テスト版はこの画面の中だけ消す（本番の結果は消さない）
-function poClearFor(ids) {
-  const up = {};
-  (ids || []).map(poId).filter(id => /^\d{10,12}$/.test(id)).forEach(id => { poStop(id); delete PO[id]; up[PO_INFO.slice(DOCK_ROOT.length + 1) + "/" + id] = null; });
-  if (!TEST && fbDB && Object.keys(up).length) fbDB.ref(DOCK_ROOT).update(up).catch(e => console.warn("確認結果の削除", e));
-}
 // 商品画像：小窓の表の行を押すと大きく出す。画像は押した商品だけ取りに行く
 //   /dock/poImg/<ASIN> = {i: 画像のファイル名（無ければ ""）, at} に答えがあればすぐ出す。無ければ /dock/imgReq/<ASIN> に依頼し、
 //   IDXのマスターPCが FCリサーチの「製品」欄から取って書くのを待つ。画像はアマゾンの画像サーバーから直接（Firebase にはファイル名だけ）
@@ -3916,24 +3892,27 @@ function poRequest(raw) {
     .catch(e => { console.error(e); toast("依頼を送れませんでした"); });
   poWatch(id); poRefresh(id);
 }
-// 全便をまとめて確認に出す（CSV取り込みの後）。押した「確認」より後回しにするよう bulk を付ける
-function poRequestAll(rawIds, why) {
-  if (VIEW || !fbDB || !idxCode) { if (!VIEW) toast("商品（FCリサーチ）の確認を出せません（連携コードかFirebaseの接続を確認してください）"); return; }
-  const ids = [...new Set((rawIds || []).map(poId).filter(id => /^\d{10,12}$/.test(id)))];
-  if (!ids.length) return;
-  const at = Date.now(), up = {};
-  ids.forEach((id, i) => {
-    up[id] = { at: at + i, state: "pending", site: "HFO1", code: idxCode, from: TEST ? "plan-test" : "plan", bulk: true };
-    poStop(id); delete PO[id];   // 小窓を開いたときに読み直す
-  });
-  fbDB.ref(PO_REQ).update(up).then(() => toast(`${why || ""}全${ids.length}便の商品（FCリサーチ）の確認を依頼しました（IDXのマスターPCが順番に調べます）`))
-    .catch(e => { console.error(e); toast("確認の依頼を送れませんでした"); });
+/* 詳細取得：今日・明日の便のうち、まだ集めていない便・数量が変わった便の商品（FCリサーチ）と画像を、IDXのマスターPCに集めてもらう。
+   夜間（23〜6時）はマスターPCが自動で集めるので、日中に取り込んだ分を急いで見たいときに押す。
+   /dock/poJobReq に依頼 → マスターPC（IDXスクリプト 1.60.0〜）が少しずつ集め、進み具合を /dock/poJob に書く */
+let poJob = null;
+function poJobLabel() {
+  const b = document.getElementById("pofBtn"); if (!b) return;
+  const j = poJob, run = j && j.state === "running" && Date.now() - (j.at || 0) < 10 * 60000;
+  b.classList.toggle("busy", !!run);
+  b.textContent = run ? `詳細取得中 ${j.done || 0}/${j.total || 0}便${j.imgTotal ? `・画像 ${j.imgDone || 0}/${j.imgTotal}` : ""}` : "詳細取得";
+  const last = j && j.endAt ? new Date(j.endAt) : null;
+  b.title = (run ? "IDXのマスターPCが集めています。" : "") + "今日・明日の便のうち、まだ集めていない便・数量が変わった便の商品（FCリサーチ）と画像を集めます。夜間（23〜6時）は自動で集めます"
+    + (last ? `\n前回：${last.getMonth() + 1}/${last.getDate()} ${last.getHours()}:${String(last.getMinutes()).padStart(2, "0")}（${j.mode === "night" ? "夜間の自動" : "詳細取得"}）${j.left ? `・残り ${j.left}便` : ""}` : "");
 }
-// テスト用：今の便をCSV取り込み直後とみなして、全便を確認に出す
-function poTestAll() {
-  const ids = S.appts.map(a => a.id);
-  if (!confirm(`表示中の${new Set(ids).size}便の商品（FCリサーチ）を、まとめて確認し直します（IDXのマスターPCが順番に調べます）。よろしいですか？`)) return;
-  poRequestAll(ids, "");
+function poJobStart() {
+  if (VIEW) return;
+  if (!fbDB || !idxCode) { toast("連携コードが未設定か、Firebaseに接続されていないため、IDXに依頼できません"); return; }
+  if (poJob && poJob.state === "running" && Date.now() - (poJob.at || 0) < 10 * 60000) { toast("いま集めています。終わるまでお待ちください"); return; }
+  if (!confirm("今日・明日の便のうち、まだ集めていない便・数量が変わった便の商品（FCリサーチ）と画像を集めます。\n\nIDXのマスターPCがしばらく商品の確認にかかりきりになり、その間はドックダッシュボードのドック反映・取込・ステータスの更新が遅れることがあります。\n（夜間23〜6時は自動で集めるので、急がなければ押さなくても揃います）\n\n始めますか？")) return;
+  fbDB.ref(DOCK_ROOT + "/poJobReq").set({ at: Date.now(), state: "pending", site: "HFO1", code: idxCode, by: "着車プラン" + (TEST ? "（テスト版）" : ""), from: TEST ? "plan-test" : "plan" })
+    .then(() => toast("詳細取得を依頼しました（IDXのマスターPCが少しずつ集めます。進み具合はボタンに出ます）"))
+    .catch(e => { console.error(e); toast("依頼を送れませんでした"); });
 }
 // 表示する列：SKU・数・タイトル（POが2つ以上のときはPOも）。見出しの名前で探し、無ければ先頭の列を使う
 function poCols(cols) {
@@ -4208,6 +4187,7 @@ function setupDB() {
   listen(dock.child("doorOptions"), "dock/doorOptions", s => { const v = s.val() || {};
     S.doorOptsRaw = { list: Array.isArray(v.list) ? v.list.map(String) : [], at: v.at || 0, by: v.by || "" }; applyDoorOpts(); });
   listen(dock.child("settings"), "dock/settings", s => { const v = s.val() || {}; idxCode = String((v.idxRev && v.idxRev.code) || ""); });
+  if (!VIEW) { listen(dock.child("poJob"), "dock/poJob", s => { poJob = s.val(); poJobLabel(); }); setInterval(poJobLabel, 60000); }
   watchNextImport();   // 22時の自動取込（翌日分）
   listen(dock.child("planRules"), "dock/planRules", s => { if (!RDRAFT) { loadRules(s.val()); if (S.date) render(); } });
   listen(dock.child("floors"), "dock/floors", s => { const f = s.val(); if (Array.isArray(f) && f.length) { S.floors = f.filter(Boolean).map(x => ({ name: x.name, bays: Array.isArray(x.bays) ? x.bays : [] })); applyDoorOpts(); if (S.date) render(); } });
