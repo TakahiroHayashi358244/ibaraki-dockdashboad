@@ -688,7 +688,7 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 .sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
 .sh-main{display:flex;gap:14px;align-items:flex-start;}
 .sh-list{min-width:0;flex:6.5 1 0;}   /* 一覧：右の配置＝6.5：3.5。狭い画面では一覧の幅を詰め、表は枠の中で横にスクロール */
-.sh-list .xsh{display:block;}
+.sh-list .xsh{display:block;box-sizing:border-box;}
 .sh-side .vs-sec small{font-weight:600;font-size:10.5px;color:#8796a5;overflow:hidden;text-overflow:ellipsis;}
 .sps{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:2px 4px;margin-top:5px;}
 .sp{display:flex;align-items:center;gap:3px;font-size:11.5px;line-height:18px;background:#f4f6f8;border:1px solid #e3e8ed;border-radius:4px;padding:0 4px 0 2px;min-width:0;}
@@ -2462,7 +2462,12 @@ function fitShSide() {
   const l = document.querySelector(".sh-list"), sd = document.querySelector(".sh-side"); if (!l || !sd || VIEW) return;
   const t = document.getElementById("xsh") || l.querySelector(".empty") || l, hd = sd.querySelector(".vs-sec"), bx = sd.querySelector(".sh-sbox");
   if (hd) hd.style.height = Math.max(0, t.getBoundingClientRect().top - l.getBoundingClientRect().top) + "px";   // 説明は絞り込みボタンの行（表の上の余白）に
-  if (bx) bx.style.height = bx.style.maxHeight = Math.max(320, t.offsetHeight) + "px";
+  // 縦は画面の下まで使う（一覧も配置も同じ高さ）。便が多いときは枠の中でスクロールして1画面に収める
+  const ft = document.querySelector(".vsum .vs-ft"), wr = document.getElementById("gridWrap");
+  const bot = Math.min(window.innerHeight, wr ? wr.getBoundingClientRect().bottom : window.innerHeight);
+  const h = Math.max(240, Math.floor(bot - t.getBoundingClientRect().top - (ft ? ft.offsetHeight + 6 : 0) - 14));
+  if (t.id === "xsh") t.style.height = t.style.maxHeight = h + "px";
+  if (bx) bx.style.height = bx.style.maxHeight = h + "px";
 }
 function viewSumHTML(R) {
   shR = R;
