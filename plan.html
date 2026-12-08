@@ -686,12 +686,27 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 #unTgl{font-size:12px;padding:4px 10px;color:#6b5a00;border-color:#e6d27a;background:#fffbe6;} #unTgl.on{background:#f5e08a;color:#3d3300;}
 .sh-bar{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:12px;color:var(--sub);}
 .sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
-.xsh{overflow:auto;max-height:calc(100vh - 200px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
+.sh-main{display:flex;gap:14px;align-items:flex-start;}
+.sh-list{min-width:0;flex:0 1 auto;}
+.sh-side{flex:0 0 270px;max-height:calc(100vh - 170px);overflow:auto;}
+.sh-side .vs-sec{margin-top:0;}
+.sh-side .vs-fl{cursor:pointer;} .sh-side .vs-fl:hover{background:#fbfcfd;} .sh-side .vs-fl.on{box-shadow:0 0 0 2px #0f5f86 inset;}
+.sh-side .vs-un{border-left-color:#b45309;} .sh-side .vs-un .nm{color:#b45309;}
+html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:100%;max-height:none;}
+.sh-fl{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 5px;}
+.sh-fl button{font:inherit;font-size:12px;font-weight:700;color:var(--fc,#33414e);background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:2px 10px;cursor:pointer;}
+.sh-fl button small{font-weight:600;color:var(--sub);font-size:11px;}
+.sh-fl button.un{--fc:#b45309;}
+.sh-fl button.on{background:var(--fc,#33414e);border-color:var(--fc,#33414e);color:#fff;} .sh-fl button.on small{color:#fff;}
+.xsh td.xfs{padding:0 2px;} .xsh td.xfs select{font:inherit;font-weight:800;border:1px solid transparent;background:transparent;padding:1px 2px;cursor:pointer;border-radius:4px;}
+.xsh td.xfs select:hover{border-color:#c9d6e0;background:#fff;} .xsh td.xfs select.un{color:#b45309;}
+.xsh td.xfs option{color:#1f2a33;font-weight:600;}
+.xsh{overflow:auto;max-height:calc(100vh - 230px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
 .xsh table{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .xsh th,.xsh td{border-right:1px solid #dde3e8;border-bottom:1px solid #dde3e8;padding:3px 8px;height:22px;}
 .xsh thead th{position:sticky;top:0;z-index:2;background:#eef1f4;color:#33414e;font-weight:700;text-align:center;cursor:pointer;user-select:none;}
 .xsh thead th:hover{background:#e3eaf0;} .xsh thead th.on{background:#dbe7f0;color:#0f5f86;}
-.xsh th.xrn,.xsh td.xrn{position:sticky;left:0;z-index:1;background:#eef1f4;color:#7a8794;text-align:right;min-width:22px;font-weight:600;}
+.xsh th.xrn,.xsh td.xrn{position:sticky;left:0;z-index:1;background:#eef1f4;color:#7a8794;text-align:right;width:22px;min-width:22px;box-sizing:content-box;font-weight:600;}
 .xsh thead th.xrn{z-index:3;}
 .xsh td.xid{position:sticky;left:39px;z-index:1;background:#fff;font-weight:700;border-right:2px solid #c9d2da;}
 .xsh thead th.xid{left:39px;z-index:3;border-right:2px solid #c9d2da;}
@@ -2383,20 +2398,28 @@ function shRows() {
   const key = col.s || (col.n ? (a => { const v = col.v(a); return v == null ? -1 : +v; }) : (a => String(col.v(a) || "\uffff")));
   return S.appts.slice().sort((x, y) => { const p = key(x), q = key(y); return (p < q ? -1 : p > q ? 1 : 0) * shSort.d || (winOf(x).s - winOf(y).s); });
 }
+// フロアで絞り込み（""＝全部／フロア名／"-"＝未割当）
+let shFl = "";
+function setShFl(f) { shFl = shFl === f ? "" : f; render(); }
+const shPass = a => !shFl || (shFl === "-" ? !cellOf(a).f : cellOf(a).f === shFl);
+// 一覧のフロアの選択から割り当てる（バースは自動、時刻はそのまま）
+function shSetFloor(key, f) { setAssign(key, f || null, ""); }
 function setShSort(k) { shSort = shSort.k === k ? { k, d: -shSort.d } : { k, d: 1 }; render(); }
 function shCsv() {
-  const L = shRows(); if (!L.length) return;
+  const L = shRows().filter(shPass); if (!L.length) return;
   const q = v => { const x = v == null ? "" : String(v); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
   const lines = [SH_COLS.map(c => q(c.h)).join(",")].concat(L.map(a => SH_COLS.map(c => q(c.v(a))).join(",")));
   const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv" }), u = URL.createObjectURL(blob), el = document.createElement("a");
-  el.href = u; el.download = "着車プラン_" + (S.date || "") + ".csv"; document.body.appendChild(el); el.click(); el.remove();
+  el.href = u; el.download = "着車プラン_" + (S.date || "") + (shFl ? "_" + (shFl === "-" ? "未割当" : shFl) : "") + ".csv"; document.body.appendChild(el); el.click(); el.remove();
   setTimeout(() => URL.revokeObjectURL(u), 3000);
 }
 function viewSumHTML(R) {
   shR = R;
   const tot = { u: 0, hc: 0, lh: 0, cap: 0 };
   S.floors.forEach(f => { const t = R.F[f.name].tot; tot.u += t.u; tot.hc += t.hc || 0; tot.lh += t.lh; tot.cap += t.cap; });
-  const L = shRows(), un = L.filter(a => !cellOf(a).f).length;
+  const ALL = shRows(), un = ALL.filter(a => !cellOf(a).f).length;
+  if (shFl && shFl !== "-" && !S.floors.some(f => f.name === shFl)) shFl = "";
+  const L = ALL.filter(shPass);
   const kpi = (l, v, al) => `<div class="vs-kpi${al ? " alert" : ""}"><span>${l}</span><b>${v}</b></div>`;
   const fi = {}; S.floors.forEach((f, i) => fi[f.name] = i);
   const head = `<tr><th class="xrn"></th>${SH_COLS.map(c => `<th class="${c.c === "xid" ? "xid " : ""}${shSort.k === c.k ? "on" : ""}" onclick="setShSort('${c.k}')">${esc(c.h)}${shSort.k === c.k ? (shSort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
@@ -2404,6 +2427,7 @@ function viewSumHTML(R) {
     const v = c.v(a);
     if (c.k === "id") return `<td class="xid xlk" data-sumk="${esc(a.key)}" onclick="showPop('${esc(a.key)}', true)">${esc(v)}</td>`;
     if (c.n) return `<td class="xn">${v == null ? "" : fmt(v)}</td>`;
+    if (c.k === "f" && !VIEW) return `<td class="xfs"><select class="${v ? "" : "un"}" style="${v ? `color:${floorColor(fi[v] || 0)}` : ""}" onchange="shSetFloor('${esc(a.key)}', this.value)"><option value="">未割当</option>${S.floors.map(f => `<option value="${esc(f.name)}"${f.name === v ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select></td>`;
     if (c.k === "f") return v ? `<td class="xfl" style="color:${floorColor(fi[v] || 0)}">${esc(v)}</td>` : `<td class="xun">未割当</td>`;
     if (c.k === "r") return `<td class="xc r-${vsState(a) || ""}">${esc(v)}</td>`;
     return `<td class="${c.c || ""}">${esc(v)}</td>`;
@@ -2411,10 +2435,25 @@ function viewSumHTML(R) {
   const sum = k => L.reduce((t, a) => t + (+a[k] || 0), 0);
   const foot = `<tr><td class="xrn"></td>${SH_COLS.map(c => c.k === "id" ? `<td class="xid">合計 ${L.length}便</td>`
     : c.k === "p" ? `<td class="xn">${fmt(sum("pallets"))}</td>` : c.k === "cc" ? `<td class="xn">${fmt(sum("cartons"))}</td>` : c.k === "u" ? `<td class="xn">${fmt(sum("units"))}</td>` : "<td></td>").join("")}</tr>`;
+  // フロアの絞り込みボタン
+  const cnt = f => ALL.filter(a => f === "-" ? !cellOf(a).f : cellOf(a).f === f).length;
+  const flb = `<div class="sh-fl"><button type="button" class="${shFl ? "" : "on"}" onclick="setShFl('')">全て <small>${ALL.length}</small></button>${S.floors.map((f, i) => `<button type="button" class="${shFl === f.name ? "on" : ""}" style="--fc:${floorColor(i)}" onclick="setShFl('${esc(f.name)}')">${esc(f.name)} <small>${cnt(f.name)}</small></button>`).join("")}<button type="button" class="un ${shFl === "-" ? "on" : ""}" onclick="setShFl('-')">未割当 <small>${un}</small></button></div>`;
+  // 右側：フロア別の配置（人員・能力と割り当てた便）
+  const side = S.floors.map((f, i) => {
+    const t = R.F[f.name].tot, col = floorColor(i);
+    const ratio = t.cap > 0 ? t.u / t.cap : (t.u > 0 ? 9 : 0), lv = ratio > 1 ? "alert" : ratio > .85 ? "warn" : "";
+    const d = t.cap - t.u;
+    return `<div class="vs-fl${shFl === f.name ? " on" : ""}" style="border-left-color:${col}" onclick="setShFl('${esc(f.name)}')" title="押すとこのフロアの便だけ一覧に出します"><div class="r1"><span class="nm" style="color:${col}">${esc(f.name)}</span><span class="n">${fmt(t.n)}<small>台</small></span><span class="u">${fmt(t.u)}U</span></div>
+      <div class="r2"><span>HC <b>${fmt(t.hc)}</b></span><span>LH <b>${fmt1(t.lh)}</b></span><span>UPH <b>${fmt(t.lh > 0 ? t.cap / t.lh : 0)}</b></span></div>
+      <div class="r2"><span>処理可能 <b>${fmt(t.cap)}</b></span><span style="color:${d < 0 ? "var(--alert,#d32f2f)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span></div>
+      <div class="vs-bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div></div>`;
+  }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
   return `<div class="vsum">
-    <div class="sh-bar"><div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div><span class="sh-dt">${esc(dateLabel(S.date))}　${L.length}便${un ? "（未割当 " + un + "）" : ""}</span><button type="button" onclick="shCsv()">CSVで保存</button></div>
-    ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">この日の予約はありません</div>`}
-    <div class="vs-ft">${VIEW ? "閲覧専用です。変更はPCの着車プランから行ってください。" : ""}見出しを押すと並べ替えます。便番号を押すと詳細を出します。</div></div>`;
+    <div class="sh-bar"><div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span><button type="button" onclick="shCsv()">CSVで保存</button></div>
+    <div class="sh-main"><div class="sh-list">${flb}
+    ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">${ALL.length ? "このフロアの便はありません" : "この日の予約はありません"}</div>`}</div>
+    ${S.floors.length ? `<div class="sh-side"><div class="vs-sec">フロア別の配置</div>${side}</div>` : ""}</div>
+    <div class="vs-ft">${VIEW ? "閲覧専用です。変更はPCの着車プランから行ってください。" : ""}見出しを押すと並べ替えます。便番号を押すと詳細を出します。${VIEW ? "" : "フロアの欄で割り当てを変えられます（バースは自動）。"}</div></div>`;
 }
 function renderStats(R) {
   const tu = S.appts.reduce((s, a) => s + (a.units || 0), 0);
