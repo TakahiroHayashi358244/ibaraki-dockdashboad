@@ -701,7 +701,17 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 .sh-side .vs-fl.dov{box-shadow:0 0 0 2px #f5b400 inset;background:#fffbe6;}
 .sh-side{flex:3.5 1 0;min-width:0;}
 .sh-side .vs-sec{margin:0;padding:0 2px 5px;display:flex;align-items:flex-end;gap:8px;box-sizing:border-box;white-space:nowrap;overflow:hidden;}
-.sh-sbox{max-height:calc(100vh - 200px);overflow:auto;box-sizing:border-box;border:1px solid #c9d2da;background:#f7f9fa;padding:6px 6px 1px;}
+.sh-sbox{max-height:calc(100vh - 200px);overflow:auto;box-sizing:border-box;border:1px solid #c9d2da;background:#f7f9fa;padding:6px 6px 1px;font-size:calc(12px * var(--sz, 1));}
+/* 配置の枠の中は文字の大きさ（--sz）に合わせて全部が伸び縮みする */
+.sh-sbox .vs-fl{padding:.4em .75em .5em;margin-bottom:.42em;border-radius:.8em;}
+.sh-sbox .vs-fl .nm{font-size:1.25em;} .sh-sbox .vs-fl .n{font-size:1.17em;} .sh-sbox .vs-fl .n small{font-size:.8em;}
+.sh-sbox .vs-fl .u{font-size:1em;} .sh-sbox .vs-fl .r2{font-size:.92em;gap:.7em;} .sh-sbox .vs-fl .r2 b{font-size:1.1em;}
+.sh-sbox .vs-bar{height:.42em;margin-top:.3em;}
+.sh-sbox .sps{grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:.2em .35em;margin-top:.4em;}
+.sh-sbox .sp{font-size:.96em;line-height:1.55;gap:.25em;padding:0 .35em 0 .15em;}
+.sh-sbox .sps .sp .nm{font-size:1em;}
+.sh-sbox .sp i{font-size:.8em;width:1.5em;height:1.5em;line-height:1.5em;}
+.sh-sbox .sp .tm{font-size:.82em;} .sh-sbox .sp-e{font-size:.92em;}
 .sh-side .vs-fl{cursor:pointer;} .sh-side .vs-fl:hover{background:#fbfcfd;} .sh-side .vs-fl.on{box-shadow:0 0 0 2px #0f5f86 inset;}
 .sh-side .vs-un{border-left-color:#b45309;} .sh-side .vs-un .nm{color:#b45309;}
 html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:100%;} html.view .sh-sbox{max-height:none;}
@@ -2467,7 +2477,17 @@ function fitShSide() {
   const bot = Math.min(window.innerHeight, wr ? wr.getBoundingClientRect().bottom : window.innerHeight);
   const h = Math.max(240, Math.floor(bot - t.getBoundingClientRect().top - (ft ? ft.offsetHeight + 6 : 0) - 14));
   if (t.id === "xsh") t.style.height = t.style.maxHeight = h + "px";
-  if (bx) bx.style.height = bx.style.maxHeight = h + "px";
+  if (bx) { bx.style.height = bx.style.maxHeight = h + "px"; fitShBox(bx); }
+}
+// 配置の枠：スクロールなしで枠いっぱいに収まる文字の大きさを探す（大きすぎず小さすぎず 0.6〜2倍）
+function fitShBox(bx) {
+  const ok = z => { bx.style.setProperty("--sz", z); return bx.scrollHeight <= bx.clientHeight + 1; };
+  bx.style.overflow = "hidden";
+  let lo = 0.6, hi = 2;
+  if (!ok(lo)) { bx.style.overflow = "auto"; return; }   // いちばん小さくしても入らないときはスクロール
+  if (ok(hi)) return;
+  for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+  ok(lo);
 }
 function viewSumHTML(R) {
   shR = R;
