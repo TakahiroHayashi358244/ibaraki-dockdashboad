@@ -688,7 +688,17 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 .sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
 .sh-main{display:flex;gap:14px;align-items:flex-start;}
 .sh-list{min-width:0;flex:0 1 auto;}
-.sh-side{flex:0 0 270px;max-height:calc(100vh - 170px);overflow:auto;}
+.sh-side .vs-sec small{display:block;font-weight:600;font-size:10.5px;color:#8796a5;margin-top:1px;}
+.sps{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px;margin-top:5px;}
+.sp{display:flex;align-items:center;gap:3px;font-size:11.5px;line-height:18px;background:#f4f6f8;border:1px solid #e3e8ed;border-radius:4px;padding:0 4px 0 2px;min-width:0;}
+.sp.dg{cursor:grab;} .sp.dg:hover{background:#fff8e1;border-color:#e6d27a;} .sp.drg{opacity:.4;}
+.sp i{font-style:normal;font-size:9.5px;font-weight:800;width:14px;height:14px;line-height:14px;text-align:center;border-radius:3px;color:#fff;background:#9aa5b1;flex:none;}
+.sp i.c-R{background:#1f6f8b;} .sp i.c-S{background:#2e8b57;} .sp i.c-{background:transparent;}
+.sps .sp .nm{font-size:11.5px;font-weight:600;color:inherit;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sp .tm{font-size:9.5px;color:#8796a5;flex:none;}
+.sp-e{font-size:11px;color:#8796a5;}
+.sh-side .vs-fl.dov{box-shadow:0 0 0 2px #f5b400 inset;background:#fffbe6;}
+.sh-side{flex:0 0 340px;max-height:calc(100vh - 170px);overflow:auto;}
 .sh-side .vs-sec{margin-top:0;}
 .sh-side .vs-fl{cursor:pointer;} .sh-side .vs-fl:hover{background:#fbfcfd;} .sh-side .vs-fl.on{box-shadow:0 0 0 2px #0f5f86 inset;}
 .sh-side .vs-un{border-left-color:#b45309;} .sh-side .vs-un .nm{color:#b45309;}
@@ -1688,7 +1698,7 @@ function inSpans() {
       if (CFG.shift === "夜勤" && s < 12) { s += 24; e += 24; }
       const dur = e - s;
       const work = dur - breakOv(s, e);          // 休憩を除いた実働時間
-      out.push({ floor: fl, s, e, f: c.lh / (work > 0 ? work : dur), uph: c.uph, shift: CFG.shift, lh: c.lh, cat: c.cat, name: p.name || "", sub: l.split("|")[1] || "", est: c.est });
+      out.push({ floor: fl, s, e, f: c.lh / (work > 0 ? work : dur), uph: c.uph, shift: CFG.shift, lh: c.lh, cat: c.cat, name: p.name || "", sub: l.split("|")[1] || "", est: c.est, k: PlanCore.uidEnc(p) });
     } });
   const info = { total: r.info.total, inCnt: r.info.inCnt, noTime, offFloor: r.info.offFloor, shift: CFG.shift, sum: r.sum };
   return { spans: out, info };
@@ -2404,6 +2414,37 @@ function setShFl(f) { shFl = shFl === f ? "" : f; render(); }
 const shPass = a => !shFl || (shFl === "-" ? !cellOf(a).f : cellOf(a).f === shFl);
 // 一覧のフロアの選択から割り当てる（バースは自動、時刻はそのまま）
 function shSetFloor(key, f) { setAssign(key, f || null, ""); }
+/* 集計の右：名前をほかのフロアへ動かす → 配置ダッシュボードの floorMove（フロア異動）に書く。
+   工程（layout）はそのまま。配置ダッシュボードの「操作の記録」にも残すので、あちらの「1つ戻す」で戻せる。
+   書く先は、いま計算に使っている配置の日（当日＝ルート直下／翌日＝next/）。テスト版は画面の中だけで、書き込まない */
+// 名前の工程の印：Receive系＝R、Stow・Fork＝S
+const spCat = p => p.cat === "Receive" ? "R" : p.cat === "Stow" ? "S" : /fork|stow/i.test(p.sub) ? "S" : /receiv|recive|rcv|decant|prep/i.test(p.sub) ? "R" : "";
+function movePerson(k, to) {
+  if (roBlock()) return;
+  const p = people().find(x => PlanCore.uidEnc(x) === k); if (!p) return;
+  const from = PlanCore.floorOf(p, S);
+  if (!to || from === to) return;
+  const base = S.floorMove === HC.nxt.floorMove ? "next/" : "";
+  const before = { k, lay: S.layout && S.layout[k] !== undefined ? S.layout[k] : null, fm: S.floorMove && S.floorMove[k] !== undefined ? S.floorMove[k] : null };
+  const msg = `${p.name}：${from || "—"} → ${to}（着車プラン）`;
+  S.floorMove[k] = to; render();
+  if (TEST) { toast(`${p.name} を ${to} へ（テスト版：配置ダッシュボードには書きません）`); return; }
+  if (!fbDB) return;
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  Promise.all([
+    fbDB.ref(base + "floorMove/" + k).set(to),
+    fbDB.ref(base + "opLog/" + id).set({ at: Date.now(), pc: "着車プラン", msg, keepKey: null, snap: [before] }),
+  ]).then(() => toast(`${p.name} を ${to} へ動かしました（配置ダッシュボードにも反映）`))
+    .catch(e => { console.error("movePerson", e); toast("配置ダッシュボードへの書き込みに失敗しました"); });
+}
+(() => {   // 名前のドラッグ
+  let pk = null;
+  document.addEventListener("dragstart", e => { const t = e.target.closest && e.target.closest(".sh-side .sp[data-pk]"); if (!t) return; pk = t.dataset.pk; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", pk); } catch (x) {} t.classList.add("drg"); });
+  document.addEventListener("dragend", e => { pk = null; document.querySelectorAll(".sh-side .drg,.sh-side .dov").forEach(x => x.classList.remove("drg", "dov")); });
+  const tgt = e => pk && e.target.closest && e.target.closest(".sh-side .vs-fl[data-fl]");
+  document.addEventListener("dragover", e => { const f = tgt(e); if (!f) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; document.querySelectorAll(".sh-side .dov").forEach(x => x !== f && x.classList.remove("dov")); f.classList.add("dov"); });
+  document.addEventListener("drop", e => { const f = tgt(e); if (!f) return; e.preventDefault(); const k = pk; pk = null; f.classList.remove("dov"); movePerson(k, f.dataset.fl); });
+})();
 function setShSort(k) { shSort = shSort.k === k ? { k, d: -shSort.d } : { k, d: 1 }; render(); }
 function shCsv() {
   const L = shRows().filter(shPass); if (!L.length) return;
@@ -2443,16 +2484,20 @@ function viewSumHTML(R) {
     const t = R.F[f.name].tot, col = floorColor(i);
     const ratio = t.cap > 0 ? t.u / t.cap : (t.u > 0 ? 9 : 0), lv = ratio > 1 ? "alert" : ratio > .85 ? "warn" : "";
     const d = t.cap - t.u;
-    return `<div class="vs-fl${shFl === f.name ? " on" : ""}" style="border-left-color:${col}" onclick="setShFl('${esc(f.name)}')" title="押すとこのフロアの便だけ一覧に出します"><div class="r1"><span class="nm" style="color:${col}">${esc(f.name)}</span><span class="n">${fmt(t.n)}<small>台</small></span><span class="u">${fmt(t.u)}U</span></div>
+    const ps = (R.spans || []).filter(p => p.floor === f.name).sort((a, b) => ("RS".indexOf(spCat(a)) + 3) % 3 - ("RS".indexOf(spCat(b)) + 3) % 3 || a.s - b.s || String(a.name).localeCompare(String(b.name), "ja"));
+    const hh = v => { const h = Math.floor(v % 24), m = Math.round((v % 1) * 60); return h + (m ? ":" + String(m).padStart(2, "0") : ""); };
+    const pc = ps.map(p => { const cat = spCat(p); return `<span class="sp${VIEW ? "" : " dg"}"${VIEW ? "" : ` draggable="true" data-pk="${esc(p.k)}"`} title="${esc(`${p.name}\n${p.sub}　${hh(p.s)}〜${hh(p.e)}　LH ${fmt1(p.lh)}${p.uph ? `　UPH ${fmt(p.uph)}` : ""}${VIEW ? "" : "\nほかのフロアへ動かすと配置ダッシュボードの配置も変わります"}`)}"><i class="c-${cat}">${cat}</i><span class="nm">${esc(p.name)}</span><span class="tm">${hh(p.s)}-${hh(p.e)}</span></span>`; }).join("");
+    return `<div class="vs-fl${shFl === f.name ? " on" : ""}" data-fl="${esc(f.name)}" style="border-left-color:${col}" onclick="setShFl('${esc(f.name)}')" title="押すとこのフロアの便だけ一覧に出します"><div class="r1"><span class="nm" style="color:${col}">${esc(f.name)}</span><span class="n">${fmt(t.n)}<small>台</small></span><span class="u">${fmt(t.u)}U</span></div>
       <div class="r2"><span>HC <b>${fmt(t.hc)}</b></span><span>LH <b>${fmt1(t.lh)}</b></span><span>UPH <b>${fmt(t.lh > 0 ? t.cap / t.lh : 0)}</b></span></div>
       <div class="r2"><span>処理可能 <b>${fmt(t.cap)}</b></span><span style="color:${d < 0 ? "var(--alert,#d32f2f)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span></div>
-      <div class="vs-bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div></div>`;
+      <div class="vs-bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div>
+      <div class="sps">${pc || `<span class="sp-e">配置なし</span>`}</div></div>`;
   }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
   return `<div class="vsum">
     <div class="sh-bar"><div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span><button type="button" onclick="shCsv()">CSVで保存</button></div>
     <div class="sh-main"><div class="sh-list">${flb}
     ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">${ALL.length ? "このフロアの便はありません" : "この日の予約はありません"}</div>`}</div>
-    ${S.floors.length ? `<div class="sh-side"><div class="vs-sec">フロア別の配置</div>${side}</div>` : ""}</div>
+    ${S.floors.length ? `<div class="sh-side"><div class="vs-sec">フロア別の配置${VIEW ? "" : `<small>名前をほかのフロアへ動かすと配置ダッシュボードも変わります${TEST ? "（テスト版は画面だけ）" : ""}</small>`}</div>${side}</div>` : ""}</div>
     <div class="vs-ft">${VIEW ? "閲覧専用です。変更はPCの着車プランから行ってください。" : ""}見出しを押すと並べ替えます。便番号を押すと詳細を出します。${VIEW ? "" : "フロアの欄で割り当てを変えられます（バースは自動）。"}</div></div>`;
 }
 function renderStats(R) {
