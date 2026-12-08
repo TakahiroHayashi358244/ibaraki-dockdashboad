@@ -989,7 +989,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <button type="button" class="btn mx o-un" id="unTgl" onclick="toggleUn()" hidden title="どのフロアにも置かれていない便（ドックマスターのドアがバースに当てはまらない便）。押すと表に出す／隠す">ドック外</button>
     <span class="zoom-ctl mx o-zoom" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
     <button class="btn mx o-pof" id="pofBtn" type="button" onclick="poJobStart()">詳細取得</button>
-    <button class="btn primary mx o-imp" onclick="idxImport()" title="翌日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込む（割当は残す）。当日分はドックダッシュボードで取り込む。毎日22時にも自動で取り込む">IDXから取込</button>
+    <button class="btn primary mx o-imp" onclick="idxImport()" title="翌日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込む（割当は残す）。当日分はドックダッシュボードで取り込む。毎日23時に翌日・翌々日分を自動で取り込む（IDXのマスターPCが直接入れる）">IDXから取込</button>
     <span class="o-more"><button class="btn mmore" type="button" onclick="toggleMore(event)" aria-expanded="false">その他 ▾</button><span class="morepop">
     <button class="btn mx o-pdf" onclick="makePDF()">PDF作成</button>
     <button class="btn mx o-implog" onclick="openImportLog()" title="予約の取込（CSV・IDX）の履歴">取込の履歴</button>
@@ -1345,7 +1345,7 @@ function ingestRows(headers, valueRows, opt) {
   }
   const prevM = S.masters.next;
   const hist = importDiffPlan(prevM, payload, date, opt);
-  // 商品（FCリサーチ）の詳細・画像は、取込では集めない。IDXのマスターPCが夜間（23〜6時）に、追加・数量が変わった便だけ集める。
+  // 商品（FCリサーチ）の詳細・画像は、取込では集めない。IDXのマスターPCが夜間（0〜6時）に、追加・数量が変わった便だけ集める。
   //  日中に集めたいときは「詳細取得」ボタン（/dock/poJobReq）。今ある確認結果・画像は消さない
   archiveMaster(S.masters.next);   // 差し替える前の分（当日分）を念のため保存
   S.masters.next = payload; S.src = "next";
@@ -1434,7 +1434,7 @@ function openImportLog() {
     ov.innerHTML = `<div class="il-box"><div class="il-top"><b>取込の履歴（${esc(dateLabel(date))}）</b><button class="il-x btn" type="button">閉じる</button></div><div class="il-note">その日の最初の取込（CSVの読込、または日付が変わって最初の取込）から残します。新しい順。ドックダッシュボードの取込も入ります。</div>${body}</div>`;
   }).catch(e => toast("履歴を読めません: " + (e.message || e)));
 }
-/* ---- 22時の自動取込（翌日分） ----
+/* ---- 翌日分の自動取込（1.61.0〜は23時に IDX のマスターPCが着車プランへ直接入れる。ここが動くのは前の版のスクリプトの22時の分・ドック反映のあとの分） ----
    IDX のマスターPC（スクリプト 1.59.0〜）が22時に翌日の一覧を /dock/idxImport/<翌日> に置く（auto:true）。
    開いている着車プランのどれか1台が翌日分に取り込む（appliedAt を先に書いたPC）。着車プランが閉じていればドックダッシュボードが取り込む。
    ドック反映のあとの自動取込（翌日分）も同じ。テスト版・閲覧専用では取り込まない */
@@ -1494,7 +1494,8 @@ function splitCarrier(c) {
   return { code, name: name || code || "(不明)" };
 }
 // 予約CSV：翌日分CSV / ドック表示中 / 保存済み（PCで取り込んだCSVを日付ごとに /dock/planMasters へ保存。7日分）
-function curMaster() { return S.src === "saved" ? (S.masters.saved || {})[S.date] || null : S.src === "next" && nextStale() ? null : S.masters[S.src]; }
+// 翌日分：nextMaster が当日以前（0時を過ぎて前の翌日分が当日になった）なら、23時に IDX から入った翌々日分（planMasters/<翌日>）を使う
+function curMaster() { return S.src === "saved" ? (S.masters.saved || {})[S.date] || null : S.src === "next" && nextStale() ? ((S.masters.saved || {})[planTomorrow()] || null) : S.masters[S.src]; }
 function masterDate(M) {
   if (!M || !Array.isArray(M.headers) || !Array.isArray(M.rows)) return "";
   const hi = {}; M.headers.forEach((h, i) => hi[h] = i);
@@ -4013,7 +4014,7 @@ function poRequest(raw) {
   poWatch(id); poRefresh(id);
 }
 /* 詳細取得：今日・明日の便のうち、まだ集めていない便・数量が変わった便の商品（FCリサーチ）と画像を、IDXのマスターPCに集めてもらう。
-   夜間（23〜6時）はマスターPCが自動で集めるので、日中に取り込んだ分を急いで見たいときに押す。
+   夜間（0〜6時）はマスターPCが自動で集めるので、日中に取り込んだ分を急いで見たいときに押す。
    /dock/poJobReq に依頼 → マスターPC（IDXスクリプト 1.60.0〜）が少しずつ集め、進み具合を /dock/poJob に書く */
 let poJob = null;
 function poJobLabel() {
@@ -4022,14 +4023,14 @@ function poJobLabel() {
   b.classList.toggle("busy", !!run);
   b.textContent = run ? `詳細取得中 ${j.done || 0}/${j.total || 0}便${j.imgTotal ? `・画像 ${j.imgDone || 0}/${j.imgTotal}` : ""}` : "詳細取得";
   const last = j && j.endAt ? new Date(j.endAt) : null;
-  b.title = (run ? "IDXのマスターPCが集めています。" : "") + "今日・明日の便のうち、まだ集めていない便・数量が変わった便の商品（FCリサーチ）と画像を集めます。夜間（23〜6時）は自動で集めます"
+  b.title = (run ? "IDXのマスターPCが集めています。" : "") + "今日・明日の便のうち、まだ集めていない便・数量が変わった便の商品（FCリサーチ）と画像を集めます。夜間（0〜6時）は自動で集めます"
     + (last ? `\n前回：${last.getMonth() + 1}/${last.getDate()} ${last.getHours()}:${String(last.getMinutes()).padStart(2, "0")}（${j.mode === "night" ? "夜間の自動" : "詳細取得"}）${j.left ? `・残り ${j.left}便` : ""}` : "");
 }
 function poJobStart() {
   if (VIEW) return;
   if (!fbDB || !idxCode) { toast("連携コードが未設定か、Firebaseに接続されていないため、IDXに依頼できません"); return; }
   if (poJob && poJob.state === "running" && Date.now() - (poJob.at || 0) < 10 * 60000) { toast("いま集めています。終わるまでお待ちください"); return; }
-  if (!confirm("今日・明日の便のうち、まだ集めていない便・数量が変わった便の商品（FCリサーチ）と画像を集めます。\n\nIDXのマスターPCがしばらく商品の確認にかかりきりになり、その間はドックダッシュボードのドック反映・取込・ステータスの更新が遅れることがあります。\n（夜間23〜6時は自動で集めるので、急がなければ押さなくても揃います）\n\n始めますか？")) return;
+  if (!confirm("今日・明日の便のうち、まだ集めていない便・数量が変わった便の商品（FCリサーチ）と画像を集めます。\n\nIDXのマスターPCがしばらく商品の確認にかかりきりになり、その間はドックダッシュボードのドック反映・取込・ステータスの更新が遅れることがあります。\n（夜間0〜6時は自動で集めるので、急がなければ押さなくても揃います）\n\n始めますか？")) return;
   fbDB.ref(DOCK_ROOT + "/poJobReq").set({ at: Date.now(), state: "pending", site: "HFO1", code: idxCode, by: "着車プラン" + (TEST ? "（テスト版）" : ""), from: TEST ? "plan-test" : "plan" })
     .then(() => toast("詳細取得を依頼しました（IDXのマスターPCが少しずつ集めます。進み具合はボタンに出ます）"))
     .catch(e => { console.error(e); toast("依頼を送れませんでした"); });

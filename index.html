@@ -1453,7 +1453,7 @@ async function applyNextImport(v, date){
   if(h.first) upd[DOCK_ROOT+'/importLog/'+date]={ [String(h.at)]: h };
   else upd[DOCK_ROOT+'/importLog/'+date+'/'+h.at]=h;
   await fbDB.ref().update(upd);
-  // 商品（FCリサーチ）の詳細・画像は取込では集めない（IDXのマスターPCが夜間23〜6時に追加・変更分だけ集める。日中は着車プランの「詳細取得」）
+  // 商品（FCリサーチ）の詳細・画像は取込では集めない（IDXのマスターPCが夜間0〜6時に追加・変更分だけ集める。日中は着車プランの「詳細取得」）
   toast('着車プランの翌日分（'+date.slice(5).replace('-','/')+'）にドックマスター（IDX）の一覧を入れました（'+rows.length+'便）　'+importSummary(h));
 }
 setInterval(watchIdxImport, 60000);   // 0時をまたいだら翌日の分を見張る
@@ -1755,7 +1755,7 @@ function importRows(headers, valueRows, opt){
       upd[DOCK_ROOT+'/master']=payload;
       upd[DOCK_ROOT+'/placement']=carried;
       upd[DOCK_ROOT+'/idxAdded']=idxMarks;   // CSV・その日最初の取込 → 目印はリセット。IDXの2回目以降 → 追加・時刻変更・キャンセルの印
-      // 商品（FCリサーチ）の確認結果は消さない。集めるのは IDX のマスターPC（夜間23〜6時・着車プランの「詳細取得」）
+      // 商品（FCリサーチ）の確認結果は消さない。集めるのは IDX のマスターPC（夜間0〜6時・着車プランの「詳細取得」）
       // 着車プランにも反映する。どちらに入れるかはCSVの日付で決める
       //  ・翌日以降の日付 → 着車プランの「翌日」（翌日分CSVを置き換え、その日の割当をリセット＝着車プランで読み込んだのと同じ）
       //  ・当日以前の日付 → 着車プランの「当日」（その日の保存分を置き換える。使用中の計画は消さない）
