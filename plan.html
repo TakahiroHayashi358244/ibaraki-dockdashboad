@@ -380,6 +380,19 @@ header{flex-wrap:wrap!important;overflow-x:visible!important;row-gap:4px;}
 .dmlook #dmArea .col.cap{border-left:2px solid #9aa5b1;}
 .dmc.dmx{border-radius:2px;border:1px solid #8d8648;border-left-width:1px;background:#bdb76b;color:#1e1e10;padding:1px 3px;font-size:10px;line-height:12px;box-shadow:none;}
 .dmc.dmx.sched{background:#1f3a5f;border-color:#0f223b;color:#fff;}
+/* 当日：ドックダッシュボードの状態（着車中＝緑・完了＝オリーブ・来ない＝灰色）をカードに出す */
+.dmc.dmx.dk-arrive,.dmc.ixc.dk-arrive{background:#2e7d32!important;border-color:#1b5e20!important;color:#fff!important;}
+.dmc.dmx.dk-done,.dmc.ixc.dk-done{background:#bdb76b!important;border-color:#8d8648!important;color:#1e1e10!important;}
+.dmc.dmx.dk-noshow,.dmc.ixc.dk-noshow{background:#cfd6dd!important;border-color:#9aa5b1!important;color:#55606b!important;}
+.dmc .dk{display:inline-block;font-style:normal;font-size:9px;font-weight:800;line-height:12px;padding:0 3px;border-radius:3px;margin-left:3px;background:#fff;color:#1b5e20;vertical-align:1px;}
+.dmc.dk-done .dk{color:#6b6420;} .dmc.dk-noshow .dk{color:#55606b;}
+.dmc.dk-arrive:not(.dmx):not(.ixc){box-shadow:inset 0 0 0 2px #2e7d32;} .dmc.dk-done:not(.dmx):not(.ixc){opacity:.6;}
+/* 当日・翌日の見分け：今どちらの日を見ているかを、日付の横の札と画面の枠の色で出す（間違えて当日の計画を動かさないように） */
+.daytag{display:none;align-items:center;font-size:12px;font-weight:800;border-radius:6px;padding:3px 9px;white-space:nowrap;}
+html.d-today .daytag,html.d-next .daytag,html.d-past .daytag{display:inline-flex;}
+html.d-today .daytag{background:#f59e0b;color:#fff;} html.d-next .daytag{background:#1f6f8b;color:#fff;} html.d-past .daytag{background:#9aa5b1;color:#fff;}
+html.d-today #gridWrap{box-shadow:inset 0 0 0 4px #f59e0b;} html.d-past #gridWrap{box-shadow:inset 0 0 0 4px #9aa5b1;}
+html.d-today #dsToday.on{background:#f59e0b;border-color:#f59e0b;color:#fff;}
 .dmc.dmx.un{border-style:dashed;border-width:2px;}
 .dmc.dmx.sel{outline:2px solid #00b0ff;}
 .dmc.dmx.unf{box-shadow:0 0 0 2px #e05050;}
@@ -976,7 +989,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
         <option value="current">ドック表示中</option>
       </select>
     </label>
-    <span class="dseg dday" title="翌日分を組み直している間も、保存しておいた当日分を確認できます"><button type="button" id="dsToday" onclick="showSavedDay(0)">当日</button><button type="button" id="dsNext" onclick="showNextCsv()">翌日</button></span>
+    <span class="dseg dday" title="翌日分を組み直している間も、保存しておいた当日分を確認できます"><button type="button" id="dsToday" onclick="showSavedDay(0)">当日</button><button type="button" id="dsNext" onclick="showNextCsv()">翌日</button></span><span class="daytag" id="dayTag"></span>
     <span class="hc-src mx" id="hcSrc" title="HC・LHに使っている配置ダッシュボードの日付"></span>
     <button class="btn mx o-csv" onclick="document.getElementById('csvFile').click()">CSV読込</button>
     <span class="save-st" id="saveSt"></span>
@@ -1616,6 +1629,10 @@ function markDseg() {
   const t = planToday();
   document.getElementById("dsToday").classList.toggle("on", S.src !== "next" && S.date === t);
   document.getElementById("dsNext").classList.toggle("on", S.src === "next");
+  const k = !S.date ? "" : S.date === t ? "today" : S.date < t ? "past" : "next", h = document.documentElement;
+  ["today", "next", "past"].forEach(x => h.classList.toggle("d-" + x, k === x));
+  const tg = document.getElementById("dayTag");
+  if (tg) { tg.textContent = k === "today" ? "当日（作業中の日）" : k === "next" ? "翌日（計画）" : k === "past" ? "過去の日" : ""; tg.title = k === "today" ? "今日の作業中の便です。カードを動かすと、今日の計画が変わります" : k === "next" ? "明日の計画です" : ""; }
 }
 function rebuildAppts(resetDate) {
   if (S.src === "next" && resetDate && nextStale()) {   // 翌日分が未取込 → 翌日の空の枠を表示
@@ -2006,7 +2023,7 @@ function idxHTML(availW) {
   const fm = n => fmt(n || 0), hh = h => `${h}:00`, mm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
   // 色は IDX と同じ：CLOSED＝オリーブ／着いて作業中（CHECKED_IN など）＝緑／予定（ARRIVAL_SCHEDULED など）＝紺
   const cls = a => { const t = String(a.status || ""); return /CLOSED/i.test(t) ? "closed" : /SCHEDULED/i.test(t) ? "" : /CHECK|ARRIVED|RECEIV|UNLOAD|DOCKED/i.test(t) ? "inbay" : ""; };
-  const card = (a, x, y, w, h) => `<div class="dmc ixc ${cls(a)}${S.sel === a.key ? " sel" : ""}" data-k="${esc(a.key)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" title="${esc(`${a.id}　${a.carrier || ""}\n${hm(a.dt)}〜（${a.durMin || 30}分）　${a.status || ""}\nP:${fm(a.pallets)} C:${fm(a.cartons)} U:${fm(a.units)}　ドア ${doorOf(a)}`)}"><b>${esc(a.id)}</b><span class="cr">${esc(a.cname || a.carrier || "")}</span>${isTL() ? `<span class="pcu">P:${fm(a.pallets)} C:${fm(a.cartons)} U:${fm(a.units)}</span>` : `<span class="pcu">P: ${fm(a.pallets)}</span><span class="pcu">C: ${fm(a.cartons)}</span><span class="pcu">U: ${fm(a.units)}</span>`}</div>`;
+  const card = (a, x, y, w, h) => `<div class="dmc ixc ${cls(a)}${dockSt(a) ? " dk-" + dockSt(a) : ""}${S.sel === a.key ? " sel" : ""}" data-k="${esc(a.key)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" title="${esc(`${a.id}　${a.carrier || ""}\n${hm(a.dt)}〜（${a.durMin || 30}分）　${a.status || ""}\nP:${fm(a.pallets)} C:${fm(a.cartons)} U:${fm(a.units)}　ドア ${doorOf(a)}`)}"><b>${esc(a.id)}${dockStTag(a)}</b><span class="cr">${esc(a.cname || a.carrier || "")}</span>${isTL() ? `<span class="pcu">P:${fm(a.pallets)} C:${fm(a.cartons)} U:${fm(a.units)}</span>` : `<span class="pcu">P: ${fm(a.pallets)}</span><span class="pcu">C: ${fm(a.cartons)}</span><span class="pcu">U: ${fm(a.units)}</span>`}</div>`;
   const out = [];
   if (!isTL()) {
     // グリッド：左に 時刻・P・C・U、上にドア
@@ -2332,18 +2349,18 @@ function dmCard(a, x, w, bp, R) {
       + (over ? `<i class="mk ng" title="${bp.why === "lim" ? "同時着車の上限を超えています" : "バースが足りません"}">不足</i>` : "")
       + (moved ? `<i class="mk mv rst" data-rst="${esc(a.key)}" title="時刻変更（予約 ${hmm(start0(a))}）。クリックで予約時刻に戻す">↺</i>` : "");
     // ドックマスター表示では、負荷（LH不足など）の枠線は出さない（ドックマスターと同じ見た目）
-    return `<div class="dmc dmx ${dmState(a)}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
+    return `<div class="dmc dmx ${dmState(a)}${dockSt(a) ? " dk-" + dockSt(a) : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
       style="left:${x + 1}px;top:${y0 + 1}px;width:${w - 2}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(tip)}">
-      <div class="x1"><b>${esc(a.id)}</b>${mk ? `<span class="mks">${mk}</span>` : ""}</div>
+      <div class="x1"><b>${esc(a.id)}</b>${dockStTag(a)}${mk ? `<span class="mks">${mk}</span>` : ""}</div>
       <div class="x2">${esc(a.code)}${a.code ? " " : ""}${esc(a.cname)}</div>
       <div class="x3">P: ${a.pallets == null ? "-" : fmt(a.pallets)}</div><div class="x3">C: ${a.cartons == null ? "-" : fmt(a.cartons)}</div><div class="x3">U: ${a.units == null ? "-" : fmt(a.units)}</div>
     </div>`;
   }
-  return `<div class="dmc${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}" data-k="${esc(a.key)}"
+  return `<div class="dmc${dockSt(a) ? " dk-" + dockSt(a) : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}" data-k="${esc(a.key)}"
     style="--cc:${fi >= 0 ? floorColor(fi) : "#9aa8b8"};left:${x + 2}px;top:${y0 + 1}px;width:${w - 4}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(tip)}">
     <div class="d1"><b>${hmm(win.s)}</b><span class="u">${a.units == null ? "U?" : fmt(a.units) + "U"}</span></div>
     ${tags ? `<div class="d4">${tags}</div>` : ""}
-    <div class="d2">${esc(a.id)}</div>
+    <div class="d2">${esc(a.id)}${dockStTag(a)}</div>
     <div class="d3">${esc(a.cname)}${a.code ? ` <small>${esc(a.code)}</small>` : ""}</div>
   </div>`;
 }
@@ -2768,8 +2785,28 @@ function renderStats(R) {
 // t: undefined=今の時刻のまま / null=予約時刻に戻す / 数値=その時刻（0:00からの分）に動かす
 // 手で動かす前の位置を o に控えておき、詳細の「元位置」ボタンで戻せるようにする（最初に動かす前の位置を残す）
 const posKey = v => v && v.f ? [v.f, v.b || "", v.t == null ? "" : v.t].join("|") : "";
+/* 当日の便の、ドックダッシュボードでの状態（/dock/placement/<便>）：arrive＝着車中・done＝完了・noshow＝来ない。当日以外は出さない */
+function dockSt(a) {
+  if (!a || !S.date || S.date !== planToday()) return "";
+  const p = (S.place || {})[a.id]; if (!p) return "";
+  return p.noshow ? "noshow" : p.status === "arrive" ? "arrive" : p.status === "done" ? "done" : "";
+}
+function dockStTag(a) {
+  const k = dockSt(a), p = (S.place || {})[a.id] || {};
+  const t = v => { if (!v) return ""; const d = new Date(v); return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  return k === "arrive" ? `<i class="dk" title="ドックダッシュボード：着車中（${t(p.arriveAt)}〜${p.arriveBay ? " " + esc(p.arriveBay) : ""}）">着 ${t(p.arriveAt)}</i>`
+    : k === "done" ? `<i class="dk" title="ドックダッシュボード：完了（${t(p.doneAt)}）">完了</i>` : k === "noshow" ? `<i class="dk" title="ドックダッシュボード：来ない">来ない</i>` : "";
+}
+// 当日の計画を動かすときは一度確かめる（翌日と間違えないように）。はいなら30分は聞かない
+let todayOkAt = 0;
+function todayGuard() {
+  if (VIEW || !S.date || S.date !== planToday() || Date.now() - todayOkAt < 30 * 60000) return true;
+  if (!confirm(`いま見ているのは「当日」（${dateLabel(S.date)}）の計画です。今日の作業中の便を動かします。\n\n明日の計画を作るときは「翌日」に切り替えてください。\n\nこのまま当日の計画を変えますか？`)) { render(); return false; }
+  todayOkAt = Date.now(); return true;
+}
 function setAssign(key, f, bay, t) {
   if (roBlock()) return;
+  if (!todayGuard()) return;
   const a = S.appts.find(x => x.key === key); if (!a) return;
   pushUndo();
   const cur = S.plan.assign[key] || {};
@@ -4365,6 +4402,8 @@ function setupDB() {
     if (S.date && S.src === "saved") rebuildAppts(false); else if (S.date) markDseg(); else first();
   });
   // ドックの予約：「ドック表示中」のとき、または IDX からの追加・時刻の変更を重ねるとき（どの予約を見ていても）に作り直す
+  // ドックダッシュボードの状態（当日の便の着車・完了）
+  listen(dock.child("placement"), "dock/placement", s => { S.place = s.val() || {}; if (S.date && S.date === planToday() && S.appts.length) render(); });
   listen(dock.child("master"), "dock/master", s => { S.masters.current = normalizeMaster(s.val()); gotCur = true; if (S.date && (S.src === "current" || S.idxAdded)) rebuildAppts(false); else first(); });
   listen(dock.child("idxAdded"), "dock/idxAdded", s => { const v = s.val() || null; if (JSON.stringify(v) === JSON.stringify(S.idxAdded || null)) return; S.idxAdded = v; if (S.date) rebuildAppts(false); });
   listen(dock.child("doorState"), "dock/doorState", s => { S.doorNow = s.val() || {}; doorLoaded = true; setTimeout(archiveOld, 3000); if (document.getElementById("dpModal").classList.contains("show") && !dpList.some(x => x.key)) { dpList = doorDiff().map(x => ({ ...x, key: null, sel: false })); renderDoorTab(); } });
