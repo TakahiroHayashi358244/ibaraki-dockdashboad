@@ -681,11 +681,16 @@ html.view .vsum{max-width:720px;}
 .sh-bar .vs-kpi b{font-size:15px;line-height:1.25;}
 .sh-bar .sh-dt{white-space:nowrap;}
 html.view .sh-bar{flex-wrap:wrap;}
-html.view .sh-bar .vs-kpis{width:100%;}
+html.view .sh-bar .vs-kpis{width:100%;} html.view .sh-bar .sh-bl{flex:1 1 100%;flex-wrap:wrap;} html.view .sh-bar .sh-br{flex:1 1 100%;}
 html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 #unTgl{font-size:12px;padding:4px 10px;color:#6b5a00;border-color:#e6d27a;background:#fffbe6;} #unTgl.on{background:#f5e08a;color:#3d3300;}
 .sh-bar{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:12px;color:var(--sub);}
-.sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
+/* 上の行：左＝数値（一覧の幅）、右＝「全て」と CSV（配置の幅）。下の一覧：配置と同じ 6.5：3.5 */
+.sh-bar .sh-bl{flex:6.5 1 0;min-width:0;display:flex;align-items:center;gap:8px;}
+.sh-bar .sh-br{flex:3.5 1 0;min-width:0;display:flex;align-items:center;gap:8px;}
+html:not(.view) .sh-bar{gap:14px;}
+.sh-bar .sh-all{margin:0;}
+.sh-bar button.sh-csv{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
 .sh-main{display:flex;gap:14px;align-items:flex-start;}
 .sh-list{min-width:0;flex:6.5 1 0;}   /* 一覧：右の配置＝6.5：3.5。狭い画面では一覧の幅を詰め、表は枠の中で横にスクロール */
 .sh-list .xsh{display:block;box-sizing:border-box;}
@@ -2517,9 +2522,6 @@ function viewSumHTML(R) {
     : c.k === "p" ? `<td class="xn">${fmt(sum("pallets"))}</td>` : c.k === "cc" ? `<td class="xn">${fmt(sum("cartons"))}</td>` : c.k === "u" ? `<td class="xn">${fmt(sum("units"))}</td>` : "<td></td>").join("")}</tr>`;
   // フロアの絞り込みボタン
   const cnt = f => ALL.filter(a => f === "-" ? !cellOf(a).f : cellOf(a).f === f).length;
-  // 一覧の上：いま一覧に出している便（フロアの絞り込みは右のフロア別の配置の枠を押す。「全て」で戻す）
-  const flNm = shFl === "-" ? "未割当" : shFl;
-  const flb = `<div class="sh-fl"><span class="sh-cur">${shFl ? `<b style="color:${shFl === "-" ? "#b45309" : floorColor(fi[shFl] || 0)}">${esc(flNm)}</b> の便 ${L.length}台を表示中` : `全ての便 ${ALL.length}台`}</span></div>`;
   // 右側：フロア別の配置（人員・能力と割り当てた便）
   const side = S.floors.map((f, i) => {
     const t = R.F[f.name].tot, col = floorColor(i);
@@ -2534,10 +2536,10 @@ function viewSumHTML(R) {
       <div class="sps">${pc || `<span class="sp-e">配置なし</span>`}</div></div>`;
   }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
   return `<div class="vsum">
-    <div class="sh-bar"><div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span><button type="button" onclick="shCsv()">CSVで保存</button></div>
-    <div class="sh-main"><div class="sh-list">${flb}
+    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span></div><div class="sh-br">${S.floors.length ? `<button type="button" class="sh-all${shFl ? "" : " on"}" onclick="setShFl('')" title="右のフロアの枠を押すとそのフロアの便だけ一覧に出します。ここで全ての便に戻します">全て <small>${ALL.length}</small></button>` : ""}<button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
+    <div class="sh-main"><div class="sh-list">
     ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">${ALL.length ? "このフロアの便はありません" : "この日の予約はありません"}</div>`}</div>
-    ${S.floors.length ? `<div class="sh-side"><div class="vs-sec"><button type="button" class="sh-all${shFl ? "" : " on"}" onclick="setShFl('')" title="フロアの枠を押すとそのフロアの便だけ一覧に出します。ここで全ての便に戻します">全て <small>${ALL.length}</small></button></div><div class="sh-sbox">${side}</div></div>` : ""}</div>
+    ${S.floors.length ? `<div class="sh-side"><div class="sh-sbox">${side}</div></div>` : ""}</div>
     <div class="vs-ft">${VIEW ? "閲覧専用です。変更はPCの着車プランから行ってください。" : ""}見出しを押すと並べ替えます。便番号を押すと詳細を出します。${VIEW ? "" : "フロアの欄で割り当てを変えられます（バースは自動）。"}</div></div>`;
 }
 function renderStats(R) {
