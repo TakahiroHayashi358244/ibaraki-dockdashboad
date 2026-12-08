@@ -1195,7 +1195,8 @@ if (EMBED) {
   try { const c = JSON.parse(localStorage.getItem("chakusha_planm_cfg") || "{}"); if (src0) c.dmSrc = src0; if (ie0) c.ixEmpty = ie0 === "1"; localStorage.setItem("chakusha_planm_cfg", JSON.stringify(c)); } catch (e) { /* 無視 */ }
   window.addEventListener("message", e => { const d = e.data || {}; if (d.planView === "dm" || d.planView === "haichi") setDmView(d.planView); if (typeof d.planTl === "boolean" && d.planTl !== !!CFG.tl) setTl(d.planTl);
     if (d.planSrc === "idx" || d.planSrc === "floor") { CFG.dmSrc = d.planSrc; render(); }
-    if (typeof d.planIe === "boolean") { CFG.ixEmpty = d.planIe; render(); } });
+    if (typeof d.planIe === "boolean") { CFG.ixEmpty = d.planIe; render(); }
+    if (d.planRepaint) { const h = document.documentElement; h.style.opacity = "0.999"; requestAnimationFrame(() => requestAnimationFrame(() => { h.style.opacity = ""; })); render(); } });
 }
 // 単体で開いたとき（前の「着車プラン（スマホ）」をホーム画面に保存していた等）は、スマホの現場ビューの着車プランへ移す（確認用に ?direct=1 で単体表示）
 if (VIEW && !EMBED && !/[?&]direct=1/.test(location.search)) location.replace("m.html?v=plan");
@@ -1981,6 +1982,9 @@ function ixFix() {
   r.style.setProperty("--sx", (w.scrollLeft / z) + "px"); r.style.setProperty("--sy", (w.scrollTop / z) + "px");
 }
 document.getElementById("gridWrap").addEventListener("scroll", ixFix, { passive: true });
+// ほかのアプリ・タブ（アマゾンの商品ページなど）から戻ったときに白いままにならないよう、描き直す
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; const h = document.documentElement; h.style.opacity = "0.999"; requestAnimationFrame(() => requestAnimationFrame(() => { h.style.opacity = ""; })); });
+window.addEventListener("pageshow", e => { if (e.persisted && S.appts.length) render(); });
 function idxHTML(availW) {
   const base = dateBase(), L = S.appts.filter(a => a.dt);
   if (!L.length) return `<div class="empty">${dateLabel(S.date)} の予約がありません</div>`;

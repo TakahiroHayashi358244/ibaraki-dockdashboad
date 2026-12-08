@@ -2868,7 +2868,21 @@ try {
   else { const v = localStorage.getItem("mView"); if (v && VIEWS.some(x => x.id === v)) setView(v); else setView("dock"); }
 } catch (e) { setView("dock"); }
 setInterval(render, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { render(); mRepaint(); } });
+/* アマゾンの商品ページなど、ほかのアプリ・タブから戻ったときに画面が白いままになることがある（ホーム画面のアプリで起きやすい）。
+   戻ったときに描き直させる：全体を一度だけ動かして再描画し、着車プランの埋め込みが空になっていれば読み直す */
+function mRepaint() {
+  const h = document.documentElement;
+  h.style.opacity = "0.999";
+  requestAnimationFrame(() => requestAnimationFrame(() => { h.style.opacity = ""; }));
+  const f = document.querySelector("#v-plan > iframe");
+  if (!f) return;
+  let blank = false;
+  try { const d = f.contentDocument; blank = !d || !d.body || !d.body.childElementCount || d.location.href === "about:blank"; } catch (e) { blank = false; }
+  if (blank) { const u = f.src; f.src = "about:blank"; setTimeout(() => { f.src = u; }, 50); }
+  else if (f.contentWindow) f.contentWindow.postMessage({ planRepaint: 1 }, "*");
+}
+window.addEventListener("pageshow", e => { if (e.persisted) { render(); mRepaint(); } });
 </script>
 </body>
 </html>
