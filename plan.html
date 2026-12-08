@@ -706,16 +706,19 @@ html:not(.view) .sh-bar{gap:14px;}
 .sh-side .vs-fl.dov{box-shadow:0 0 0 2px #f5b400 inset;background:#fffbe6;}
 .sh-side{flex:3.5 1 0;min-width:0;}
 .sh-side .vs-sec{margin:0;padding:0 2px 5px;display:flex;align-items:flex-end;gap:8px;box-sizing:border-box;white-space:nowrap;overflow:hidden;}
-.sh-sbox{max-height:calc(100vh - 200px);overflow:auto;box-sizing:border-box;border:1px solid #c9d2da;background:#f7f9fa;padding:6px 6px 1px;font-size:calc(12px * var(--sz, 1));}
+.sh-sbox{max-height:calc(100vh - 200px);overflow:auto;box-sizing:border-box;border:1px solid #c9d2da;background:#f7f9fa;padding:6px;font-size:calc(12px * var(--sz, 1));display:flex;flex-direction:column;gap:.42em;}
+.sh-sbox .vs-fl[data-fl]{flex:1 1 0;min-height:0;overflow:hidden;margin:0;}   /* フロアの枠は同じ高さ */
+.sh-sbox .vs-un{flex:none;margin:0;}
+.sh-sbox.ovf .vs-fl[data-fl]{flex:none;}
 /* 配置の枠の中は文字の大きさ（--sz）に合わせて全部が伸び縮みする */
-.sh-sbox .vs-fl{padding:.4em .75em .5em;margin-bottom:.42em;border-radius:.8em;}
+.sh-sbox .vs-fl{padding:.4em .75em .5em;border-radius:.8em;}
 .sh-sbox .vs-fl .nm{font-size:1.25em;} .sh-sbox .vs-fl .n{font-size:1.17em;} .sh-sbox .vs-fl .n small{font-size:.8em;}
 .sh-sbox .vs-fl .u{font-size:1em;} .sh-sbox .vs-fl .r2{font-size:.92em;gap:.7em;} .sh-sbox .vs-fl .r2 b{font-size:1.1em;}
 .sh-sbox .vs-bar{height:.42em;margin-top:.3em;}
 .sh-sbox .vs-fl .r1x{gap:.7em;white-space:nowrap;overflow:hidden;}   /* 1行目に値をまとめる */
 .sh-sbox .vs-fl .r1x .kv{font-size:.92em;color:var(--sub);font-variant-numeric:tabular-nums;} .sh-sbox .vs-fl .r1x .kv b{color:var(--ink);font-size:1.1em;}
 .sh-sbox .vs-fl .r1x .u{flex:none;}
-.sh-sbox .sps{grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:.2em .35em;margin-top:.4em;}
+.sh-sbox .sps{grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:calc(.2em + var(--rg, 0px)) .35em;margin-top:calc(.4em + var(--rg, 0px));}
 .sh-sbox .sp{font-size:.96em;line-height:1.55;gap:.25em;padding:0 .35em 0 .15em;}
 .sh-sbox .sps .sp .nm{font-size:1em;}
 .sh-sbox .sp i{font-size:.8em;width:1.5em;height:1.5em;line-height:1.5em;}
@@ -2488,15 +2491,30 @@ function fitShSide() {
   if (bx) { bx.style.height = bx.style.maxHeight = h + "px"; fitShBox(bx); }
 }
 // 配置の枠：スクロールなしで枠いっぱいに収まる文字の大きさを探す（大きすぎず小さすぎず 0.6〜2倍）
+// 各フロアの枠は同じ高さで、枠全体を縦いっぱいに使う（未割当の枠は中身の高さ）。
+// 文字の大きさは、どのフロアも枠に収まり、1行目（値）が横にはみ出さない最大（0.6〜2倍）。
+// 余った高さは名前のカードの行の間に配る（行の間隔は全フロア共通。人数の少ないフロアは下が空く）
 function fitShBox(bx) {
-  const rows = bx.querySelectorAll(".r1x");   // 1行目（値）がはみ出さない大きさまで
-  const ok = z => { bx.style.setProperty("--sz", z); return bx.scrollHeight <= bx.clientHeight + 1 && [...rows].every(r => r.scrollWidth <= r.clientWidth + 1); };
+  const rows = bx.querySelectorAll(".r1x"), cards = [...bx.querySelectorAll(".vs-fl[data-fl]")];
+  bx.style.setProperty("--rg", "0px");
+  const ok = z => { bx.style.setProperty("--sz", z);
+    return bx.scrollHeight <= bx.clientHeight + 1 && cards.every(c => c.scrollHeight <= c.clientHeight + 1) && [...rows].every(r => r.scrollWidth <= r.clientWidth + 1); };
   bx.style.overflow = "hidden";
   let lo = 0.6, hi = 2;
-  if (!ok(lo)) { bx.style.overflow = "auto"; return; }   // いちばん小さくしても入らないときはスクロール
-  if (ok(hi)) return;
-  for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
-  ok(lo);
+  if (!ok(lo)) { bx.style.overflow = "auto"; bx.classList.add("ovf"); return; }   // いちばん小さくしても入らないときはスクロール
+  bx.classList.remove("ovf");
+  if (!ok(hi)) { for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } ok(lo); }
+  // 行の間隔：いちばん余裕の少ないフロアに合わせる
+  let rg = Infinity;
+  cards.forEach(c => {
+    const sp = c.querySelector(".sps"); if (!sp) return;
+    const ch = [...sp.children].filter(x => x.classList.contains("sp")); if (!ch.length) return;
+    const n = new Set(ch.map(x => x.offsetTop)).size;
+    const pb = parseFloat(getComputedStyle(c).paddingBottom) || 0;
+    const free = c.getBoundingClientRect().bottom - pb - sp.getBoundingClientRect().bottom - 1;
+    rg = Math.min(rg, free / n);
+  });
+  if (isFinite(rg) && rg > 0) bx.style.setProperty("--rg", Math.floor(rg) + "px");
 }
 function viewSumHTML(R) {
   shR = R;
