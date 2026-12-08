@@ -688,7 +688,7 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 .sh-bar button{margin-left:auto;font:inherit;font-weight:700;color:#0f5f86;background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:3px 12px;cursor:pointer;}
 .sh-main{display:flex;gap:14px;align-items:flex-start;}
 .sh-list{min-width:0;flex:0 1 auto;}
-.sh-side .vs-sec small{display:block;font-weight:600;font-size:10.5px;color:#8796a5;margin-top:1px;}
+.sh-side .vs-sec small{font-weight:600;font-size:10.5px;color:#8796a5;overflow:hidden;text-overflow:ellipsis;}
 .sps{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px;margin-top:5px;}
 .sp{display:flex;align-items:center;gap:3px;font-size:11.5px;line-height:18px;background:#f4f6f8;border:1px solid #e3e8ed;border-radius:4px;padding:0 4px 0 2px;min-width:0;}
 .sp.dg{cursor:grab;} .sp.dg:hover{background:#fff8e1;border-color:#e6d27a;} .sp.drg{opacity:.4;}
@@ -698,11 +698,12 @@ html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 .sp .tm{font-size:9.5px;color:#8796a5;flex:none;}
 .sp-e{font-size:11px;color:#8796a5;}
 .sh-side .vs-fl.dov{box-shadow:0 0 0 2px #f5b400 inset;background:#fffbe6;}
-.sh-side{flex:0 0 340px;max-height:calc(100vh - 170px);overflow:auto;box-sizing:border-box;border:1px solid #c9d2da;background:#f7f9fa;padding:6px 6px 2px;}
-.sh-side .vs-sec{position:sticky;top:-6px;z-index:1;background:#f7f9fa;margin:-6px -6px 5px;padding:6px 8px 4px;}
+.sh-side{flex:0 0 340px;min-width:0;}
+.sh-side .vs-sec{margin:0;padding:0 2px 5px;display:flex;align-items:flex-end;gap:8px;box-sizing:border-box;white-space:nowrap;overflow:hidden;}
+.sh-sbox{max-height:calc(100vh - 200px);overflow:auto;box-sizing:border-box;border:1px solid #c9d2da;background:#f7f9fa;padding:6px 6px 1px;}
 .sh-side .vs-fl{cursor:pointer;} .sh-side .vs-fl:hover{background:#fbfcfd;} .sh-side .vs-fl.on{box-shadow:0 0 0 2px #0f5f86 inset;}
 .sh-side .vs-un{border-left-color:#b45309;} .sh-side .vs-un .nm{color:#b45309;}
-html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:100%;max-height:none;}
+html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:100%;} html.view .sh-sbox{max-height:none;}
 .sh-fl{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 5px;}
 .sh-fl button{font:inherit;font-size:12px;font-weight:700;color:var(--fc,#33414e);background:#fff;border:1px solid #c9d6e0;border-radius:6px;padding:2px 10px;cursor:pointer;}
 .sh-fl button small{font-weight:600;color:var(--sub);font-size:11px;}
@@ -2458,9 +2459,9 @@ function shCsv() {
 // 絞り込みで便が少なく表が短いときは、狭くなりすぎないよう 320px は取る
 function fitShSide() {
   const l = document.querySelector(".sh-list"), sd = document.querySelector(".sh-side"); if (!l || !sd || VIEW) return;
-  const t = document.getElementById("xsh") || l.querySelector(".empty") || l;
-  sd.style.marginTop = Math.max(0, t.getBoundingClientRect().top - l.getBoundingClientRect().top) + "px";
-  sd.style.height = sd.style.maxHeight = Math.max(320, t.offsetHeight) + "px";
+  const t = document.getElementById("xsh") || l.querySelector(".empty") || l, hd = sd.querySelector(".vs-sec"), bx = sd.querySelector(".sh-sbox");
+  if (hd) hd.style.height = Math.max(0, t.getBoundingClientRect().top - l.getBoundingClientRect().top) + "px";   // 説明は絞り込みボタンの行（表の上の余白）に
+  if (bx) bx.style.height = bx.style.maxHeight = Math.max(320, t.offsetHeight) + "px";
 }
 function viewSumHTML(R) {
   shR = R;
@@ -2505,7 +2506,7 @@ function viewSumHTML(R) {
     <div class="sh-bar"><div class="vs-kpis">${kpi("予約", fmt(S.appts.length))}${kpi("Units", fmt(tot.u))}${kpi("未割当", fmt(un), un)}${kpi("IN HC", fmt(tot.hc))}${kpi("IN LH", fmt1(tot.lh))}${kpi("処理可能", fmt(tot.cap))}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span><button type="button" onclick="shCsv()">CSVで保存</button></div>
     <div class="sh-main"><div class="sh-list">${flb}
     ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">${ALL.length ? "このフロアの便はありません" : "この日の予約はありません"}</div>`}</div>
-    ${S.floors.length ? `<div class="sh-side"><div class="vs-sec">フロア別の配置${VIEW ? "" : `<small>名前をほかのフロアへ動かすと配置ダッシュボードも変わります${TEST ? "（テスト版は画面だけ）" : ""}</small>`}</div>${side}</div>` : ""}</div>
+    ${S.floors.length ? `<div class="sh-side"><div class="vs-sec"${VIEW ? "" : ` title="名前をほかのフロアの枠へ動かすと、配置ダッシュボードのフロア異動も変わります（工程はそのまま。配置ダッシュボードの「1つ戻す」で戻せます）${TEST ? "\nテスト版は画面の中だけで、配置ダッシュボードには書きません" : ""}"`}>フロア別の配置${VIEW ? "" : `<small>名前を動かすと配置ダッシュボードも変わります${TEST ? "（テスト版は画面だけ）" : ""}</small>`}</div><div class="sh-sbox">${side}</div></div>` : ""}</div>
     <div class="vs-ft">${VIEW ? "閲覧専用です。変更はPCの着車プランから行ってください。" : ""}見出しを押すと並べ替えます。便番号を押すと詳細を出します。${VIEW ? "" : "フロアの欄で割り当てを変えられます（バースは自動）。"}</div></div>`;
 }
 function renderStats(R) {
