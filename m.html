@@ -692,7 +692,7 @@ body[data-v="prog"] header{background:#0f766e;}
 .pk-np i.npx{color:#64748b;font-weight:700;}
 .pk-np{display:flex;align-items:baseline;gap:6px;padding:4px 9px;border-bottom:1px dashed var(--line);font-size:12px;color:#1d4ed8;font-weight:800;}
 .pk-np b{font-size:16px;color:var(--ink);} .pk-np span{margin-left:auto;font-weight:700;color:var(--sub);font-size:11px;} .pk-np i{font-style:normal;} .pk-np i.un{color:#dc2626;font-weight:800;}
-.h9999{padding:6px 12px 10px;font-size:12px;color:var(--mut,#64748b);} .h9999 label{display:inline-flex;align-items:center;gap:6px;}
+.h9999{display:flex;align-items:center;gap:5px;margin:8px 2px 4px;padding:6px 8px;border:1px dashed #b8c2cc;border-radius:8px;font-size:11px;line-height:1.35;color:#55606b;background:#fff;} .h9999 input{margin:0;flex:none;}
 </style>
 </head>
 <body data-v="dock">
@@ -715,7 +715,6 @@ body[data-v="prog"] header{background:#0f766e;}
     <div class="col arrive"><div class="col-h"><b id="n-arrive">0</b>着車</div><div class="col-b" id="l-arrive"></div></div>
     <div class="col done"><div class="col-h"><b id="n-done">0</b>完了</div><div class="col-b" id="l-done"></div></div>
   </div>
-  <div class="h9999" id="h9999" hidden></div>
 </div>
 
 <!-- ② 着車プラン -->
@@ -993,14 +992,14 @@ function renderDock() {
   const g = { plan: [], arrive: [], done: [] };
   const n9 = dockCards.filter(is9999).length;
   dockCards.forEach(c => { if (g[c.status] && (show9999 || !is9999(c))) g[c.status].push(c); });
-  { const el = document.getElementById("h9999"); el.hidden = !n9;
-    el.innerHTML = n9 ? `<label><input type="checkbox" ${show9999 ? "checked" : ""} onchange="setShow9999(this.checked)"> ドック9999の便（${n9}件）も表示する</label>` : ""; }
+  // 切替は完了の列の一番下に出す（ドック9999の便があるときだけ）
+  const h9 = n9 ? `<label class="h9999"><input type="checkbox" ${show9999 ? "checked" : ""} onchange="setShow9999(this.checked)">ドック9999の便（${n9}件）も表示</label>` : "";
   g.plan.sort((a, b) => (a.cxl - b.cxl) || ((a.start || 0) - (b.start || 0)));   // キャンセルは最後
   g.arrive.sort((a, b) => String(a.bay || "").localeCompare(String(b.bay || "")));
   g.done.sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   ["plan", "arrive", "done"].forEach(k => {
     document.getElementById("n-" + k).textContent = g[k].filter(c => !c.cxl).length;   // キャンセルは数えない
-    document.getElementById("l-" + k).innerHTML = g[k].length ? g[k].map(dockCardHTML).join("") : `<div class="empty">なし</div>`;
+    document.getElementById("l-" + k).innerHTML = (g[k].length ? g[k].map(dockCardHTML).join("") : `<div class="empty">なし</div>`) + (k === "done" ? h9 : "");
   });
   if (view === "dock") document.getElementById("sub").textContent = hhmm(Date.now());
   if (openId) fillSheet(openId);
