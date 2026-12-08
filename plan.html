@@ -797,8 +797,8 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
   header .o-more{order:10;} header #srcInfo{order:6;}
   header .o-imp{order:41;} header .o-pof{order:40;margin-left:auto;}   /* 2段目の右詰め：詳細取得・IDXから取込 */
   header .pcbr{display:block;order:11;flex-basis:100%;height:0;}
-  header #dmView{order:15;} header #dmOri{order:16;} header #dmModeL{order:17;} header #dmMode{order:17;} header .o-zoom{order:18;}   /* 2段目：表示の切り替え（左詰め） */
-  header #dmView,header #dmOri,header #dmModeL,header #dmMode,header .o-zoom{flex:none;}
+  header #dmSrcL{order:14;} header #dmSrc{order:14;} header #dmView{order:15;} header #dmOri{order:16;} header #dmModeL{order:17;} header #dmMode{order:17;} header .o-zoom{order:18;}   /* 2段目：表示の切り替え（左詰め） */
+  header #dmSrcL,header #dmSrc,header #dmView,header #dmOri,header #dmModeL,header #dmMode,header .o-zoom{flex:none;}
   /* その他：自動割当・割当解除・サマリ・ドック反映・ルール・過去分を書き出す・設定 */
   header .o-more{position:relative;display:inline-flex;}
   header .morepop{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:1300;flex-direction:column;align-items:stretch;gap:4px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(20,30,40,.18);}
@@ -826,7 +826,29 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
   header .hstats .legend{margin-left:10px;}
 }
 /* 表示の切り替え（ドックマスター／集計・グリッド／タイムライン・バースのみ／時刻も）のボタンは同じ幅（いちばん長い文字に合わせる。幅はJSで測る） */
-html:not(.view) header :is(#dmView,#dmOri,#dmMode) button{width:var(--segw,auto);text-align:center;}
+html:not(.view) header :is(#dmSrc,#dmView,#dmOri,#dmMode) button{width:var(--segw,auto);text-align:center;}
+#dmSrcL{font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;margin:0 -2px 0 0;}
+html.ixv #dmModeL,html.ixv #dmMode,html.ixv #unTgl{display:none!important;}   /* IDX表示は見るだけ：移動範囲・ドック外は使わない */
+html.view #dmSrcL,html.view #dmSrc,html.embed #dmSrcL,html.embed #dmSrc{display:none!important;}
+/* ===== IDX表示（ドックマスターと同じ並び） ===== */
+.ix{position:relative;font-family:inherit;color:#1f2a33;background:#fff;}
+.ix .ixh{position:sticky;top:0;z-index:5;background:#eef1f4;border-bottom:2px solid #c9d2da;}
+.ix .ixl{position:sticky;left:0;z-index:4;background:#fff;}
+.ix .ixcell{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;}
+.ix .ixdoor{font-weight:800;font-size:13px;color:#1f2a33;}
+.ix .ixdoor small{display:block;font-weight:600;font-size:9.5px;color:#8796a5;}
+.ix .ixtot{font-weight:700;font-size:12px;}
+.ix .ixslot{position:absolute;box-sizing:border-box;border-right:1px solid #eef0f2;border-bottom:1px solid #f1f3f5;color:#d5dbe1;font-size:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.ix .ixslot.hr{border-bottom-color:#d8dee4;} .ix .ixslot.hrv{border-right-color:#d8dee4;}
+.ix .ixt{font-size:11px;color:#55606b;justify-content:flex-end;padding-right:6px;} .ix .ixt.hr{font-weight:800;color:#1f2a33;font-size:12px;}
+.ix .ixs{border-right:1px solid #d8dee4;border-bottom:1px solid #d8dee4;font-size:12px;font-weight:600;}
+.dmc.ixc{position:absolute;z-index:2;box-sizing:border-box;border-radius:3px;border:1px solid #0f223b;background:#1f3a5f;color:#fff;padding:1px 4px;font-size:10.5px;line-height:12.5px;overflow:hidden;cursor:pointer;box-shadow:none;}
+.dmc.ixc.closed{background:#bdb76b;border-color:#8d8648;color:#1e1e10;}
+.dmc.ixc.inbay{background:#2e7d32;border-color:#1b5e20;color:#fff;}
+.dmc.ixc b{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;}
+.dmc.ixc .cr{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;}
+.dmc.ixc .pcu{display:block;white-space:nowrap;}
+.dmc.ixc.sel{outline:2px solid #f5b400;outline-offset:1px;}
 #dmModeL{font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;margin:0 -2px 0 4px;}
 html.view #dmModeL{display:none!important;}
 html.view header .o-pof{display:none!important;}
@@ -951,6 +973,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="mbr" aria-hidden="true"></span>
     <span class="pcbr" aria-hidden="true"></span><span class="sp sp2" aria-hidden="true"></span>
     <button class="btn mmenu" type="button" id="mMenuBtn" onclick="toggleMMenu()" aria-expanded="false">メニュー</button>
+    <span class="dlbl" id="dmSrcL">表示</span><span class="dseg" id="dmSrc" title="カードの置き方：IDX＝ドックマスター（IDX）と同じ並び（取り込んだ予約の今のドアのまま。見るだけ）／フロア＝フロア×バースの計画（ここでカードを動かして割り当てる）"><button type="button" data-s="idx" onclick="setDmSrc('idx')">IDX</button><button type="button" data-s="floor" onclick="setDmSrc('floor')">フロア</button></span>
     <span class="dseg" id="dmView" title="表示の切り替え：ドックマスター＝ドックマスターと同じ大きさ／集計＝便の一覧とフロア別の配置"><button type="button" data-v="dm" onclick="setDmView('dm')">ドックマスター</button><button type="button" data-v="sum" onclick="setDmView('sum')" title="便の一覧を表計算のような表で見る（1行＝1便。並べ替え・合計・CSVで保存）">集計</button></span>
     <span class="dseg mx" id="dmOri" title="表の向き：グリッド＝時刻が縦・バースが横／タイムライン＝時刻が横・バースが縦（IDX の Timeline View と同じ向き）"><button type="button" data-o="grid" onclick="setTl(false)">グリッド</button><button type="button" data-o="tl" onclick="setTl(true)">タイムライン</button></span>
     <span class="dlbl" id="dmModeL">移動範囲</span><span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
@@ -1859,6 +1882,7 @@ function render() {
     return;
   }
   if (isSum()) { markDmView(); wrap.innerHTML = viewSumHTML(R); fitShSide(); return; }
+  if (isIdx()) { markDmView(); const sc0 = wrap.scrollTop, sl0 = wrap.scrollLeft; wrap.innerHTML = idxHTML(wrap.clientWidth - 2); wrap.scrollTop = sc0; wrap.scrollLeft = sl0; return; }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
   NMW = allNar() ? 46 : isTL() ? 40 : 64;   // 配置の名前の列：スマホの「全部」では細く。タイムラインでは名前を横に並べる帯の高さ
@@ -1911,6 +1935,86 @@ function render() {
   zv.textContent = CFG.fit !== false ? "幅合わせ" : Math.round(z * 100) + "%";
   zv.title = CFG.fit !== false ? "画面の幅に合わせて表示中（−／＋で倍率を固定）" : "クリックで画面の幅に合わせる";
   wrap.scrollTop = sc; wrap.scrollLeft = sl;
+}
+/* ============ IDX表示：ドックマスター（IDX の Day Schedule）と同じ並び ============
+   取り込んだ予約を、今のドア（IDXから返ってきたドア。無ければ取込時の Dock）の列に置く。見るだけ（動かすのはフロア表示で）。
+   グリッド＝時刻が縦・ドアが横（左に1時間ごとの P・C・U）／タイムライン＝ドアが縦・時刻が横（見出しに1時間ごとの P・C・U）。
+   並べるのは予約のあるドアだけ（番号の小さい順）。ドアの無い便は「未設定」の列。キャンセルの便は出さない（IDX と同じ） */
+function idxHTML(availW) {
+  const base = dateBase(), L = S.appts.filter(a => a.dt);
+  if (!L.length) return `<div class="empty">${dateLabel(S.date)} の予約がありません</div>`;
+  const doorOf = a => { const d = String(curDoor(a) || "").trim(); return d || "未設定"; };
+  const doors = [...new Set(L.map(doorOf))].sort((x, y) => (x === "未設定") - (y === "未設定") || String(x).localeCompare(String(y), "ja", { numeric: true }));
+  const st = a => (a.dt - base) / 60000, en = a => st(a) + Math.max(15, a.durMin || 30);
+  const h0 = Math.max(0, Math.floor(Math.min(...L.map(st)) / 60)), h1 = Math.min(24, Math.ceil(Math.max(...L.map(en)) / 60)), NH = Math.max(1, h1 - h0);
+  // 1時間ごとの P・C・U（開始の時間で数える）と、全体
+  const hs = Array.from({ length: NH }, () => ({ p: 0, c: 0, u: 0 })), tot = { p: 0, c: 0, u: 0 };
+  L.forEach(a => { const k = Math.floor(st(a) / 60) - h0; [[ "p", "pallets"], ["c", "cartons"], ["u", "units"]].forEach(([x, y]) => { tot[x] += a[y] || 0; if (hs[k]) hs[k][x] += a[y] || 0; }); });
+  // 同じドアで時間が重なる便は横（タイムラインは縦）に並べる
+  const lane = {}, lanes = {};
+  doors.forEach(d => {
+    const ends = [];
+    L.filter(a => doorOf(a) === d).sort((a, b) => st(a) - st(b)).forEach(a => { let i = ends.findIndex(e => e <= st(a)); if (i < 0) { i = ends.length; ends.push(0); } ends[i] = en(a); lane[a.key] = i; });
+    lanes[d] = Math.max(1, ends.length);
+  });
+  const fm = n => fmt(n || 0), hh = h => `${h}:00`, mm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+  // 色は IDX と同じ：CLOSED＝オリーブ／着いて作業中（CHECKED_IN など）＝緑／予定（ARRIVAL_SCHEDULED など）＝紺
+  const cls = a => { const t = String(a.status || ""); return /CLOSED/i.test(t) ? "closed" : /SCHEDULED/i.test(t) ? "" : /CHECK|ARRIVED|RECEIV|UNLOAD|DOCKED/i.test(t) ? "inbay" : ""; };
+  const card = (a, x, y, w, h) => `<div class="dmc ixc ${cls(a)}${S.sel === a.key ? " sel" : ""}" data-k="${esc(a.key)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" title="${esc(`${a.id}　${a.carrier || ""}\n${hm(a.dt)}〜（${a.durMin || 30}分）　${a.status || ""}\nP:${fm(a.pallets)} C:${fm(a.cartons)} U:${fm(a.units)}　ドア ${doorOf(a)}`)}"><b>${esc(a.id)}</b><span class="cr">${esc(a.cname || a.carrier || "")}</span>${isTL() ? `<span class="pcu">P:${fm(a.pallets)} C:${fm(a.cartons)} U:${fm(a.units)}</span>` : `<span class="pcu">P: ${fm(a.pallets)}</span><span class="pcu">C: ${fm(a.cartons)}</span><span class="pcu">U: ${fm(a.units)}</span>`}</div>`;
+  const out = [];
+  if (!isTL()) {
+    // グリッド：左に 時刻・P・C・U、上にドア
+    const TW = 54, SW = 56, HD = 44, ROW = 24, left = TW + SW * 3;
+    const CW = Math.max(96, Math.floor((availW - left) / doors.length));
+    const W = left + CW * doors.length, H = HD + NH * 4 * ROW;
+    out.push(`<div class="ix" style="width:${W}px;height:${H}px">`);
+    // 見出し
+    out.push(`<div class="ixh" style="position:absolute;left:0;top:0;width:${W}px;height:${HD}px">`);
+    out.push(`<div class="ixcell ixl" style="left:0;top:0;width:${TW}px;height:${HD}px;font-weight:800;font-size:12px;background:#eef1f4">Dock<br>Door</div>`);
+    ["P", "C", "U"].forEach((k, i) => out.push(`<div class="ixcell" style="left:${TW + SW * i}px;top:0;width:${SW}px;height:${HD}px;flex-direction:column;border-left:1px solid #d8dee4"><span style="font-size:11px;color:#55606b;font-weight:800">${k}</span><span class="ixtot">${fm(tot[k.toLowerCase()])}</span></div>`));
+    doors.forEach((d, i) => out.push(`<div class="ixcell ixdoor" style="left:${left + CW * i}px;top:0;width:${CW}px;height:${HD}px;flex-direction:column;border-left:1px solid #d8dee4">${esc(d)}<small>${L.filter(a => doorOf(a) === d).length}台</small></div>`));
+    out.push(`</div>`);
+    // 時刻と P・C・U
+    for (let h = 0; h < NH; h++) {
+      for (let q = 0; q < 4; q++) { const y = HD + (h * 4 + q) * ROW; out.push(`<div class="ixslot ixt${q ? "" : " hr"}${q === 3 ? " hr" : ""}" style="left:0;top:${y}px;width:${TW}px;height:${ROW}px;color:${q ? "#55606b" : "#1f2a33"}">${mm((h0 + h) * 60 + q * 15)}</div>`); }
+      ["p", "c", "u"].forEach((k, i) => out.push(`<div class="ixcell ixs" style="left:${TW + SW * i}px;top:${HD + h * 4 * ROW}px;width:${SW}px;height:${4 * ROW}px">${fm(hs[h][k])}</div>`));
+    }
+    // ドアの枠（15分ごとの薄いドア番号）
+    doors.forEach((d, i) => { for (let r = 0; r < NH * 4; r++) out.push(`<div class="ixslot${r % 4 === 3 ? " hr" : ""}" style="left:${left + CW * i}px;top:${HD + r * ROW}px;width:${CW}px;height:${ROW}px">${esc(d)}</div>`); });
+    // カード
+    L.forEach(a => {
+      const i = doors.indexOf(doorOf(a)), n = lanes[doorOf(a)], w = Math.floor((CW - 4) / n);
+      const y = HD + (st(a) - h0 * 60) / 15 * ROW, h = Math.max(ROW - 2, (en(a) - st(a)) / 15 * ROW - 2);
+      out.push(card(a, left + CW * i + 2 + lane[a.key] * w, y + 1, w - 2, h));
+    });
+    out.push(`</div>`);
+    return out.join("");
+  }
+  // タイムライン：左にドア、上に時刻（1時間ごとの P・C・U）
+  const DW = 96, HD1 = 26, HD2 = 22, HD = HD1 + HD2, LH = 46;
+  const QW = Math.max(14, Math.floor((availW - DW) / (NH * 4)));
+  const rowsY = []; let y = HD; doors.forEach(d => { rowsY.push(y); y += LH * lanes[d]; });
+  const W = DW + QW * NH * 4, H = y;
+  out.push(`<div class="ix" style="width:${W}px;height:${H}px">`);
+  out.push(`<div class="ixh" style="position:absolute;left:0;top:0;width:${W}px;height:${HD}px">`);
+  out.push(`<div class="ixcell ixl" style="left:0;top:0;width:${DW}px;height:${HD}px;font-weight:800;font-size:13px;background:#eef1f4">Dock Door</div>`);
+  for (let h = 0; h < NH; h++) {
+    const x = DW + h * 4 * QW;
+    out.push(`<div class="ixcell" style="left:${x}px;top:0;width:${4 * QW}px;height:${HD1}px;font-weight:800;font-size:13px;border-left:1px solid #d8dee4">${hh(h0 + h)}</div>`);
+    out.push(`<div class="ixcell" style="left:${x}px;top:${HD1}px;width:${4 * QW}px;height:${HD2}px;font-size:11px;font-weight:700;gap:6px;border-left:1px solid #d8dee4;white-space:nowrap;overflow:hidden">P:${fm(hs[h].p)} C:${fm(hs[h].c)} U:${fm(hs[h].u)}</div>`);
+  }
+  out.push(`</div>`);
+  doors.forEach((d, i) => {
+    const ry = rowsY[i], rh = LH * lanes[d];
+    out.push(`<div class="ixcell ixl ixdoor" style="left:0;top:${ry}px;width:${DW}px;height:${rh}px;flex-direction:column;border-bottom:1px solid #d8dee4;border-right:1px solid #d8dee4"><small>ONSITE DOCK</small>${esc(d)}</div>`);
+    for (let q = 0; q < NH * 4; q++) out.push(`<div class="ixslot${q % 4 === 3 ? " hrv" : ""}" style="left:${DW + q * QW}px;top:${ry}px;width:${QW}px;height:${rh}px;border-bottom-color:#d8dee4"></div>`);
+  });
+  L.forEach(a => {
+    const i = doors.indexOf(doorOf(a)), x = DW + (st(a) - h0 * 60) / 15 * QW, w = Math.max(QW - 2, (en(a) - st(a)) / 15 * QW - 2);
+    out.push(card(a, x + 1, rowsY[i] + lane[a.key] * LH + 2, w, LH - 4));
+  });
+  out.push(`</div>`);
+  return out.join("");
 }
 /* ============ ドックマスター風の表（縦＝時刻・横＝フロアごとのバース） ============
    ・1行 = 15分。便は予約の長さ分の縦長カード
@@ -1967,15 +2071,20 @@ if (MQ_NARROW) { const f = () => { if (!isNarrow()) document.body.classList.remo
 const isHaichi = () => false;
 const isAll = () => isHaichi();
 const isSum = () => CFG.dmView === "sum";   // 集計（便の一覧の表）
+// 表示：IDX＝ドックマスター（IDX）と同じ並び（取り込んだ予約の今のドア。見るだけ）／フロア＝フロア×バースの計画
+const isIdx = () => !isSum() && CFG.dmSrc === "idx";
+function setDmSrc(v) { CFG.dmSrc = v === "idx" ? "idx" : "floor"; if (isSum()) CFG.dmView = "dm"; saveCfg(); render(); }
 function setDmView(v) { CFG.dmView = v === "sum" ? "sum" : ["all", "haichi"].includes(v) ? "haichi" : "dm"; if (v !== "dm") CFG.fit = true; saveCfg(); render(); }
 function fitSegW() {
-  const bs = [...document.querySelectorAll("header #dmView button, header #dmOri button, header #dmMode button")]; if (!bs.length) return;
+  const bs = [...document.querySelectorAll("header #dmSrc button, header #dmView button, header #dmOri button, header #dmMode button")]; if (!bs.length) return;
   document.documentElement.style.removeProperty("--segw");
   const w = Math.ceil(Math.max(...bs.map(b => b.getBoundingClientRect().width)));
   if (w > 0) document.documentElement.style.setProperty("--segw", w + "px");
 }
 if (!VIEW) { (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(fitSegW); window.addEventListener("load", fitSegW); }
 function markDmView() {
+  document.querySelectorAll("#dmSrc button").forEach(b => b.classList.toggle("on", !isSum() && b.dataset.s === (isIdx() ? "idx" : "floor")));
+  document.documentElement.classList.toggle("ixv", isIdx());
   const v = isSum() ? "sum" : isHaichi() ? "haichi" : "dm"; document.querySelectorAll("#dmView button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   const o = isTL() ? "tl" : "grid"; document.querySelectorAll("#dmOri button").forEach(b => b.classList.toggle("on", b.dataset.o === o));
 }
@@ -2966,13 +3075,13 @@ document.addEventListener("pointerdown", e => {
   const rst = e.target.closest("[data-rst]"); if (rst) { e.preventDefault(); resetTime(rst.dataset.rst); return; }
   const el = e.target.closest(".dmc[data-k]"); if (!el) return;   // キャンセルの便（data-k なし）は動かさない
   const pa = S.appts.find(x => x.key === el.dataset.k);
-  drag = { key: el.dataset.k, x: e.clientX, y: e.clientY, el, started: false, ghost: null, tg: null, locked: VIEW || isPinned(pa) };
+  drag = { key: el.dataset.k, x: e.clientX, y: e.clientY, el, started: false, ghost: null, tg: null, locked: VIEW || isPinned(pa) || isIdx(), ix: isIdx() };
 });
 document.addEventListener("pointermove", e => {
   if (!drag) return;
   if (!drag.started) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-    if (drag.locked) { const v = VIEW; drag = null; if (v) roBlock(); else toast("固定中のカードは動かせません。カードを押して「固定解除」してください"); return; }
+    if (drag.locked) { const v = VIEW, ix = drag.ix; drag = null; if (v) roBlock(); else if (ix) toast("IDX表示は見るだけです。カードを動かすときは「フロア」に切り替えてください"); else toast("固定中のカードは動かせません。カードを押して「固定解除」してください"); return; }
     drag.started = true;
     const r = drag.el.getBoundingClientRect();
     drag.top0 = r.top; drag.left0 = r.left;
