@@ -1581,7 +1581,7 @@ async function exportPast() {
 }
 let gotSaved = false;
 function archiveMaster(M) {
-  if (TEST) return;
+  if (TEST || VIEW) return;   // 閲覧専用（スマホ）は書かない（PC 版が保存する）。前は書こうとして「保存に失敗」と出ていた
   if (!fbDB || !M || !gotSaved) return;
   const d = masterDate(M); if (!d) return;
   const cur = S.masters.saved[d];
