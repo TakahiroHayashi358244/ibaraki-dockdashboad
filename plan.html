@@ -1891,7 +1891,22 @@ function render() {
     return;
   }
   if (isSum()) { markDmView(); wrap.innerHTML = viewSumHTML(R); fitShSide(); return; }
-  if (isIdx()) { markDmView(); const sc0 = wrap.scrollTop, sl0 = wrap.scrollLeft; wrap.innerHTML = idxHTML(wrap.clientWidth - 2); wrap.scrollTop = sc0; wrap.scrollLeft = sl0; return; }
+  if (isIdx()) {
+    markDmView(); const sc0 = wrap.scrollTop, sl0 = wrap.scrollLeft;
+    wrap.innerHTML = idxHTML(wrap.clientWidth - 2);
+    // 拡大・縮小（フロア表示と同じ：ピンチ・Ctrl＋ホイール・−／＋。幅合わせでは横幅に収める）
+    const root = wrap.querySelector(".ix");
+    if (root) {
+      const nw = root.offsetWidth || 1;
+      FITW = Math.max(PZ_MIN, Math.min(1, (wrap.clientWidth - 4) / nw));
+      if (CFG.fit !== false) FIT_Z = FITW;
+      const z = CFG.fit !== false ? FIT_Z : Math.max(FITW, zoomOf());
+      root.style.zoom = z;
+      const zv = document.getElementById("zoomVal");
+      if (zv) { zv.textContent = CFG.fit !== false ? "幅合わせ" : Math.round(z * 100) + "%"; zv.title = CFG.fit !== false ? "画面の幅に合わせて表示中（−／＋・ピンチで拡大）" : "クリックで画面の幅に合わせる"; }
+    }
+    wrap.scrollTop = sc0; wrap.scrollLeft = sl0; return;
+  }
   const sc = wrap.scrollTop, sl = wrap.scrollLeft;
   Object.assign(DM, isAll() ? DM_ALL : DM_FULL); markDmView();
   NMW = allNar() ? 46 : isTL() ? 40 : 64;   // 配置の名前の列：スマホの「全部」では細く。タイムラインでは名前を横に並べる帯の高さ
@@ -2912,7 +2927,7 @@ const PZ_MIN = 0.3, PZ_MAX = 3;
 const curZ = () => CFG.fit !== false ? FIT_Z : zoomOf();
 let pzSaveT = null;
 function zoomAt(nz, cx, cy) {
-  const wrap = document.getElementById("gridWrap"); const root = wrap && wrap.querySelector(".dm"); if (!root) return;
+  const wrap = document.getElementById("gridWrap"); const root = wrap && wrap.querySelector(".dm, .ix"); if (!root) return;   // フロア表示（.dm）・IDX表示（.ix）
   const oz = curZ(); nz = Math.max(Math.max(PZ_MIN, FITW), Math.min(PZ_MAX, nz));   // 横幅に収まる大きさより小さくしない
   if (Math.abs(nz - oz) < 0.002) return;
   const r = wrap.getBoundingClientRect();
