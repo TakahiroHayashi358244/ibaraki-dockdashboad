@@ -1914,6 +1914,9 @@ let renderLater = false;
 function render() {
   if (drag && drag.started) { renderLater = true; return; }   // ドラッグ中に描き直すと持っているカードが消えて表示が乱れるので、離してから描く
   renderLater = false;
+  // 集計の一覧：描き直してもスクロールの位置を保つ（メモの展開・保存、ほかの PC の変更などで一番上に戻らないように）
+  { const x = document.getElementById("xsh"); if (x && (x.scrollTop || x.scrollLeft)) { const st = [x.scrollTop, x.scrollLeft];
+      const back = () => { const n = document.getElementById("xsh"); if (n) { n.scrollTop = st[0]; n.scrollLeft = st[1]; } }; back(); setTimeout(back, 0); requestAnimationFrame(back); } }
   // 集計のメモ欄に入力中なら、描き直しても入力中の文字とカーソルを残す
   const ae = document.activeElement, mk = ae && ae.dataset && ae.dataset.mid ? { id: ae.dataset.mid, v: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
   if (mk) setTimeout(() => { const n = document.querySelector(`.xmm textarea[data-mid="${CSS.escape(mk.id)}"]`); if (n && document.activeElement !== n) { n.value = mk.v; n.focus(); try { n.setSelectionRange(mk.s, mk.e); } catch (x) {} } }, 0);
