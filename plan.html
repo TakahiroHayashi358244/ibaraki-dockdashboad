@@ -754,7 +754,7 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
 .xsh .xmw textarea.c1{height:calc(1.35em + 2px);padding-bottom:0;white-space:pre;}
 .xsh .xmx{flex:none;order:-1;font:inherit;font-size:10.5px;font-weight:800;min-width:20px;height:20px;margin-top:1px;border:1px solid #c9d6e0;background:#f1f5f9;color:#475569;border-radius:10px;padding:0 5px;cursor:pointer;}
 .xsh .xmx:hover{background:#e2e8f0;} .xsh .xmx.on{background:#2b7a9e;border-color:#2b7a9e;color:#fff;}
-.sh-pub{font:inherit;font-size:12px;font-weight:800;border:1px solid #c9d6e0;background:#fff;color:#475569;border-radius:6px;padding:4px 10px;cursor:pointer;margin-right:6px;}
+.sh-pub{font:inherit;font-size:12px;font-weight:800;border:1px solid #c9d6e0;background:#fff;color:#475569;border-radius:6px;padding:4px 10px;cursor:pointer;margin-left:auto;flex:none;white-space:nowrap;}
 .sh-pub.on{background:#f59e0b;border-color:#f59e0b;color:#fff;} .sh-pub small{font-weight:900;}
 .xsh td.xfs option{color:#1f2a33;font-weight:600;}
 .xsh{overflow:auto;max-height:calc(100vh - 230px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
@@ -2833,7 +2833,7 @@ function viewSumHTML(R) {
       <div class="sps">${pc || `<span class="sp-e">配置なし</span>`}</div></div>`;
   }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
   return `<div class="vsum">
-    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpiH}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span></div><div class="sh-br">${S.floors.length ? `<button type="button" class="sh-all${shFl ? "" : " on"}" onclick="setShFl('')" title="右のフロアの枠を押すとそのフロアの便だけ一覧に出します。ここで全ての便に戻します">全て <small>${ALL.length}</small></button>` : ""}${VIEW ? "" : (n => `<button type="button" class="sh-pub${n ? " on" : ""}" onclick="shPubMemos()" title="書き直したメモを、ドックダッシュボードのカードのメモに「【プラン】」の行で入れます">メモをドックへ反映${n ? ` <small>${n}</small>` : ""}</button>`)(S.appts.filter(a => planMemoPend(a.id)).length)}<button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
+    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpiH}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span>${VIEW ? "" : (n => `<button type="button" class="sh-pub${n ? " on" : ""}" onclick="shPubMemos()" title="書き直したメモを、ドックダッシュボードのカードのメモに「【プラン】」の行で入れます">メモをドックへ反映${n ? ` <small>${n}</small>` : ""}</button>`)(S.appts.filter(a => planMemoPend(a.id)).length)}</div><div class="sh-br"><button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
     <div class="sh-main"><div class="sh-list">
     ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">${ALL.length ? "このフロアの便はありません" : "この日の予約はありません"}</div>`}</div>
     ${S.floors.length ? `<div class="sh-side"><div class="sh-sbox">${side}</div></div>` : ""}</div>
