@@ -2803,7 +2803,7 @@ function viewSumHTML(R) {
   const head = `<tr><th class="xrn"></th>${SH_COLS.map(c => `<th class="${c.c === "xid" ? "xid " : ""}${shSort.k === c.k ? "on" : ""}" onclick="setShSort('${c.k}')">${esc(c.h)}${shSort.k === c.k ? (shSort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
   const body = L.map((a, i) => `<tr><td class="xrn">${i + 1}</td>${SH_COLS.map(c => {
     const v = c.v(a);
-    if (c.k === "id") return `<td class="xid xlk" data-sumk="${esc(a.key)}" onclick="showPop('${esc(a.key)}', true)">${esc(v)}</td>`;
+    if (c.k === "id") return `<td class="xid xlk" data-sumk="${esc(a.key)}" onclick="shIdClick('${esc(a.key)}')">${esc(v)}</td>`;
     if (c.n) return `<td class="xn">${v == null ? "" : fmt(v)}</td>`;
     if (c.k === "f" && !VIEW) return `<td class="xfs"><select class="${v ? "" : "un"}" style="${v ? `color:${floorColor(fi[v] || 0)}` : ""}" onchange="shSetFloor('${esc(a.key)}', this.value)"><option value="">未割当</option>${S.floors.map(f => `<option value="${esc(f.name)}"${f.name === v ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select></td>`;
     if (c.k === "f") return v ? `<td class="xfl" style="color:${floorColor(fi[v] || 0)}">${esc(v)}</td>` : `<td class="xun">未割当</td>`;
@@ -3209,6 +3209,8 @@ document.getElementById("gridWrap").addEventListener("scroll", e => {
   const w = e.currentTarget;
   if (drag || !popSc || Math.abs(w.scrollLeft - popSc[0]) > 12 || Math.abs(w.scrollTop - popSc[1]) > 12) popHide();
 }, { passive: true });
+// 集計の便番号：押すと詳細、同じ便番号をもう一度押すと閉じる
+function shIdClick(key) { const p = document.getElementById("dmPop"); if (p && !p.hidden && p.dataset.k === key) popHide(); else showPop(key, true); }
 function popHide() { const p = document.getElementById("dmPop"); if (p) p.hidden = true; poImgClose(); }
 document.addEventListener("mouseover", e => {
   const p = document.getElementById("dmPop"); if (!p) return;
