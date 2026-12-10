@@ -1906,21 +1906,23 @@ function idxDoorOf(c){
 }
 let doorMemoT=0;
 function syncDoorMemosSoon(){ clearTimeout(doorMemoT); doorMemoT=setTimeout(()=>{ syncDoorMemos(); syncPlanMemos(); }, 1500); }
-/* 着車プランのメモ欄で「メモをドックへ反映」を押した分（/dock/planMemo/<便> の pub。複数行）を、カードのメモの「【プラン】…」の行として入れる。
+/* 着車プランのメモ欄で「メモをドックへ反映」を押した分（/dock/planMemo/<便> の pub。複数行）を、カードのメモの「【品目】…」の行として入れる。
    反映し直したら行を入れ替え、空で反映したら行を消す（ほかの行はそのまま）。どのPCが書いても同じ結果になる */
-const PLAN_MEMO_PREFIX='【プラン】';
+const PLAN_MEMO_PREFIX='【品目】';
+const PLAN_MEMO_OLD=['【プラン】'];   // 前の目印（反映し直すと【品目】に入れ替わる）
+const isPlanLine=l=>l.startsWith(PLAN_MEMO_PREFIX)||PLAN_MEMO_OLD.some(x=>l.startsWith(x));
 let fbPlanMemo={};
 function syncPlanMemos(){
   if(!fbReady || !fbDB || !fbMaster || !placementFresh) return;
   state.cards.forEach(c=>{
     const m=fbPlanMemo[c.id]; if(!m || m.pub==null) return;   // まだ反映していない便は触らない
     const want=String(m.pub||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>PLAN_MEMO_PREFIX+l).join('\n');
-    const cur=String(c.memo||'').split('\n').filter(l=>l.startsWith(PLAN_MEMO_PREFIX)).join('\n');
+    const cur=String(c.memo||'').split('\n').filter(isPlanLine).join('\n');
     if(cur===want) return;   // もう合っている
     fbDB.ref(DOCK_ROOT+'/placement/'+c.id+'/memo').transaction(m0=>{
       const all=String(m0||'').split('\n');
-      if(all.filter(l=>l.startsWith(PLAN_MEMO_PREFIX)).join('\n')===want) return;   // ほかのPCが書き換え済み
-      const lines=all.filter(l=>l!=='' && !l.startsWith(PLAN_MEMO_PREFIX));
+      if(all.filter(isPlanLine).join('\n')===want) return;   // ほかのPCが書き換え済み
+      const lines=all.filter(l=>l!=='' && !isPlanLine(l));
       if(want) lines.push(...want.split('\n'));
       return lines.length ? lines.join('\n') : null;
     }, (err, ok)=>{ if(err) console.error(err); else if(ok && want && !(fbPlacement[c.id] && fbPlacement[c.id].status)) fbDB.ref(DOCK_ROOT+'/placement/'+c.id+'/status').transaction(v=>v||'plan'); }, false);

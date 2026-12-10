@@ -2672,7 +2672,7 @@ function movePerson(k, to) {
 })();
 /* 集計の「メモ」欄：便ごとのメモ（複数行）。/dock/planMemo/<便> {t: 書いているメモ, at, d(計画日), pub: ドックへ反映したメモ, pubAt, auto: 商品から作ったまま}
    ・商品（FCリサーチ）の一覧が届いている便は、メモが空なら「数が0でない商品」を1商品1行で入れておく（「メーカー・商品 ×数」）
-   ・手直しして、上の「メモをドックへ反映」を押したときだけ、ドックダッシュボードのカードのメモに「【プラン】…」の行で入る（pub）
+   ・手直しして、上の「メモをドックへ反映」を押したときだけ、ドックダッシュボードのカードのメモに「【品目】…」の行で入る（pub）
    テスト版は画面の中だけ（書かない）。閲覧専用は見るだけ */
 const planMemoOf = id => { const m = (S.planMemo || {})[id]; return m && m.t ? String(m.t) : ""; };
 const planMemoPend = id => { const m = (S.planMemo || {})[id]; return !!m && String(m.t || "") !== String(m.pub || ""); };
@@ -2700,7 +2700,7 @@ function shPubMemos() {
   if (roBlock()) return;
   const L = S.appts.filter(a => planMemoPend(a.id));
   if (!L.length) { toast("ドックへ反映するメモはありません"); return; }
-  if (!confirm(`${L.length}便のメモをドックダッシュボードのカードに入れます。\n（カードのメモの「【プラン】」の行が書き換わります。ほかの行はそのままです）`)) return;
+  if (!confirm(`${L.length}便のメモをドックダッシュボードのカードに入れます。\n（カードのメモの「【品目】」の行が書き換わります。ほかの行はそのままです）`)) return;
   const now = Date.now();
   Promise.all(L.map(a => { const m = S.planMemo[a.id]; return pmWrite(a.id, Object.assign({}, m, { pub: m.t || "", pubAt: now })); }))
     .then(() => { toast(TEST ? `${L.length}便（テスト版：ドックには書きません）` : `${L.length}便のメモをドックへ反映しました`); render(); })
@@ -2833,7 +2833,7 @@ function viewSumHTML(R) {
       <div class="sps">${pc || `<span class="sp-e">配置なし</span>`}</div></div>`;
   }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
   return `<div class="vsum">
-    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpiH}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span>${VIEW ? "" : (n => `<button type="button" class="sh-pub${n ? " on" : ""}" onclick="shPubMemos()" title="書き直したメモを、ドックダッシュボードのカードのメモに「【プラン】」の行で入れます">メモをドックへ反映${n ? ` <small>${n}</small>` : ""}</button>`)(S.appts.filter(a => planMemoPend(a.id)).length)}</div><div class="sh-br"><button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
+    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpiH}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span>${VIEW ? "" : (n => `<button type="button" class="sh-pub${n ? " on" : ""}" onclick="shPubMemos()" title="書き直したメモを、ドックダッシュボードのカードのメモに「【品目】」の行で入れます">メモをドックへ反映${n ? ` <small>${n}</small>` : ""}</button>`)(S.appts.filter(a => planMemoPend(a.id)).length)}</div><div class="sh-br"><button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
     <div class="sh-main"><div class="sh-list">
     ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">${ALL.length ? "このフロアの便はありません" : "この日の予約はありません"}</div>`}</div>
     ${S.floors.length ? `<div class="sh-side"><div class="sh-sbox">${side}</div></div>` : ""}</div>
