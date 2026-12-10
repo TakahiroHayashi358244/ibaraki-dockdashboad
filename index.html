@@ -335,7 +335,8 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 .stat.idx-queue{display:none;background:#e8f1f7;color:#1f5f7d;}
 .stat.idx-queue.show{display:flex;}
 .stat.idx-warn.show{display:flex;}
-.c-mx{display:block;margin:3px 0 0 auto;font:inherit;font-size:10px;font-weight:700;color:#7a5c00;background:#fff;border:1px solid #e6d58f;border-radius:10px;padding:0 8px;line-height:16px;cursor:pointer;}
+.c-memo.mx{position:relative;padding-right:62px;} .c-memo.mx.ex{padding-right:7px;} .c-memo.mx.ex .c-mx{position:static;display:block;margin:3px 0 0 auto;}
+.c-mx{position:absolute;right:5px;bottom:4px;font:inherit;font-size:10px;font-weight:700;color:#7a5c00;background:#fff;border:1px solid #e6d58f;border-radius:10px;padding:0 7px;line-height:15px;cursor:pointer;white-space:nowrap;}
 .c-mx:hover{background:#fff3c4;} .bay-slot .card .c-mx{display:none;}
 .c-memo{margin:0 0 6px;font-size:11px;color:#7a5c00;background:#fffbe6;
   border:1px solid #f0e3a8;border-radius:6px;padding:4px 7px;line-height:1.4;
@@ -2059,7 +2060,7 @@ function cardHTML(c){
     const L=String(c.memo).replace(/\s+$/,'').split('\n'), ex=memoExp.has(String(c.id)), more=L.length-2;
     const txt=esc((ex||more<=0?L:L.slice(0,2)).join('\n'));
     const btn=more>0?`<button type="button" class="c-mx" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();tglMemo('${esc(c.id)}')">${ex?'▲ たたむ':'▼ 他'+more+'行'}</button>`:'';
-    return `<div class="c-memo">📝 ${txt}${btn}</div>`; })();
+    return `<div class="c-memo${btn?' mx':''}${btn&&ex?' ex':''}">📝 ${txt}${btn}</div>`; })();
   const idxRow = idxBadgeOf(c);
   const isManual = /^M/.test(c.id);
   const idHtml = isManual
