@@ -1902,7 +1902,26 @@ function idxDoorOf(c){
   return code!==dockCode(c.fields && c.fields['Dock']) ? code : '';
 }
 let doorMemoT=0;
-function syncDoorMemosSoon(){ clearTimeout(doorMemoT); doorMemoT=setTimeout(syncDoorMemos, 1500); }
+function syncDoorMemosSoon(){ clearTimeout(doorMemoT); doorMemoT=setTimeout(()=>{ syncDoorMemos(); syncPlanMemos(); }, 1500); }
+/* 着車プランの「メモ」欄（/dock/planMemo/<便> {t}）を、カードのメモの1行「【プラン】…」として入れる。
+   プランで書き換えたら行を書き換え、消したら行を消す（ほかの行はそのまま）。どのPCが書いても同じ結果になる */
+const PLAN_MEMO_PREFIX='【プラン】';
+let fbPlanMemo={};
+function syncPlanMemos(){
+  if(!fbReady || !fbDB || !fbMaster || !placementFresh) return;
+  state.cards.forEach(c=>{
+    const m=fbPlanMemo[c.id], want=String(m && m.t || '').replace(/\s+/g,' ').trim();
+    const line=String(c.memo||'').split('\n').find(l=>l.startsWith(PLAN_MEMO_PREFIX));
+    if(want ? line===PLAN_MEMO_PREFIX+want : !line) return;   // もう合っている
+    fbDB.ref(DOCK_ROOT+'/placement/'+c.id+'/memo').transaction(cur=>{
+      const lines=String(cur||'').split('\n').filter(l=>l!=='' && !l.startsWith(PLAN_MEMO_PREFIX));
+      const had=String(cur||'').split('\n').find(l=>l.startsWith(PLAN_MEMO_PREFIX));
+      if(want ? had===PLAN_MEMO_PREFIX+want : !had) return;   // ほかのPCが書き換え済み
+      if(want) lines.push(PLAN_MEMO_PREFIX+want);
+      return lines.length ? lines.join('\n') : null;
+    }, (err, ok)=>{ if(err) console.error(err); else if(ok && want && !(fbPlacement[c.id] && fbPlacement[c.id].status)) fbDB.ref(DOCK_ROOT+'/placement/'+c.id+'/status').transaction(v=>v||'plan'); }, false);
+  });
+}
 function syncDoorMemos(){
   if(!fbReady || !fbDB || !fbMaster || !placementFresh) return;
   state.cards.forEach(c=>{
@@ -3936,6 +3955,8 @@ function setupDB(){
     root.child('idxAdded').on('value', s=>{ idxAdded = s.val()||null; render(); checkIdxManualResult(); });
     // いまドックマスターで入っているドア（IDXスクリプトが送る。人がIDXで変えた分・着車プランのドック反映の分とも）
     root.child('doorState').on('value', s=>{ doorStateMap = s.val()||{}; render(); syncDoorMemosSoon(); });
+    // 着車プランのメモ欄（便ごと）→ カードのメモの「【プラン】」の行へ
+    root.child('planMemo').on('value', s=>{ fbPlanMemo = s.val()||{}; syncDoorMemosSoon(); });
     // 朝8:00の予定一覧（/dock/idxDaily）と「IDX確認・追加」は「IDXから取込」にまとめた（IDXスクリプト 1.59.0〜は8時にも自動で取り込む）。
     // /dock/idxDaily は前のドックダッシュボードのために IDX スクリプトが送り続けるが、ここでは使わない
     watchIdxImport();   // IDXから取込の結果（0時・8時・ドック反映のあとの自動取込を含む）。翌日分（22時）も
