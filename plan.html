@@ -748,8 +748,11 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
 .sh-all.on{background:#33414e;border-color:#33414e;color:#fff;} .sh-all.on small{color:#fff;}
 .xsh td.xfs{padding:0 2px;} .xsh td.xfs select{font:inherit;font-weight:800;border:1px solid transparent;background:transparent;padding:1px 2px;cursor:pointer;border-radius:4px;}
 .xsh td.xfs select:hover{border-color:#c9d6e0;background:#fff;} .xsh td.xfs select.un{color:#b45309;}
-.xsh td.xmm{padding:0 2px;min-width:180px;} .xsh td.xmm input{width:100%;min-width:160px;font:inherit;border:1px solid transparent;background:transparent;padding:2px 4px;border-radius:4px;color:#7a5c00;}
-.xsh td.xmm input:hover{border-color:#c9d6e0;background:#fff;} .xsh td.xmm input:focus{outline:none;border-color:#2b7a9e;background:#fffbe6;} .xsh td.xmm.ro{color:#7a5c00;}
+.xsh td.xmm{padding:0 2px;min-width:220px;vertical-align:top;} .xsh td.xmm textarea{display:block;width:100%;min-width:200px;font:inherit;font-size:.92em;line-height:1.35;border:1px solid transparent;background:transparent;padding:2px 4px;border-radius:4px;color:#7a5c00;resize:vertical;}
+.xsh td.xmm textarea:hover{border-color:#c9d6e0;background:#fff;} .xsh td.xmm textarea:focus{outline:none;border-color:#2b7a9e;background:#fffbe6;} .xsh td.xmm.ro{color:#7a5c00;}
+.xsh td.xmm.pd{box-shadow:inset 3px 0 0 #f59e0b;}
+.sh-pub{font:inherit;font-size:12px;font-weight:800;border:1px solid #c9d6e0;background:#fff;color:#475569;border-radius:6px;padding:4px 10px;cursor:pointer;margin-right:6px;}
+.sh-pub.on{background:#f59e0b;border-color:#f59e0b;color:#fff;} .sh-pub small{font-weight:900;}
 .xsh td.xfs option{color:#1f2a33;font-weight:600;}
 .xsh{overflow:auto;max-height:calc(100vh - 230px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
 .xsh table{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
@@ -1910,7 +1913,7 @@ function render() {
   renderLater = false;
   // 集計のメモ欄に入力中なら、描き直しても入力中の文字とカーソルを残す
   const ae = document.activeElement, mk = ae && ae.dataset && ae.dataset.mid ? { id: ae.dataset.mid, v: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
-  if (mk) setTimeout(() => { const n = document.querySelector(`.xmm input[data-mid="${CSS.escape(mk.id)}"]`); if (n && document.activeElement !== n) { n.value = mk.v; n.focus(); try { n.setSelectionRange(mk.s, mk.e); } catch (x) {} } }, 0);
+  if (mk) setTimeout(() => { const n = document.querySelector(`.xmm textarea[data-mid="${CSS.escape(mk.id)}"]`); if (n && document.activeElement !== n) { n.value = mk.v; n.focus(); try { n.setSelectionRange(mk.s, mk.e); } catch (x) {} } }, 0);
   const wrap = document.getElementById("gridWrap");
   applyMFl();
   { // 見出しの「ドック外 n台」：ドック外の便があるときだけ出す（押すと表に出す／隠す）
@@ -2664,20 +2667,66 @@ function movePerson(k, to) {
   document.addEventListener("dragover", e => { const f = tgt(e); if (!f) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; document.querySelectorAll(".sh-side .dov").forEach(x => x !== f && x.classList.remove("dov")); f.classList.add("dov"); });
   document.addEventListener("drop", e => { const f = tgt(e); if (!f) return; e.preventDefault(); const k = pk; pk = null; f.classList.remove("dov"); movePerson(k, f.dataset.fl); });
 })();
-/* 集計の「メモ」欄：便ごとのメモ。/dock/planMemo/<便> {t, at, d(計画日)} に書き、ドックダッシュボードがカードのメモへ「【プラン】…」の行で入れる。
+/* 集計の「メモ」欄：便ごとのメモ（複数行）。/dock/planMemo/<便> {t: 書いているメモ, at, d(計画日), pub: ドックへ反映したメモ, pubAt, auto: 商品から作ったまま}
+   ・商品（FCリサーチ）の一覧が届いている便は、メモが空なら「数が0でない商品」を1商品1行で入れておく（「メーカー・商品 ×数」）
+   ・手直しして、上の「メモをドックへ反映」を押したときだけ、ドックダッシュボードのカードのメモに「【プラン】…」の行で入る（pub）
    テスト版は画面の中だけ（書かない）。閲覧専用は見るだけ */
 const planMemoOf = id => { const m = (S.planMemo || {})[id]; return m && m.t ? String(m.t) : ""; };
+const planMemoPend = id => { const m = (S.planMemo || {})[id]; return !!m && String(m.t || "") !== String(m.pub || ""); };
+const pmClean = v => String(v || "").replace(/\r/g, "").split("\n").map(l => l.replace(/[ \t　]+/g, " ").trim()).filter(Boolean).slice(0, 12).map(l => l.slice(0, 80)).join("\n");
+function pmWrite(id, o) {
+  S.planMemo = S.planMemo || {};
+  if (o) S.planMemo[id] = o; else delete S.planMemo[id];
+  if (TEST || !fbDB) return Promise.resolve();
+  return fbDB.ref(DOCK_ROOT + "/planMemo/" + id).set(o || null);
+}
 function shSetMemo(id, v) {
   if (roBlock()) return;
-  const t = String(v || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const t = pmClean(v), old = (S.planMemo || {})[id] || {};
   if (t === planMemoOf(id)) return;
-  S.planMemo = S.planMemo || {};
-  if (t) S.planMemo[id] = { t, at: Date.now(), d: S.date || "" }; else delete S.planMemo[id];
-  if (TEST) { toast("メモ（テスト版：ドックダッシュボードには書きません）"); return; }
-  if (!fbDB) return;
-  fbDB.ref(DOCK_ROOT + "/planMemo/" + id).set(t ? { t, at: Date.now(), d: S.date || "" } : null)
-    .then(() => toast(t ? "メモを保存しました（ドックダッシュボードのカードにも入ります）" : "メモを消しました"))
+  // 空にしたときも、ドックへ反映済みのメモがあれば消す反映が要るので残す。商品から入れ直さないよう印（空の t）も残す
+  pmWrite(id, { t, at: Date.now(), d: S.date || old.d || "", pub: old.pub || "", pubAt: old.pubAt || 0, auto: false })
+    .then(() => { toast(TEST ? "メモ（テスト版：本番には書きません）" : "メモを保存しました（ドックへは「メモをドックへ反映」で入ります）"); render(); })
     .catch(e => { console.error("planMemo", e); toast("メモの保存に失敗しました"); });
+}
+// 「メモをドックへ反映」：この日の便で、書き直したメモ（まだ反映していないもの）をドックダッシュボードへ
+function shPubMemos() {
+  if (roBlock()) return;
+  const L = S.appts.filter(a => planMemoPend(a.id));
+  if (!L.length) { toast("ドックへ反映するメモはありません"); return; }
+  if (!confirm(`${L.length}便のメモをドックダッシュボードのカードに入れます。\n（カードのメモの「【プラン】」の行が書き換わります。ほかの行はそのままです）`)) return;
+  const now = Date.now();
+  Promise.all(L.map(a => { const m = S.planMemo[a.id]; return pmWrite(a.id, Object.assign({}, m, { pub: m.t || "", pubAt: now })); }))
+    .then(() => { toast(TEST ? `${L.length}便（テスト版：ドックには書きません）` : `${L.length}便のメモをドックへ反映しました`); render(); })
+    .catch(e => { console.error("planMemo pub", e); toast("ドックへの反映に失敗しました"); });
+}
+/* 商品からメモを作る：数が0でない商品を1商品1行。名前はカッコ（( ) 【 】 [ ]）の中を消して前から2語（メーカー・商品）。12行まで */
+function pmShort(t) {
+  const s = String(t || "").replace(/[(（【\[［〔][^)）】\]］〕]*[)）】\]］〕]/g, " ").replace(/[\s　]+/g, " ").trim();
+  const w = s.split(" ").filter(Boolean).map(x => x.length > 18 ? x.slice(0, 18) : x);
+  return w.slice(0, 2).join("・") || String(t || "").slice(0, 20);
+}
+function pmFromPo(info) {
+  if (!info || !(info.tables || []).length) return null;
+  const out = [];
+  poRows(info).forEach(r => { const q = Number(String(r.n || "").replace(/[^0-9.-]/g, "")) || 0; if (q > 0) out.push(pmShort(r.t) + " ×" + q.toLocaleString("ja-JP")); });
+  const L = out.slice(0, 11); if (out.length > 11) L.push("ほか " + (out.length - 11) + "品");
+  return L.join("\n");
+}
+// この日の便の商品の一覧を1回ずつ読み、メモが無い便には商品のメモを入れる（本番の PC だけ。テスト版は画面の中だけ）
+const pmSeen = {};
+function pmAutoFill() {
+  if (VIEW || !fbDB || !isSum() || !S.planMemo) return;   // メモの一覧を受け取る前は何もしない（あるメモを上書きしないように）
+  S.appts.forEach(a => {
+    const id = poId(a.id); if (!id || pmSeen[id]) return;
+    if ((S.planMemo || {})[a.id]) { pmSeen[id] = 1; return; }   // もうメモがある（空にした印を含む）
+    pmSeen[id] = 1;
+    fbDB.ref(PO_INFO + "/" + id).once("value", s => {
+      const info = s.val(), t = pmFromPo(info);
+      if (!t || (S.planMemo || {})[a.id]) return;
+      pmWrite(a.id, { t, at: Date.now(), d: S.date || "", pub: "", pubAt: 0, auto: true }).then(() => render()).catch(() => {});
+    });
+  });
 }
 function setShSort(k) { shSort = shSort.k === k ? { k, d: -shSort.d } : { k, d: 1 }; render(); }
 function shCsv() {
@@ -2728,6 +2777,7 @@ function fitShBox(bx) {
   if (isFinite(rg) && rg > 0) bx.style.setProperty("--rg", Math.floor(rg) + "px");
 }
 function viewSumHTML(R) {
+  setTimeout(pmAutoFill, 0);
   shR = R;
   const tot = { u: 0, hc: 0, lh: 0, cap: 0 };
   S.floors.forEach(f => { const t = R.F[f.name].tot; tot.u += t.u; tot.hc += t.hc || 0; tot.lh += t.lh; tot.cap += t.cap; });
@@ -2752,8 +2802,9 @@ function viewSumHTML(R) {
     if (c.k === "f" && !VIEW) return `<td class="xfs"><select class="${v ? "" : "un"}" style="${v ? `color:${floorColor(fi[v] || 0)}` : ""}" onchange="shSetFloor('${esc(a.key)}', this.value)"><option value="">未割当</option>${S.floors.map(f => `<option value="${esc(f.name)}"${f.name === v ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select></td>`;
     if (c.k === "f") return v ? `<td class="xfl" style="color:${floorColor(fi[v] || 0)}">${esc(v)}</td>` : `<td class="xun">未割当</td>`;
     if (c.k === "r") return `<td class="xc r-${vsState(a) || ""}">${esc(v)}</td>`;
-    if (c.k === "m" && !VIEW) return `<td class="xmm"><input type="text" maxlength="120" value="${esc(v)}" data-mid="${esc(a.id)}" placeholder="" title="ドックダッシュボードのカードのメモに「【プラン】」の行で入ります（Enter か、ほかを押すと保存）" onkeydown="if(event.key==='Enter')this.blur()" onchange="shSetMemo(this.dataset.mid, this.value)"></td>`;
-    if (c.k === "m") return `<td class="xmm ro">${esc(v)}</td>`;
+    if (c.k === "m" && !VIEW) { const pd = planMemoPend(a.id), am = ((S.planMemo || {})[a.id] || {}).auto;
+      return `<td class="xmm${pd ? " pd" : ""}"><textarea wrap="off" rows="${Math.min(4, Math.max(1, String(v).split("\n").length))}" data-mid="${esc(a.id)}" title="${pd ? "まだドックへ反映していません（上の「メモをドックへ反映」で入ります）" : "ドックへ反映済み"}${am ? "／商品から作ったメモです" : ""}" onchange="shSetMemo(this.dataset.mid, this.value)">${esc(v)}</textarea></td>`; }
+    if (c.k === "m") return `<td class="xmm ro">${esc(v).replace(/\n/g, "<br>")}</td>`;
     return `<td class="${c.c || ""}">${esc(v)}</td>`;
   }).join("")}</tr>`).join("");
   const sum = k => L.reduce((t, a) => t + (+a[k] || 0), 0);
@@ -2775,7 +2826,7 @@ function viewSumHTML(R) {
       <div class="sps">${pc || `<span class="sp-e">配置なし</span>`}</div></div>`;
   }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
   return `<div class="vsum">
-    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpiH}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span></div><div class="sh-br">${S.floors.length ? `<button type="button" class="sh-all${shFl ? "" : " on"}" onclick="setShFl('')" title="右のフロアの枠を押すとそのフロアの便だけ一覧に出します。ここで全ての便に戻します">全て <small>${ALL.length}</small></button>` : ""}<button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
+    <div class="sh-bar"><div class="sh-bl"><div class="vs-kpis">${kpiH}</div><span class="sh-dt">${esc(dateLabel(S.date))}</span></div><div class="sh-br">${S.floors.length ? `<button type="button" class="sh-all${shFl ? "" : " on"}" onclick="setShFl('')" title="右のフロアの枠を押すとそのフロアの便だけ一覧に出します。ここで全ての便に戻します">全て <small>${ALL.length}</small></button>` : ""}${VIEW ? "" : (n => `<button type="button" class="sh-pub${n ? " on" : ""}" onclick="shPubMemos()" title="書き直したメモを、ドックダッシュボードのカードのメモに「【プラン】」の行で入れます">メモをドックへ反映${n ? ` <small>${n}</small>` : ""}</button>`)(S.appts.filter(a => planMemoPend(a.id)).length)}<button type="button" class="sh-csv" onclick="shCsv()">CSVで保存</button></div></div>
     <div class="sh-main"><div class="sh-list">
     ${L.length ? `<div class="xsh" id="xsh"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>` : `<div class="empty">${ALL.length ? "このフロアの便はありません" : "この日の予約はありません"}</div>`}</div>
     ${S.floors.length ? `<div class="sh-side"><div class="sh-sbox">${side}</div></div>` : ""}</div>
@@ -4438,7 +4489,7 @@ function setupDB() {
     S.planMemo = s.val() || {};
     if (!TEST && !VIEW && !S.planMemoGc) { S.planMemoGc = 1; const lim = ymd(new Date(Date.now() - 3 * 864e5)), up = {};
       Object.entries(S.planMemo).forEach(([k, m]) => { if (m && m.d && m.d < lim) up[k] = null; }); if (Object.keys(up).length) dock.child("planMemo").update(up).catch(() => {}); }
-    if (isSum()) render();
+    if (isSum()) { render(); pmAutoFill(); }
   });
   listen(dock.child("placement"), "dock/placement", s => {
     S.place = s.val() || {};
