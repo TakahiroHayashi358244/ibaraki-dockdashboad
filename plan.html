@@ -748,9 +748,12 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
 .sh-all.on{background:#33414e;border-color:#33414e;color:#fff;} .sh-all.on small{color:#fff;}
 .xsh td.xfs{padding:0 2px;} .xsh td.xfs select{font:inherit;font-weight:800;border:1px solid transparent;background:transparent;padding:1px 2px;cursor:pointer;border-radius:4px;}
 .xsh td.xfs select:hover{border-color:#c9d6e0;background:#fff;} .xsh td.xfs select.un{color:#b45309;}
-.xsh td.xmm{padding:0 2px;min-width:220px;vertical-align:top;} .xsh td.xmm textarea{display:block;width:100%;min-width:200px;font:inherit;font-size:.92em;line-height:1.35;border:1px solid transparent;background:transparent;padding:2px 4px;border-radius:4px;color:#7a5c00;resize:vertical;}
+.xsh td.xmm{padding:0 2px;min-width:260px;vertical-align:top;} .xsh td.xmm textarea{display:block;width:100%;min-width:220px;font:inherit;font-size:.92em;line-height:1.35;border:1px solid transparent;background:transparent;padding:2px 4px;border-radius:4px;color:#7a5c00;resize:vertical;}
 .xsh td.xmm textarea:hover{border-color:#c9d6e0;background:#fff;} .xsh td.xmm textarea:focus{outline:none;border-color:#2b7a9e;background:#fffbe6;} .xsh td.xmm.ro{color:#7a5c00;}
-.xsh td.xmm.pd{box-shadow:inset 3px 0 0 #f59e0b;}
+.xsh .xmw{display:flex;align-items:flex-start;gap:2px;} .xsh .xmw textarea{flex:1;resize:none!important;overflow:hidden;}
+.xsh .xmw textarea.c1{height:calc(1.35em + 2px);padding-bottom:0;white-space:pre;}
+.xsh .xmx{flex:none;order:-1;font:inherit;font-size:10.5px;font-weight:800;min-width:20px;height:20px;margin-top:1px;border:1px solid #c9d6e0;background:#f1f5f9;color:#475569;border-radius:10px;padding:0 5px;cursor:pointer;}
+.xsh .xmx:hover{background:#e2e8f0;} .xsh .xmx.on{background:#2b7a9e;border-color:#2b7a9e;color:#fff;}
 .sh-pub{font:inherit;font-size:12px;font-weight:800;border:1px solid #c9d6e0;background:#fff;color:#475569;border-radius:6px;padding:4px 10px;cursor:pointer;margin-right:6px;}
 .sh-pub.on{background:#f59e0b;border-color:#f59e0b;color:#fff;} .sh-pub small{font-weight:900;}
 .xsh td.xfs option{color:#1f2a33;font-weight:600;}
@@ -2680,6 +2683,9 @@ function pmWrite(id, o) {
   if (TEST || !fbDB) return Promise.resolve();
   return fbDB.ref(DOCK_ROOT + "/planMemo/" + id).set(o || null);
 }
+// メモ欄の展開：ふだんは1行。▼（行数）を押すと全部の行を出す
+const shMemoExp = new Set();
+function shMemoTgl(id) { if (shMemoExp.has(id)) shMemoExp.delete(id); else shMemoExp.add(id); render(); }
 function shSetMemo(id, v) {
   if (roBlock()) return;
   const t = pmClean(v), old = (S.planMemo || {})[id] || {};
@@ -2803,7 +2809,8 @@ function viewSumHTML(R) {
     if (c.k === "f") return v ? `<td class="xfl" style="color:${floorColor(fi[v] || 0)}">${esc(v)}</td>` : `<td class="xun">未割当</td>`;
     if (c.k === "r") return `<td class="xc r-${vsState(a) || ""}">${esc(v)}</td>`;
     if (c.k === "m" && !VIEW) { const pd = planMemoPend(a.id), am = ((S.planMemo || {})[a.id] || {}).auto;
-      return `<td class="xmm${pd ? " pd" : ""}"><textarea wrap="off" rows="${Math.min(4, Math.max(1, String(v).split("\n").length))}" data-mid="${esc(a.id)}" title="${pd ? "まだドックへ反映していません（上の「メモをドックへ反映」で入ります）" : "ドックへ反映済み"}${am ? "／商品から作ったメモです" : ""}" onchange="shSetMemo(this.dataset.mid, this.value)">${esc(v)}</textarea></td>`; }
+      const nl = String(v).split("\n").length, ex = shMemoExp.has(a.id);
+      return `<td class="xmm"><div class="xmw">${nl > 1 || ex ? `<button type="button" class="xmx${ex ? " on" : ""}" data-mx="${esc(a.id)}" onclick="shMemoTgl(this.dataset.mx)" title="${ex ? "1行に戻す" : `全部の行を出す（${nl}行）`}">${ex ? "▲" : nl}</button>` : ""}<textarea wrap="off" class="${ex ? "" : "c1"}" rows="${ex ? Math.max(1, nl) : 1}" data-mid="${esc(a.id)}" title="${pd ? "まだドックへ反映していません（上の「メモをドックへ反映」で入ります）" : "ドックへ反映済み"}${am ? "／商品から作ったメモです" : ""}" onchange="shSetMemo(this.dataset.mid, this.value)">${esc(v)}</textarea></div></td>`; }
     if (c.k === "m") return `<td class="xmm ro">${esc(v).replace(/\n/g, "<br>")}</td>`;
     return `<td class="${c.c || ""}">${esc(v)}</td>`;
   }).join("")}</tr>`).join("");
