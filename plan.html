@@ -766,7 +766,7 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
 .xsh thead th.xrn{z-index:3;}
 .xsh td.xid{position:sticky;left:39px;z-index:1;background:#fff;font-weight:700;border-right:2px solid #c9d2da;}
 .xsh thead th.xid{left:39px;z-index:3;border-right:2px solid #c9d2da;}
-.xsh td.xn{text-align:right;} .xsh td.xc{text-align:center;}
+.xsh td.xn{text-align:right;} .xsh td.xc{text-align:center;} .xsh td.xcr{max-width:190px;overflow:hidden;text-overflow:ellipsis;}
 .xsh tbody tr:nth-child(even) td:not(.xrn){background:#f9fbfc;}
 .xsh tbody tr:hover td:not(.xrn){background:#fff8e1;}
 .xsh td.xfl{font-weight:800;} .xsh td.xun{color:#b45309;font-weight:700;}
@@ -2620,7 +2620,7 @@ const SH_COLS = [
   { k: "id", h: "便番号", v: a => a.id, c: "xid" },
   { k: "t", h: "開始", v: a => hmm(winOf(a).s), s: a => winOf(a).s, c: "xc" },
   { k: "e", h: "終了", v: a => hmm(winOf(a).e), s: a => winOf(a).e, c: "xc" },
-  { k: "cr", h: "運送会社", v: a => ((a.code ? a.code + " " : "") + (a.cname || "")).trim() },
+  { k: "cr", h: "運送会社", v: a => ((a.code ? a.code + " " : "") + (a.cname || "")).trim(), c: "xcr" },
   { k: "p", h: "P", v: a => a.pallets, n: 1 },
   { k: "cc", h: "C", v: a => a.cartons, n: 1 },
   { k: "u", h: "U", v: a => a.units, n: 1 },
@@ -2748,7 +2748,20 @@ function shCsv() {
 }
 // 右の「フロア別の配置」の枠：上下を左の一覧の表（見出し〜合計の行）にそろえ、入りきらない分は枠の中でスクロール
 // 絞り込みで便が少なく表が短いときは、狭くなりすぎないよう 320px は取る
+/* 集計の一覧：左（行番号）からメモの列までが横スクロールなしで入るよう、表全体を縮める（0.62〜1倍）。
+   運送会社は長い名前を「…」で切る（マウスを合わせると全部出る）。メモより右（反映・タイプ）は入らなければスクロール */
+function fitShList() {
+  const x = document.getElementById("xsh"), tb = x && x.querySelector("table"); if (!tb) return;
+  const mh = tb.querySelector('thead th[data-ck="m"]'); if (!mh) return;
+  const ok = z => { tb.style.zoom = z; return mh.getBoundingClientRect().right <= x.getBoundingClientRect().left + x.clientWidth + 1; };
+  if (ok(1)) return;
+  let lo = 0.62, hi = 1;
+  if (!ok(lo)) return;
+  for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+  ok(lo);
+}
 function fitShSide() {
+  fitShList();
   const l = document.querySelector(".sh-list"), sd = document.querySelector(".sh-side"); if (!l || !sd || VIEW) return;
   const t = document.getElementById("xsh") || l.querySelector(".empty") || l, hd = sd.querySelector(".vs-sec"), bx = sd.querySelector(".sh-sbox");
   if (hd) hd.style.height = Math.max(0, t.getBoundingClientRect().top - l.getBoundingClientRect().top) + "px";   // 説明は絞り込みボタンの行（表の上の余白）に
@@ -2803,7 +2816,7 @@ function viewSumHTML(R) {
   const kpiH = (shFl ? `<span class="sh-kf" style="--fc:${shFl === "-" ? "#b45309" : floorColor(S.floors.findIndex(f => f.name === shFl))}">${esc(shFl === "-" ? "未割当" : shFl)}</span>` : "")
     + kpi("予約", fmt(k.n)) + kpi("Units", fmt(k.u)) + kpi("IN HC", dash(k.hc == null ? null : fmt(k.hc))) + kpi("IN LH", dash(k.lh == null ? null : fmt1(k.lh))) + kpi("処理可能", dash(k.cap == null ? null : fmt(k.cap)));
   const fi = {}; S.floors.forEach((f, i) => fi[f.name] = i);
-  const head = `<tr><th class="xrn"></th>${SH_COLS.map(c => `<th class="${c.c === "xid" ? "xid " : ""}${shSort.k === c.k ? "on" : ""}" onclick="setShSort('${c.k}')">${esc(c.h)}${shSort.k === c.k ? (shSort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
+  const head = `<tr><th class="xrn"></th>${SH_COLS.map(c => `<th data-ck="${c.k}" class="${c.c === "xid" ? "xid " : ""}${shSort.k === c.k ? "on" : ""}" onclick="setShSort('${c.k}')">${esc(c.h)}${shSort.k === c.k ? (shSort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
   const body = L.map((a, i) => `<tr><td class="xrn">${i + 1}</td>${SH_COLS.map(c => {
     const v = c.v(a);
     if (c.k === "id") return `<td class="xid xlk" data-sumk="${esc(a.key)}" onclick="shIdClick('${esc(a.key)}')">${esc(v)}</td>`;
@@ -2815,7 +2828,7 @@ function viewSumHTML(R) {
       const nl = String(v).split("\n").length, ex = shMemoExp.has(a.id);
       return `<td class="xmm"><div class="xmw">${nl > 1 || ex ? `<button type="button" class="xmx${ex ? " on" : ""}" data-mx="${esc(a.id)}" onclick="shMemoTgl(this.dataset.mx)" title="${ex ? "1行に戻す" : `全部の行を出す（${nl}行）`}">${ex ? "▲" : nl}</button>` : ""}<textarea wrap="off" class="${ex ? "" : "c1"}" rows="${ex ? Math.max(1, nl) : 1}" data-mid="${esc(a.id)}" title="${pd ? "まだドックへ反映していません（上の「メモをドックへ反映」で入ります）" : "ドックへ反映済み"}${am ? "／商品から作ったメモです" : ""}" onchange="shSetMemo(this.dataset.mid, this.value)">${esc(v)}</textarea></div></td>`; }
     if (c.k === "m") return `<td class="xmm ro">${esc(v).replace(/\n/g, "<br>")}</td>`;
-    return `<td class="${c.c || ""}">${esc(v)}</td>`;
+    return `<td class="${c.c || ""}"${c.k === "cr" ? ` title="${esc(v)}"` : ""}>${esc(v)}</td>`;
   }).join("")}</tr>`).join("");
   const sum = k => L.reduce((t, a) => t + (+a[k] || 0), 0);
   const foot = `<tr><td class="xrn"></td>${SH_COLS.map(c => c.k === "id" ? `<td class="xid">合計 ${L.length}便</td>`
