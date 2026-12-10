@@ -760,6 +760,7 @@ html.view .sh-main{flex-direction:column;} html.view .sh-side{flex:none;width:10
 .xsh{overflow:auto;max-height:calc(100vh - 230px);border:1px solid #c9d2da;background:#fff;display:inline-block;max-width:100%;}
 .xsh table{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .xsh th,.xsh td{border-right:1px solid #dde3e8;border-bottom:1px solid #dde3e8;padding:3px 8px;height:22px;}
+.xsh tbody td{vertical-align:top;}   /* メモを展開して行が高くなっても、ほかの列の字は上にそろえる */
 .xsh thead th{position:sticky;top:0;z-index:2;background:#eef1f4;color:#33414e;font-weight:700;text-align:center;cursor:pointer;user-select:none;}
 .xsh thead th:hover{background:#e3eaf0;} .xsh thead th.on{background:#dbe7f0;color:#0f5f86;}
 .xsh th.xrn,.xsh td.xrn{position:sticky;left:0;z-index:1;background:#eef1f4;color:#7a8794;text-align:right;width:22px;min-width:22px;box-sizing:content-box;font-weight:600;}
