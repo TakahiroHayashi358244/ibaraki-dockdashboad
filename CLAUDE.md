@@ -20,7 +20,7 @@ HFO1（茨城）の入荷ドックまわりの業務用 Web 画面集。GitHub P
 | `m.html` | 現場ビュー（スマホ・閲覧専用）。ドック状況／着車プラン／配置など10画面を1ページで切替 |
 | `indirect-m.html` | 間接・TOT（スマホ）。`m.html` に埋め込む |
 | `plan_v2.html` / `plan-m.html` / `haichi-m.html` | 前のURLのために残しているだけの転送ページ。中身を足さない |
-| `prog.html` / `monitor.html` | 進捗管理・進捗モニター（Workers の API を読むだけ） |
+| `prog.html` / `monitor.html` | 進捗管理・進捗モニター（Workers の API を読むだけ。monitor の OUT「フロア別」のオーダー数だけは、配置ダッシュボード・スマホと同じく Firebase の `rodeoOrder`（Rodeo）を先に読み、10分より古いときは Workers の `/api/orders`（C4）。Firebase は読むだけ） |
 | `appnav.js` | 全アプリ共通の画面切替メニュー。各ページの `</body>` 直前で `data-app="<id>"` を付けて読み込む。アプリの URL 一覧はこのファイルの `APPS` だけで管理する |
 | `version.json` | `version` / `date` / `notes`（更新内容の説明）。このリポジトリ内のページからは参照していない |
 

@@ -180,6 +180,9 @@
 <header><div class="l"><h1>進捗モニター</h1><span class="sh" id="sh">—</span></div><span class="clk" id="clk">--:--</span><div class="r"><span class="at" id="at"></span><span class="wl off" id="wl" title="画面スリープ防止の状態。OFFのときは画面を一度クリックするとONになります">スリープ防止 OFF</span></div></header>
 <main id="main"></main>
 <section class="cpc" id="cpt"><h2>CPT別 残数</h2><div class="none">読み込み中…</div></section>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 (() => {
   const API = 'https://indirect-relay-hfo1.takahiro884.workers.dev', KEY = '1540850d9c168e02e13c9c10c06d8bed';
@@ -368,7 +371,7 @@
     }
   }
 
-  // ===== OUT のフロア別オーダー（C4 の階層別・CPT 別オーダー数。モバイル版の「オーダー」と同じデータ）=====
+  // ===== OUT のフロア別オーダー（階層別・CPT 別オーダー数。モバイル版の「オーダー」と同じく Rodeo を先に使い、止まっていれば C4）=====
   //  ・見出しの「全体｜フロア別」で切り替える（この端末に記憶）
   //  ・数えるのはシフト内の CPT（日勤＝当日20:00まで、夜勤＝翌朝8:00まで）と Passed。Future などシフト外は数えない
   //  ・切り替えた表示は URL の末尾（#floor）とこの端末の両方に覚えておき、データの読み直しやページの再読み込みでも戻らない
@@ -404,7 +407,7 @@
   window.addEventListener('resize', () => fitCp());
   function floorHtml() {
     if (!ORD) return `<div class="msg">${ORDERR ? 'フロア別オーダーを読み込めませんでした（' + ORDERR + '）' : '読み込み中…'}</div>`;
-    if (!ORD.floors.length) return '<div class="msg">オーダーのデータがありません<br>（C4 の画面からの送信を待っています）</div>';
+    if (!ORD.floors.length) return '<div class="msg">オーダーのデータがありません<br>（Rodeo・C4 の画面からの送信を待っています）</div>';
     const L = ordCols();
     let k = 0; L.forEach((x) => { x.c = x.passed ? '#dc2626' : ORD_CC[k++ % ORD_CC.length]; });
     const fl = ORD.floors.map((f) => ({ f: f.f, v: L.map((x) => f.sum[x.i] || 0), air: L.reduce((s, x) => s + (f.air[x.i] || 0), 0) }));
@@ -414,18 +417,48 @@
     // 直近の CPT（締切前でいちばん早く、まだ残っているもの）は、各フロアの棒のその部分の左端に赤い線を付ける（数が少なくても見えるように）
     const jn = L.findIndex((x, j) => !x.late && fl.some((f) => f.v[j] > 0));
     let h = `<div class="cp" style="grid-template-columns:repeat(${L.length},minmax(0,1fr)) auto">${L.map((x) => `<div style="--c:${x.c}"><span>${x.label}</span><b>${nf(fl.reduce((s, f) => s + f.v[L.indexOf(x)], 0))}</b></div>`).join('')}<div class="al"><span>合計</span><b>${nf(all)}</b></div></div>`;
-    if (age == null || age > 10) h += `<div class="stl">C4 からの更新が止まっています${ORD.at ? `（最終 ${hm(ORD.at)}）` : ''}</div>`;
+    if (age == null || age > 10) h += `<div class="stl">${ORD.src === 'Rodeo' ? 'Rodeo（マスタPC）' : 'Rodeo・C4'} からの更新が止まっています${ORD.at ? `（最終 ${hm(ORD.at)}）` : ''}</div>`;
     h += `<div class="frs" style="grid-template-rows:repeat(${fl.length},1fr)">${fl.map((x) => `<div class="fr"><span class="fn">${x.f}</span><span class="ft2"><b>${nf(x.t)}</b><small>Air ${nf(x.air)}</small></span>
       <div class="fb" style="width:${Math.max(x.t ? 2 : 0, x.t / mx * 100).toFixed(1)}%">${x.v.map((v, j) => v ? `<i style="width:${(v / x.t * 100).toFixed(2)}%;background:${L[j].c}${j === jn ? ';min-width:.7vw;box-shadow:inset .45vw 0 0 #dc2626' : ''}">${v / mx > 0.07 ? nf(v) : ''}</i>` : '').join('')}</div></div>`).join('')}</div>`;
     return h;
   }
+  /* オーダー数の元（配置ダッシュボード・スマホと同じ）：Rodeo（マスタPCが2分ごとに Firebase の rodeoOrder へ送る PickingNotYetPicked）を先に使い、
+     Rodeo が10分より古い（止まっている）ときだけ C4（Workers の /api/orders）にする。Firebase は読むだけ（flow など大きい項目は受け取らない） */
+  let RO = null, ROON = false;
+  function roStart() {
+    if (ROON || typeof firebase === 'undefined') return; ROON = true;
+    try {
+      firebase.initializeApp({ apiKey: 'AIzaSyD01thIqlq4VQpSe8fxU-0a_M9ynO6p0IM', authDomain: 'gworker-haichi.firebaseapp.com', databaseURL: 'https://gworker-haichi-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'gworker-haichi', appId: '1:218653712277:web:af850c4143bbf88983209c' });
+      firebase.auth().onAuthStateChanged((u) => { if (!u) return; const db = firebase.database(), raw = {};
+        ['at', 'header', 'floors'].forEach((k) => db.ref('rodeoOrder/' + k).on('value', (sn) => { raw[k] = sn.val(); RO = roNorm(raw); if (OUTV === 'floor') loadOrders(); })); });
+      firebase.auth().signInAnonymously().catch(() => {});
+    } catch (e) { /* 無視 */ }
+  }
+  // rodeoOrder（ヘッダーと、フロアごとの行）を、C4 の /api/orders と同じ形 {at, header, iPP, iPA, floors:[{f, sum[], air[]}]} にする
+  function roNorm(v) {
+    if (!v || !v.header || !v.floors) return null;
+    const header = Array.isArray(v.header) ? v.header : Object.values(v.header);
+    let iPP = header.findIndex((x) => /process\s*path/i.test(x)), iPA = header.findIndex((x) => /pick\s*area/i.test(x)); if (iPP < 0) iPP = 0; if (iPA < 0) iPA = 1;
+    const n = (x) => { const y = Number(String(x == null ? '' : x).replace(/[^0-9.-]/g, '')); return isFinite(y) ? y : 0; };
+    const order = ['6F', '5F', '4F', '3F', '2F'], keys = Object.keys(v.floors).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
+    const floors = keys.map((f) => { const rs = ((x) => (Array.isArray(x) ? x : Object.values(x || {})).map((r) => (Array.isArray(r) ? r : Object.values(r || {}))))((v.floors[f] || {}).rows);
+      const sum = header.map(() => 0), air = header.map(() => 0);
+      rs.forEach((r) => { const a = /_air/i.test(String(r[iPA] || '')); header.forEach((_, i) => { if (i === iPP || i === iPA) return; const x = n(r[i]); sum[i] += x; if (a) air[i] += x; }); });
+      return { f, sum, air }; });
+    return { at: v.at || null, header, iPP, iPA, floors, src: 'Rodeo' };
+  }
   async function loadOrders() {
     if (OUTV !== 'floor') return;
-    try {
-      const r = await fetch(`${API}/api/orders?k=${KEY}`, { cache: 'no-store' });
-      const j = await r.json(); if (!j.ok) throw new Error(j.error || 'error');
-      ORD = j; ORDERR = '';
-    } catch (e) { ORDERR = String(e.message || e); }
+    roStart();
+    const fresh = (x) => x && x.at && Date.now() - x.at < 10 * 60000;
+    if (fresh(RO)) { ORD = RO; ORDERR = ''; }
+    else {
+      try {
+        const r = await fetch(`${API}/api/orders?k=${KEY}`, { cache: 'no-store' });
+        const j = await r.json(); if (!j.ok) throw new Error(j.error || 'error');
+        j.src = 'C4'; ORD = RO && (RO.at || 0) > (j.at || 0) ? RO : j; ORDERR = '';
+      } catch (e) { if (RO) { ORD = RO; ORDERR = ''; } else ORDERR = String(e.message || e); }
+    }
     const el = document.getElementById('flw'); if (el) el.innerHTML = floorHtml(); fitCp();
   }
   const tick = () => { document.getElementById('clk').textContent = new Date(Date.now() + 9 * H).toISOString().slice(11, 16); };
