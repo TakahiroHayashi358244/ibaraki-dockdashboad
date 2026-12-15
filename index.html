@@ -770,6 +770,18 @@ header{background:#fff;border:1px solid var(--line);border-radius:18px;margin:12
 /* 検索で当たったカード：黄色でカードの内側をくっきり縁取る（ぼかし・点滅なし）。時間超過・バースの中のカードでも同じ */
 .board .card.hit,.board .bay-slot .card.hit,.board .card.overdue.hit,.board .card.s-arrive.hit,.board .card.s-done.hit{outline:none !important;animation:none !important;border-color:#facc15 !important;background:#fefce8 !important;box-shadow:inset 0 0 0 3px #facc15 !important;}
 .board .card.hit.now{box-shadow:inset 0 0 0 5px #eab308 !important;}
+/* 画面が狭くても上の段は2行のまま（折り返さず、検索窓とミッションのゲージが縮む） */
+.hdr-top,.hdr-bottom{flex-wrap:nowrap;min-width:0;}
+.hdr-top>*{flex-shrink:0;}
+.hdr-top .search-box{flex:1 1 260px;min-width:150px;}
+.hdr-top .mission{flex:1 1 260px;min-width:150px;}
+.hdr-top .mission .ms-h{white-space:nowrap;overflow:hidden;gap:8px;}
+.hdr-top .operator .op-input{width:120px;}
+.hdr-bottom>*{flex-shrink:0;}
+.hdr-bottom .spacer{flex:1 1 0;min-width:0;}
+/* 予定のカードの項目も、1つの項目の中では折り返さない（長い値は「…」） */
+.card .c-rows .c-row{white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;}
+.card .c-rows .c-row span:last-child{overflow:hidden;text-overflow:ellipsis;}
 /* 予定・完了のカードの項目（表示する項目は設定のまま）は、1行ずつの表をやめて横に並べる */
 .card .c-rows{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:2px;}
 .card .c-rows .c-row{display:inline-flex;gap:5px;line-height:1.45;font-size:11.5px;}
