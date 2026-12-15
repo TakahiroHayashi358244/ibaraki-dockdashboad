@@ -782,6 +782,9 @@ header{background:#fff;border:1px solid var(--line);border-radius:18px;margin:12
 /* 予定のカードの項目も、1つの項目の中では折り返さない（長い値は「…」） */
 .card .c-rows .c-row{white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;}
 .card .c-rows .c-row span:last-child{overflow:hidden;text-overflow:ellipsis;}
+/* 画面全体を80%の大きさで出す（上の段も含む）。高さは縮めた分だけ伸ばして、画面の下まで使う。
+   右上の「－ 100% ＋」は、この大きさを100%として、今までどおり3列の部分だけを拡大・縮小する */
+.app{zoom:.8;height:125vh;}
 /* 予定・完了のカードの項目（表示する項目は設定のまま）は、1行ずつの表をやめて横に並べる */
 .card .c-rows{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:2px;}
 .card .c-rows .c-row{display:inline-flex;gap:5px;line-height:1.45;font-size:11.5px;}
