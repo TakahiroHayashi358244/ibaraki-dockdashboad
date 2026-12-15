@@ -785,6 +785,20 @@ header{background:#fff;border:1px solid var(--line);border-radius:18px;margin:12
 /* 画面全体を80%の大きさで出す（上の段も含む）。高さは縮めた分だけ伸ばして、画面の下まで使う。
    右上の「－ 100% ＋」は、この大きさを100%として、今までどおり3列の部分だけを拡大・縮小する */
 .app{zoom:.8;height:125vh;}
+/* 最後の1台が完了したときの演出（花火のあと、結果の枠が下から画面の中央までせり上がる）。画面の操作はふさがない */
+.celeb{position:fixed;inset:0;z-index:99990;pointer-events:none;display:none;}
+.celeb.show{display:block;}
+.celeb canvas{position:absolute;inset:0;width:100%;height:100%;}
+.celeb-res{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;justify-content:center;align-items:stretch;gap:14px;font-family:"M PLUS Rounded 1c",sans-serif;}
+.celeb-box{background:#fff;border:1px solid #e1e6f0;border-radius:18px;padding:14px 22px;text-align:center;font-size:15px;color:#4a5575;min-width:130px;display:flex;flex-direction:column;justify-content:center;opacity:0;transform:translateY(70vh);transition:transform .9s cubic-bezier(.2,1.25,.4,1),opacity .3s;box-shadow:0 10px 30px rgba(27,35,64,.12);}
+.celeb-box.on{opacity:1;transform:translateY(0);}
+.celeb-box b{display:block;font-size:32px;font-weight:700;color:#1b2340;margin-top:2px;font-family:"Chakra Petch","M PLUS Rounded 1c",monospace;}
+.celeb-box b.g{color:#15803d;} .celeb-box b.o{color:#b45309;}
+.celeb-rk{border:2px solid #facc15;min-width:160px;}
+.celeb-badge{width:84px;height:84px;border-radius:50%;background:#facc15;color:#1b2340;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;margin:6px auto;font-family:"Chakra Petch",monospace;}
+.celeb-rk small{font-size:12px;color:#5f6b8a;}
+.test-celeb{display:none;position:fixed;left:12px;bottom:52px;z-index:99999;border:0;border-radius:999px;background:#facc15;color:#1b2340;font:inherit;font-size:12.5px;font-weight:800;padding:7px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2);}
+html.test .test-celeb{display:block;}
 /* 予定・完了のカードの項目（表示する項目は設定のまま）は、1行ずつの表をやめて横に並べる */
 .card .c-rows{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:2px;}
 .card .c-rows .c-row{display:inline-flex;gap:5px;line-height:1.45;font-size:11.5px;}
@@ -831,6 +845,16 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
 </head>
 <body>
 <div class="test-bar">テスト版（本番のデータを読むだけ・変更は保存されません）</div>
+<button type="button" class="test-celeb" onclick="playCelebrate(true)">完了の演出を試す</button>
+<div class="celeb" id="celeb" aria-hidden="true"><canvas id="celebCv"></canvas>
+  <div class="celeb-res">
+    <div class="celeb-box" data-i="0">完了<b id="cbDone">-</b></div>
+    <div class="celeb-box" data-i="1">平均滞在<b id="cbAvg">-</b></div>
+    <div class="celeb-box" data-i="2">定時率<b id="cbOn" class="g">-</b></div>
+    <div class="celeb-box" data-i="3">最速クリア<b id="cbFast" class="o">-</b></div>
+    <div class="celeb-box celeb-rk" data-i="4">今日のランク<div class="celeb-badge" id="cbRank">-</div><small id="cbMix"></small></div>
+  </div>
+</div>
 <div id="pwLock"><form onsubmit="pwTry(event)" autocomplete="off">
   <h2>ドックダッシュボード</h2>
   <p>パスワードを入れてください（この端末では30日間は聞きません）</p>
@@ -2448,6 +2472,74 @@ function updateGauges(){
     if(g){ g.style.width=w+'%'; g.style.background=col; }
   });
 }
+/* ============ 最後の1台が完了したときの演出 ============
+   キャンセル・欠車を除いた今日の便が全部「完了」になった瞬間に1回だけ出す（開いているどの PC でも出る）。
+   画面を開いた時にすでに全部完了なら出さない。戻して、また全部完了にしたら、もう一度出す。保存するものはない。
+   今日のランク：完了した便のランク（S 3点・A 2点・B 1点・C 0点）の平均で、SS 2.6点以上で C なし／S 2.2〜／A 1.6〜／B 1.0〜／C それ未満 */
+let gameAllDone=null, celebTimers=[], celebRaf=null;
+const CELEB_C=['#38bdf8','#4ade80','#facc15','#fb923c','#c084fc','#f87171'];
+const RANK_COL={SS:['#f472b6','#500724'],S:['#facc15','#1b2340'],A:['#4ade80','#14532d'],B:['#38bdf8','#0c4a6e'],C:['#e5e7eb','#374151']};
+function dayRankOf(cnt){
+  const n=cnt.S+cnt.A+cnt.B+cnt.C; if(!n) return {r:'-',p:0};
+  const p=(cnt.S*3+cnt.A*2+cnt.B)/n;
+  return {r:(p>=2.6&&cnt.C===0)?'SS':p>=2.2?'S':p>=1.6?'A':p>=1.0?'B':'C', p};
+}
+function gameStats(){
+  const cs=state.cards.filter(c=>!hid9999(c));
+  const live=cs.filter(c=>!isIdxCanceled(c) && !(c.status==='plan' && c.noshow));
+  const done=live.filter(c=>c.status==='done');
+  const came=cs.filter(c=>c.arriveAt && (c.status==='arrive'||c.status==='done'));
+  const onTime=c=>{ const e=scheduleEnd(c); return !e || c.arriveAt<=e.getTime(); };
+  const stays=done.filter(c=>c.arriveAt&&c.doneAt).map(c=>c.doneAt-c.arriveAt);
+  const cnt={S:0,A:0,B:0,C:0}; stays.forEach(ms=>cnt[rankOf(ms)]++);
+  return { live, done, came, stays, cnt, onTime,
+    avg: stays.length?fmtDur(stays.reduce((a,b)=>a+b,0)/stays.length):'-',
+    on: came.length?Math.round(came.filter(onTime).length/came.length*100)+'%':'-',
+    fast: stays.length?fmtDur(Math.min(...stays)):'-' };
+}
+function stopCelebrate(){
+  celebTimers.forEach(clearTimeout); celebTimers=[];
+  if(celebRaf) cancelAnimationFrame(celebRaf); celebRaf=null;
+  const el=document.getElementById('celeb'); if(!el) return;
+  el.classList.remove('show'); el.querySelectorAll('.celeb-box').forEach(b=>b.classList.remove('on'));
+}
+function playCelebrate(sample){
+  stopCelebrate();
+  const el=document.getElementById('celeb'), cv=document.getElementById('celebCv'); if(!el||!cv) return;
+  const g=gameStats();
+  let cnt=g.cnt, nDone=g.done.length, avg=g.avg, on=g.on, fast=g.fast;
+  if(sample && !g.stays.length){ cnt={S:30,A:18,B:5,C:1}; nDone=54; avg='41分'; on='92%'; fast='18分'; }   // テスト版の「試す」でまだ完了がないときは見本の数
+  const dr=dayRankOf(cnt);
+  document.getElementById('cbDone').textContent=nDone+' 便';
+  document.getElementById('cbAvg').textContent=avg;
+  document.getElementById('cbOn').textContent=on;
+  document.getElementById('cbFast').textContent=fast;
+  const rb=document.getElementById('cbRank'); rb.textContent=dr.r;
+  const rc=RANK_COL[dr.r]||RANK_COL.C; rb.style.background=rc[0]; rb.style.color=rc[1];
+  document.getElementById('cbMix').textContent='S '+cnt.S+'・A '+cnt.A+'・B '+cnt.B+'・C '+cnt.C;
+  el.classList.add('show');
+  const ctx=cv.getContext('2d'); const W=cv.width=innerWidth, H=cv.height=innerHeight;
+  let parts=[], rockets=[];
+  const launch=(x,ty,col)=>{ rockets.push({x,y:H,vy:-Math.sqrt(2*0.16*(H-ty)),ty,col}); go(); };
+  const burst=(x,y,col)=>{ for(let i=0;i<80;i++){ const a=Math.PI*2*i/80, sp=2.4+Math.random()*3; parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:65+Math.random()*25,max:90,col:Math.random()<.8?col:CELEB_C[(Math.random()*6)|0]}); } };
+  const step=()=>{ ctx.clearRect(0,0,W,H);
+    rockets=rockets.filter(r=>{ r.y+=r.vy; r.vy+=0.16; ctx.fillStyle=r.col; ctx.fillRect(r.x-2,r.y,4,12); if(r.vy>=0||r.y<=r.ty){ burst(r.x,r.y,r.col); return false; } return true; });
+    parts=parts.filter(p=>{ p.x+=p.vx; p.y+=p.vy; p.vx*=.97; p.vy=p.vy*.97+0.05; p.life--; ctx.globalAlpha=Math.max(0,p.life/p.max); ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(p.x,p.y,3,0,7); ctx.fill(); ctx.globalAlpha=1; return p.life>0; });
+    celebRaf=(rockets.length||parts.length)?requestAnimationFrame(step):null; };
+  const go=()=>{ if(!celebRaf) celebRaf=requestAnimationFrame(step); };
+  const shots=[[.22,.30,0],[.75,.26,2],[.5,.18,4],[.35,.34,1],[.65,.32,3],[.15,.22,5],[.85,.20,1]];
+  shots.forEach((s,i)=>celebTimers.push(setTimeout(()=>launch(W*s[0],H*s[1],CELEB_C[s[2]]),300+i*330)));
+  const boxes=[...el.querySelectorAll('.celeb-box')];
+  boxes.slice(0,4).forEach((b,i)=>celebTimers.push(setTimeout(()=>b.classList.add('on'),1700+i*300)));
+  celebTimers.push(setTimeout(()=>{ boxes[4].classList.add('on'); launch(W*.5,H*.16,CELEB_C[2]); },1700+4*300+500));
+  celebTimers.push(setTimeout(stopCelebrate,10000));
+}
+document.addEventListener('pointerdown',()=>{ const el=document.getElementById('celeb'); if(el && el.classList.contains('show')) stopCelebrate(); }, true);
+function checkAllDone(g){
+  const all = g.live.length>0 && g.done.length===g.live.length;
+  if(gameAllDone===false && all) playCelebrate(false);
+  if(fbMaster && placementFresh) gameAllDone=all;   // 予約と配置を受け取ってからの変化だけを見る（開いた時に全部完了でも出さない）
+}
 function renderGame(){
   const cs=state.cards.filter(c=>!hid9999(c));
   const live=cs.filter(c=>!isIdxCanceled(c) && !(c.status==='plan' && c.noshow));
@@ -2467,6 +2559,7 @@ function renderGame(){
   set('rcOn', came.length?Math.round(came.filter(onTime).length/came.length*100)+'%':'-');
   set('rcFast', stays.length?fmtDur(Math.min(...stays)):'-');
   updateGauges();
+  checkAllDone(gameStats());
 }
 function render(){
   setTimeout(memoBtnFix,0);   // メモの「続き」ボタン（描いたあとに行が切れているか調べる）
