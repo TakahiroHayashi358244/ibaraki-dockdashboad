@@ -693,7 +693,11 @@ body{font-family:"M PLUS Rounded 1c","Hiragino Kaku Gothic ProN","Yu Gothic",san
 /* 上の段 */
 header{background:#fff;border:1px solid var(--line);border-radius:18px;margin:12px 16px 0;padding:10px 16px;box-shadow:none;}
 .hdr-top{gap:16px;}
-.clock{font-weight:700;}
+.clock{font-weight:700;font-variant-numeric:tabular-nums;}
+/* 時計：数字ごとに幅が違う字なので、時・分と秒の枠の幅を決めておき、秒が変わっても右の表示が動かないようにする */
+.clock .c-hm{display:inline-block;min-width:3.3em;}
+.clock .c-sec{display:inline-block;min-width:1.9em;text-align:left;}
+.stat b,.c-el,.c-left,.rec b,.ms-h b{font-variant-numeric:tabular-nums;}
 .search-box{background:#fff;border:1px solid #cfd6e6;border-radius:14px;height:40px;min-width:260px;}
 .mission{flex:1;min-width:240px;display:flex;flex-direction:column;gap:5px;}
 .ms-h{display:flex;justify-content:space-between;font-size:13px;}
@@ -3099,7 +3103,7 @@ function tick(){
   const hm=d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
   const s=String(d.getSeconds()).padStart(2,'0');
   document.getElementById('clock').innerHTML=
-    `<span class="c-date">${date}</span>${hm}<span class="c-sec">:${s}</span>`;
+    `<span class="c-date">${date}</span><span class="c-hm">${hm}</span><span class="c-sec">:${s}</span>`;
 }
 setInterval(()=>{tick();updateElapsed();updateOverdue();},1000);tick();
 document.addEventListener('click',e=>{ const m=document.getElementById('moreMenu'); if(m && m.open && !m.contains(e.target)) m.open=false; });
