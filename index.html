@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ドックダッシュボード</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Chakra+Petch:wght@600;700&display=swap">
 <style>
 :root{
   --bg:#f4f6f9; --panel:#ffffff; --panel2:#eef1f5;
@@ -676,6 +677,99 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
 
 .test-bar{display:none;position:fixed;left:12px;bottom:10px;z-index:99999;align-items:center;background:#6a1b9a;color:#fff;font-size:12.5px;font-weight:700;padding:6px 16px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;}
 html.test .test-bar{display:flex;}
+
+/* ================================================================
+   新デザイン（ゲーム風・明るい背景）。前の見た目の上に重ねて書き換える
+   ================================================================ */
+:root{
+  --bg:#f3f5fb; --panel:#ffffff; --panel2:#eef1f8; --ink:#1b2340; --sub:#5f6b8a; --line:#e1e6f0;
+  --accent:#0f5f73; --accent2:#0a4555;
+  /* フロアの色：--fN は白の上の文字・印に使う濃い色、--fbN はフロアの札の明るい色（6F→2F） */
+  --f0:#0369a1; --f1:#15803d; --f2:#a16207; --f3:#c2410c; --f4:#7e22ce;
+  --fb0:#38bdf8; --fb1:#4ade80; --fb2:#facc15; --fb3:#fb923c; --fb4:#c084fc;
+}
+body{font-family:"M PLUS Rounded 1c","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:var(--bg);}
+.stat b,.clock,.c-el,.c-left,.ms-h b,.rec b,.c-rank,.bay-label{font-family:"Chakra Petch","M PLUS Rounded 1c",ui-monospace,monospace;}
+/* 上の段 */
+header{background:#fff;border:1px solid var(--line);border-radius:18px;margin:12px 16px 0;padding:10px 16px;box-shadow:none;}
+.hdr-top{gap:16px;}
+.clock{font-weight:700;}
+.search-box{background:#fff;border:1px solid #cfd6e6;border-radius:14px;height:40px;min-width:260px;}
+.mission{flex:1;min-width:240px;display:flex;flex-direction:column;gap:5px;}
+.ms-h{display:flex;justify-content:space-between;font-size:13px;}
+.ms-h .ms-k{color:#b45309;font-size:15px;}
+.ms-bar{height:12px;border-radius:999px;background:#e3e7f1;overflow:hidden;display:flex;}
+.ms-bar i{display:block;height:100%;transition:width .4s;}
+#msBarDone{background:#4ade80;} #msBarArr{background:#38bdf8;}
+.stat{background:#eef1f8;border-radius:12px;padding:4px 12px;font-size:11px;}
+.stat b{font-size:19px;}
+.stat.st-late{color:#b91c1c;} .stat.st-late b{color:#dc2626;}
+.stat.st-arr{color:#15803d;} .stat.st-arr b{color:#15803d;}
+.stat.st-combo{color:#92400e;} .stat.st-combo b{color:#b45309;}
+.btn{border-radius:12px;}
+.btn.primary{background:#facc15;border-color:#facc15;color:#1b2340;font-weight:800;}
+.btn.primary:hover{background:#eab308;border-color:#eab308;}
+.more{position:relative;}
+.more>summary{list-style:none;cursor:pointer;font-weight:800;}
+.more>summary::-webkit-details-marker{display:none;}
+.more-list{position:absolute;right:0;top:calc(100% + 6px);z-index:300;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(27,35,64,.18);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:170px;}
+.more-list .btn{text-align:left;border-color:transparent;background:#fff;}
+.more-list .btn:hover{background:#eef1f8;}
+/* 3列 */
+.board{gap:14px;padding:12px 16px 16px;}
+.col,.col.dim{background:transparent;border:0;box-shadow:none;border-radius:0;}
+.col-head{text-align:left;padding:2px 4px 8px;font-size:15px;font-weight:800;letter-spacing:0;border-bottom:0;}
+.col-head .cnt{font-size:14px;font-weight:700;}
+.col-head .head-sort{left:auto;right:60px;}
+.col-body{padding:2px 2px 8px;}
+.col-body.floors-body{padding:0;}
+/* カード（左の色の太い線はやめる） */
+.card,.card.s-arrive,.card.s-done{border:1px solid var(--line);border-left:1px solid var(--line);border-radius:16px;box-shadow:none;}
+.plan-list,.done-list{display:flex;flex-direction:column;gap:8px;}
+.card.overdue{background:#fdecee;border-color:#f5c2c7;border-left-color:#f5c2c7;box-shadow:none;}
+.card.overdue .c-id{color:#b91c1c;}
+.card.noshow{border-left-color:#d3dae0;}
+.card .c-main{font-size:14px;font-weight:800;}
+.card .c-late{background:#dc2626;border-radius:999px;}
+.card .c-detail{background:#eef1f8;color:#1b2340;border-radius:999px;}
+.card .c-detail:hover{background:#dfe4ef;}
+.c-plan,.c-dock,.c-idx,.card .c-added,.card .c-cancel,.card .c-tchg{border-radius:999px;}
+.c-gline{display:flex;align-items:center;gap:8px;margin:2px 0 4px;}
+.c-left{font-size:12px;font-weight:800;white-space:nowrap;}
+.c-gauge{flex:1;height:6px;border-radius:999px;background:#e3e7f1;overflow:hidden;}
+.c-gauge i{display:block;height:100%;width:0;}
+.c-rank{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#1b2340;flex:none;}
+.c-rank.r-S{background:#facc15;} .c-rank.r-A{background:#4ade80;} .c-rank.r-B{background:#38bdf8;} .c-rank.r-C{background:#e5e7eb;}
+.done-list .card{border-radius:14px;}
+/* 今日の記録（完了の列の上） */
+.rec{background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px 12px;margin:0 2px 8px;display:flex;flex-direction:column;gap:4px;}
+.rec div{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;}
+.rec b{font-size:15px;} .rec b.g{color:#15803d;} .rec b.o{color:#b45309;}
+/* ドック：フロアごとに白い枠。フロアの札は明るい色、バースは空きを点線 */
+#floors{gap:8px;}
+.bay-row{background:#fff;border:1px solid var(--line);border-radius:16px;padding:6px;gap:6px;overflow:hidden;}
+.bay-floor{min-width:60px;border-radius:12px;background:var(--fb);color:#1b2340;flex-direction:column;gap:1px;}
+.bay-floor b{font-size:20px;font-weight:700;font-family:"Chakra Petch","M PLUS Rounded 1c",monospace;}
+.bay-floor small{font-size:10px;font-weight:800;}
+.bays{gap:6px;}
+.bay{border:2px dashed #cfd6e6;border-left:2px dashed #cfd6e6;border-radius:12px;background:#f8f9fc;overflow:hidden;}
+.bay.occupied{border:2px solid #b9c3da;background:#fff;}
+.bay-label,.bay.occupied .bay-label{color:var(--fc);justify-content:flex-start;padding:4px 8px 2px;font-size:14px;}
+.bay-label .bl-alpha{color:inherit;opacity:.75;}
+.bay-label .bl-sub{color:var(--sub);}
+.bay-slot{padding:2px 6px 6px;}
+.bay-slot.dragover{background:#e0f2fe;}
+.bay-slot.full.dragover{background:#fee2e2;}
+.bay-free{margin-top:auto;font-size:11px;font-weight:700;color:#5f6b8a;}
+.bay-slot .card,.bay-slot .card.s-arrive{border:0;border-radius:10px;background:transparent;box-shadow:none;padding-left:2px;padding-right:2px;}
+.bay-slot .card.overdue{background:transparent;}
+.bay-slot .card.needcmt{border-radius:10px;}
+/* 予定・完了のカードの項目（表示する項目は設定のまま）は、1行ずつの表をやめて横に並べる */
+.card .c-rows{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:2px;}
+.card .c-rows .c-row{display:inline-flex;gap:5px;line-height:1.45;font-size:11.5px;}
+.card .c-rows .c-row span:last-child{font-weight:700;}
+.card:has(.c-gline) .c-late{display:none;}
+.bay-slot .card .c-rows,.done-list .card .c-rows{display:none;}   /* バースと完了のカードは前と同じく項目を出さない（「詳細」で見る） */   /* 「超過 2:02」のゲージがあるときは「時間超過」の札は出さない */
 </style>
 <script>
 /* パスワードロック（着車プランと同じパスワード・同じ仕組み）
@@ -729,22 +823,28 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
       <h1><span class="dot"></span>ドックダッシュボード</h1>
       <span class="clock" id="clock"></span>
       <span class="sync-status" id="syncStatus" title="同期状態">●</span>
-      <div class="operator">
-        <span class="op-label">担当者</span>
-        <input class="op-input" id="opName" placeholder="名前を入力" oninput="setOperator(this.value)">
-      </div>
       <div class="search-box" id="searchBox">
-        <span class="sc-icon">🔍</span>
-        <input class="sc-input" id="searchInput" placeholder="Appointment Id を検索（4文字以上）"
+        <span class="sc-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5f6b8a" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></span>
+        <input class="sc-input" id="searchInput" placeholder="便番号・運送会社・メモ（4文字以上）"
                autocomplete="off" oninput="onSearchInput()" onkeydown="onSearchKey(event)">
         <span class="sc-info" id="searchInfo"></span>
         <button class="sc-clear" id="searchClear" onclick="clearSearch()" title="クリア（Esc）">×</button>
       </div>
+      <div class="mission" title="キャンセル・欠車を除いた今日の便のうち、完了（緑）と着車中（水色）">
+        <div class="ms-h"><b>今日の入荷ミッション</b><span><b class="ms-k" id="msDone">0</b> / <span id="msAll">0</span> 便クリア</span></div>
+        <div class="ms-bar"><i id="msBarDone"></i><i id="msBarArr"></i></div>
+      </div>
+      <div class="operator">
+        <span class="op-label">担当者</span>
+        <input class="op-input" id="opName" placeholder="名前を入力" oninput="setOperator(this.value)">
+      </div>
     </div>
     <div class="hdr-bottom">
       <div class="stat"><b id="st-plan">0</b>予定</div>
-      <div class="stat"><b id="st-arr">0</b>着車</div>
+      <div class="stat st-late"><b id="st-late">0</b>時間超過</div>
+      <div class="stat st-arr"><b id="st-arr">0</b>着車</div>
       <div class="stat"><b id="st-done">0</b>完了</div>
+      <div class="stat st-combo" title="着車した便を新しい順に見て、予定の終わりまでに着車した便が何便続いているか"><b id="st-combo">×0</b>定時コンボ</div>
       <div class="stat st-added" id="st-added" hidden title="朝8:00にドックマスター（IDX）を確認して追加した便（新しいCSVを取り込むまでこの台数のまま）"><b id="st-added-n">0</b>追加</div>
       <div class="stat st-cancel" id="st-cancel" hidden title="朝8:00にドックマスター（IDX）を確認して、キャンセルになっていた予定の便（新しいCSVを取り込むまでこの台数のまま）"><b id="st-cancel-n">0</b>キャンセル</div>
       <div class="stat idx-warn" id="st-idx" onclick="openIdxTrouble()" title="IDXへ反映できていないカード">
@@ -760,13 +860,18 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
         <button class="zbtn" onclick="bumpZoom(10)">＋</button>
       </div>
       <button class="btn" onclick="openAddCard()">＋ カード追加</button>
-      <button class="btn" id="idxImpBtn" onclick="manualIdxImport()" title="今日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込みます。同じ便の配置・メモは引き継ぎ、前の取込との違い（追加・キャンセル・時刻・ドア・数量）を履歴に残します。0時・8時とドック反映のあとにも自動で取り込みます（前の「IDX確認・追加」の代わり）">IDXから取込</button>
-      <button class="btn" onclick="openImportLog()" title="予約の取込（CSV・IDX）の履歴">取込の履歴</button>
-      <button class="btn" onclick="printAllLabels()">🖨 まとめて印刷</button>
-      <button class="btn" onclick="openWarnModal()">⚠ 警告ラベル</button>
-      <button class="btn" onclick="openSlaModal()">🏷 SLAカード</button>
-      <button class="btn" onclick="openSummary()">📊 サマリ</button>
-      <button class="btn" onclick="openSettings()">⚙ 設定</button>
+      <button class="btn primary" id="idxImpBtn" onclick="manualIdxImport()" title="今日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込みます。同じ便の配置・メモは引き継ぎ、前の取込との違い（追加・キャンセル・時刻・ドア・数量）を履歴に残します。0時・8時とドック反映のあとにも自動で取り込みます（前の「IDX確認・追加」の代わり）">IDXから取込</button>
+      <details class="more" id="moreMenu">
+        <summary class="btn" aria-label="その他のメニュー">…</summary>
+        <div class="more-list" onclick="document.getElementById('moreMenu').open=false">
+          <button class="btn" onclick="openImportLog()" title="予約の取込（CSV・IDX）の履歴">取込の履歴</button>
+          <button class="btn" onclick="printAllLabels()">まとめて印刷</button>
+          <button class="btn" onclick="openWarnModal()">警告ラベル</button>
+          <button class="btn" onclick="openSlaModal()">SLAカード</button>
+          <button class="btn" onclick="openSummary()">サマリ</button>
+          <button class="btn" onclick="openSettings()">設定</button>
+        </div>
+      </details>
     </div>
     <input type="file" id="csvFile" class="hidden-file" accept=".csv" onchange="loadCSV(event)">
     <input type="file" id="stateFile" class="hidden-file" accept=".json" onchange="importState(event)">
@@ -789,6 +894,11 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
           <option value="schedule">予定順</option>
           <option value="carrier">会社順</option>
         </select>
+      </div>
+      <div class="rec" id="recBox">
+        <div><span>平均滞在</span><b id="rcAvg">-</b></div>
+        <div><span>定時率</span><b id="rcOn" class="g">-</b></div>
+        <div><span>最速クリア</span><b id="rcFast" class="o">-</b></div>
       </div>
       <div class="col-body dropzone" id="done-zone" data-zone="done"><div class="done-list" id="done-list"></div></div>
     </div>
@@ -2116,18 +2226,24 @@ function cardHTML(c){
   const added = !!(idxAdded && idxAdded.ids && idxAdded.ids[c.id]);
   const canceled = isIdxCanceled(c);   // ドックマスターの画面から消えた便（予定のままのときだけ）
   const tchg = c.status==='plan' && idxAdded && idxAdded.chg && idxAdded.chg[c.id];   // ドックマスターで予定の時刻が変わった便
+  // 新デザイン：予定の便は「あと 0:58／超過 2:02」と時間のゲージ。完了の便は滞在の時間でランク（S 30分・A 60分・B 90分・C それより長い）
+  const gs = schedStartTs(c), ge = scheduleEnd(c);
+  const gauge = (c.status==='plan' && !c.noshow && !canceled && gs) ? `<div class="c-gline"><span class="c-left" data-s="${gs}" data-e="${ge?ge.getTime():''}"></span><div class="c-gauge"><i></i></div></div>` : '';
+  const rk = (c.status==='done' && c.arriveAt && c.doneAt) ? rankOf(c.doneAt-c.arriveAt) : '';
+  const rankB = rk ? `<span class="c-rank r-${rk}" title="着車から完了まで ${Math.round((c.doneAt-c.arriveAt)/60000)}分">${rk}</span>` : '';
   return `<div class="card ${cls} ${od}${c.noshow?' noshow':''}${added?' idx-added':''}${canceled?' idx-cancel':''}" draggable="${movable}" data-id="${c.id}"
     ondragstart="dragStart(event)" ondragend="dragEnd(event)">
-    <div class="c-topright">${absBtn}${doneBay}${doneRow}${dur}${detailBtn}</div>
+    <div class="c-topright">${rankB}${absBtn}${doneBay}${doneRow}${dur}${detailBtn}</div>
     ${c.status==='arrive' && c.arriveAt ? `<div class="c-elrow">${idxMini(idxRow)}<span class="c-el bay-time" data-since="${c.arriveAt}" data-short="1" title="着車からの時間">${fmtElapsedS(c.arriveAt)}</span>${cmt?`<b class="c-cmtb" onclick="ackCmt(event,'${cssEsc(c.id)}')" title="ドックマスターにコメントを入れたら押す">済</b>`:''}</div>` : ''}
     ${cmt ? `<div class="c-cmt" title="着車から1時間30分を過ぎました。ドックマスターにコメントを入力して「済」を押してください（CLOSED になっても止まります）"><span>ドックマスターにコメント</span><b onclick="ackCmt(event,'${cssEsc(c.id)}')">済</b></div>`
       : (c.cmtAt ? `<span class="c-cmtok" onclick="ackCmt(event,'${cssEsc(c.id)}')" title="${escAttr('コメント済 '+hhmm(c.cmtAt)+(c.cmtOp?'（'+c.cmtOp+'）':'')+'　押すと取り消し')}">コメント済</span>` : '')}
     ${(showLate||dockB)?`<div class="c-topleft">${showLate?'<span class="c-late">時間超過</span>':''}${dockB}</div>`:''}
+    ${gauge}
     ${memoRow}
     ${added?'<span class="c-added" title="取り込んだCSV（その日最初の取込）になく、ドックマスター（IDX）からの取込で増えた便">追加</span>':''}${canceled?'<span class="c-cancel" title="ドックマスター（IDX）からの取込で一覧から消えていた便（キャンセル）">キャンセル</span>':''}${tchg?`<span class="c-tchg" title="${esc('ドックマスター（IDX）で予定の時刻が変わりました（取り込んだCSVでは '+schedStart(tchg.from)+'）')}">時刻変更 ${esc(schedStart(tchg.from))}→${esc(schedStart(tchg.to))}</span>`:''}${planBadgeOf(c)}${idxRow}
     ${idHtml}
     ${state.displayFields.includes("Carrier")&&main?`<div class="c-main">${esc(main)}</div>`:''}
-    ${rows}
+    ${rows?`<div class="c-rows">${rows}</div>`:''}
   </div>`;
 }
 // カードが狭いときに左上へ出す、IDX のステータスの小さな印（CHECKED IN → IN など。元の表示はツールチップ）
@@ -2289,6 +2405,48 @@ try{ show9999=localStorage.getItem(SHOW9999_KEY)==='1'; }catch(e){}
 function setShow9999(on){ show9999=!!on; try{ localStorage.setItem(SHOW9999_KEY, show9999?'1':'0'); }catch(e){} render(); }
 // 隠す便：ドック9999で、着車に置いていないもの
 function hid9999(c){ return !show9999 && c && c.status!=='arrive' && isDock9999(c.fields); }
+/* ============ 新デザインの表示（ミッション・定時コンボ・今日の記録・予定のゲージ・ランク） ============
+   どれも今のデータ（予定の時刻・着車・完了の時刻）から計算するだけで、新しく保存するものはない */
+function schedStartTs(c){
+  const raw=(c.fields["Schedule Date"]||'').trim();
+  const m=raw.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})\D+?(\d{1,2}):(\d{2})/);
+  return m ? new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]).getTime() : 0;
+}
+const rankOf = ms => { const m=ms/60000; return m<=30?'S':m<=60?'A':m<=90?'B':'C'; };
+const fmtDur = ms => { const m=Math.max(0,Math.round(ms/60000)); return m<60 ? m+'分' : Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); };
+// 予定のカードの「あと／超過」とゲージ（30秒ごと・描き直しのたび）。3時間前から伸び始める
+function updateGauges(){
+  const now=Date.now();
+  document.querySelectorAll('.c-left[data-s]').forEach(el=>{
+    const st=+el.dataset.s, en=+el.dataset.e||0, g=el.parentNode.querySelector('.c-gauge i');
+    let t='', col='#0284c7', w=0;
+    if(en && now>en){ t='超過 '+fmtDur(now-en); col='#dc2626'; w=100; }
+    else if(now<st){ t='あと '+fmtDur(st-now); w=Math.max(4,100-(st-now)/(180*60000)*100); }
+    else { t='予定の時間内'; col='#16a34a'; w=100; }
+    el.textContent=t; el.style.color=col;
+    if(g){ g.style.width=w+'%'; g.style.background=col; }
+  });
+}
+function renderGame(){
+  const cs=state.cards.filter(c=>!hid9999(c));
+  const live=cs.filter(c=>!isIdxCanceled(c) && !(c.status==='plan' && c.noshow));
+  const done=live.filter(c=>c.status==='done'), arr=live.filter(c=>c.status==='arrive');
+  const total=live.length, pc=n=>total?(n/total*100).toFixed(1)+'%':'0';
+  const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
+  set('msDone',done.length); set('msAll',total);
+  const bd=document.getElementById('msBarDone'), ba=document.getElementById('msBarArr');
+  if(bd) bd.style.width=pc(done.length); if(ba) ba.style.width=pc(arr.length);
+  set('st-late', cs.filter(c=>c.status==='plan' && !c.noshow && isOverdue(c)).length);
+  const came=cs.filter(c=>c.arriveAt && (c.status==='arrive'||c.status==='done')).sort((a,b)=>b.arriveAt-a.arriveAt);
+  const onTime=c=>{ const e=scheduleEnd(c); return !e || c.arriveAt<=e.getTime(); };
+  let combo=0; for(const c of came){ if(onTime(c)) combo++; else break; }
+  set('st-combo','×'+combo);
+  const stays=done.filter(c=>c.arriveAt&&c.doneAt).map(c=>c.doneAt-c.arriveAt);
+  set('rcAvg', stays.length?fmtDur(stays.reduce((a,b)=>a+b,0)/stays.length):'-');
+  set('rcOn', came.length?Math.round(came.filter(onTime).length/came.length*100)+'%':'-');
+  set('rcFast', stays.length?fmtDur(Math.min(...stays)):'-');
+  updateGauges();
+}
 function render(){
   setTimeout(memoBtnFix,0);   // メモの「続き」ボタン（描いたあとに行が切れているか調べる）
   refreshIdxTrouble();
@@ -2315,6 +2473,7 @@ function render(){
     const ci = fi % 5;  // 色インデックス（6F=0 ... 2F=4）
     const bays=f.bays.map(b=>{
       const cs=state.cards.filter(c=>c.status==='arrive'&&c.bay===b);
+      const emptyLabel = cs.length ? '' : '<span class="bay-free">空き</span>';
       const occupied = cs.length>0;
       const full = cs.length>=1; // 1バース1台
       const t = '';   // 着車からの時間はカードの中に出す（見出しを1行に保つ）
@@ -2322,11 +2481,12 @@ function render(){
         <div class="bay-label"><span class="bl-clip"><span class="bl-track">${formatBayLabel(b)}</span></span>${t}</div>
         <div class="bay-slot ${full?'full':''}" data-zone="arrive" data-bay="${b}"
           ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">
-          ${cs.map(cardHTML).join('')}
+          ${cs.map(cardHTML).join('')}${emptyLabel}
         </div></div>`;
     }).join('');
-    return `<div class="floor" style="--fc:var(--f${ci});--fd:var(--f${ci}d)"><div class="bay-row">
-      <div class="bay-floor">${f.name}</div><div class="bays">${bays}</div>
+    const free=f.bays.filter(b=>!state.cards.some(c=>c.status==='arrive'&&c.bay===b)).length;
+    return `<div class="floor" style="--fc:var(--f${ci});--fd:var(--f${ci}d);--fb:var(--fb${ci})"><div class="bay-row">
+      <div class="bay-floor"><b>${esc(f.name)}</b><small>空き ${free}</small></div><div class="bays">${bays}</div>
     </div></div>`;
   }).join('');
   // counts
@@ -2345,6 +2505,7 @@ function render(){
   if(typeof updateElapsed==='function') updateElapsed();
   if(typeof setupBayMarquee==='function') setupBayMarquee();
   if(typeof applySearch==='function') applySearch();   // 検索のハイライトを貼り直す
+  renderGame();
 }
 
 /* ============ 検索（Appointment Id） ============ */
@@ -2941,6 +3102,8 @@ function tick(){
     `<span class="c-date">${date}</span>${hm}<span class="c-sec">:${s}</span>`;
 }
 setInterval(()=>{tick();updateElapsed();updateOverdue();},1000);tick();
+document.addEventListener('click',e=>{ const m=document.getElementById('moreMenu'); if(m && m.open && !m.contains(e.target)) m.open=false; });
+setInterval(()=>{ if(typeof updateGauges==='function') updateGauges(); },30000);
 
 document.getElementById('settings').addEventListener('click',e=>{if(e.target.id==='settings')closeSettings();});
 document.getElementById('detail').addEventListener('click',e=>{if(e.target.id==='detail')closeDetail();});
