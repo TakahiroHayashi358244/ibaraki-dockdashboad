@@ -674,6 +674,8 @@ header h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--green);
   .card .c-row{line-height:1.35;}
 }
 
+.test-bar{display:none;position:fixed;left:12px;bottom:10px;z-index:99999;align-items:center;background:#6a1b9a;color:#fff;font-size:12.5px;font-weight:700;padding:6px 16px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;}
+html.test .test-bar{display:flex;}
 </style>
 <script>
 /* パスワードロック（着車プランと同じパスワード・同じ仕組み）
@@ -713,6 +715,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
 </style>
 </head>
 <body>
+<div class="test-bar">テスト版（本番のデータを読むだけ・変更は保存されません）</div>
 <div id="pwLock"><form onsubmit="pwTry(event)" autocomplete="off">
   <h2>ドックダッシュボード</h2>
   <p>パスワードを入れてください（この端末では30日間は聞きません）</p>
@@ -1117,6 +1120,39 @@ const FIREBASE_CONFIG = {
   appId: "1:218653712277:web:af850c4143bbf88983209c"
 };
 const DOCK_ROOT = "dock";   // このアプリのデータ保存先ルート（配置ダッシュボードの /haichi とは分離）
+
+/* ============ テスト版（着車プランと同じ仕組み） ============
+   raw.githack.com・localhost・127.0.0.1 で開いたときはテスト版。本番の Firebase を読むだけで、どこにも書き込まない。
+   ・書き込み（set・update・remove・push・transaction など）は、Firebase へ送らずに「済んだ」ことにする。
+     画面での操作（ドラッグ・欠車・メモなど）はこの画面の中だけで動き、本番のデータは変わらない
+   ・1台だけが行う裏の仕事（自動取込・メモへの書き込み・IDX への送り直し・保管など）は transaction で取り合うので、
+     テスト版ではいつも「取れなかった」ことにして動かさない（IDX への指示も積まない）
+   ・本番に出すときは、このファイルをそのまま main に取り込む（開いた場所で切り替わる） */
+const TEST_HOSTS = ["raw.githack.com", "localhost", "127.0.0.1"];
+const TEST = TEST_HOSTS.includes(location.hostname);
+if (TEST) {
+  document.documentElement.classList.add("test");
+  document.title = "【テスト】ドックダッシュボード";
+  try {
+    const R = firebase.database.Reference.prototype;
+    const lastFn = (args) => { for (let i = args.length - 1; i >= 0; i--) if (typeof args[i] === "function") return args[i]; return null; };
+    const done = function () { const cb = lastFn(arguments); if (cb) setTimeout(() => cb(null), 0); return Promise.resolve(); };
+    R.set = function (v, cb) { if (typeof cb === "function") setTimeout(() => cb(null), 0); return Promise.resolve(); };
+    R.update = function (v, cb) { if (typeof cb === "function") setTimeout(() => cb(null), 0); return Promise.resolve(); };
+    R.setWithPriority = done; R.setPriority = done;
+    R.remove = function (cb) { if (typeof cb === "function") setTimeout(() => cb(null), 0); return Promise.resolve(); };
+    R.transaction = function (fn, cb) { if (typeof cb === "function") setTimeout(() => cb(null, false, null), 0); return Promise.resolve({ committed: false, snapshot: null }); };
+    R.push = function (v, cb) {
+      const key = "test_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const r = this.child(key), pr = Promise.resolve(this.child(key));   // 返す値は then を持たない別の参照（then を持つと待つたびに自分を待ち続けてしまう）
+      r.then = pr.then.bind(pr); r.catch = pr.catch.bind(pr);
+      if (typeof cb === "function") setTimeout(() => cb(null), 0);
+      return r;
+    };
+    R.onDisconnect = function () { return { set: done, update: done, remove: done, cancel: done, setWithPriority: done }; };
+    console.log("[テスト版] Firebase への書き込みを止めました");
+  } catch (e) { console.error("[テスト版] 書き込みを止められませんでした", e); alert("テスト版の準備に失敗しました。この画面は閉じてください"); }
+}
 
 /* ============ IDX連携（Closed → 自動完了） ============
    IDXのTampermonkeyスクリプトが /dock/idxStatus/<Appointment Id> に

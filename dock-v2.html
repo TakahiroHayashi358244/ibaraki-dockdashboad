@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドックダッシュボード（新デザイン・テスト）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Chakra+Petch:wght@600;700&display=swap">
+<style>
+/* 新デザインのテスト版（見るだけ）。データは本番のドックダッシュボードと同じ Firebase（dock/）を読むだけで、何も書かない */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#f3f5fb;color:#1b2340;font-family:"M PLUS Rounded 1c","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+.num{font-family:"Chakra Petch",ui-monospace,monospace}
+.app{height:100vh;display:flex;flex-direction:column;gap:12px;padding:14px 20px 18px}
+/* 上の段 */
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:14px;background:#fff;border:1px solid #e1e6f0;border-radius:18px;padding:10px 16px}
+.clock{display:flex;flex-direction:column}
+.clock small{font-size:11px;color:#5f6b8a;letter-spacing:.1em}
+.clock b{font-size:30px;line-height:1}
+.mis{flex:1;min-width:260px;display:flex;flex-direction:column;gap:6px}
+.mis-h{display:flex;justify-content:space-between;font-size:13px}
+.mis-h b.k{font-size:16px;color:#b45309}
+.bar{height:14px;border-radius:999px;background:#e3e7f1;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.stat{display:flex;align-items:center;gap:8px;background:#eef1f8;border-radius:14px;padding:6px 12px}
+.stat small{display:block;font-size:10px}
+.stat b{display:block;font-size:20px;line-height:1.1}
+.tag-test{font-size:12px;font-weight:800;color:#5f6b8a;background:#eef1f8;border-radius:999px;padding:4px 10px}
+.dot{width:10px;height:10px;border-radius:50%;background:#cbd5e1;display:inline-block}
+.dot.on{background:#16a34a}.dot.off{background:#dc2626}
+/* 3列 */
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.3fr) minmax(0,1fr);gap:14px}
+.col{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.col h2{margin:0;font-size:15px;display:flex;justify-content:space-between;align-items:baseline}
+.col h2 .n{color:#5f6b8a}
+.list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+/* 予定のカード */
+.pc{background:#fff;border:1px solid #e1e6f0;border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.pc.late{background:#fdecee;border-color:#f5c2c7}
+.pc.off{opacity:.5}
+.pc-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pc-t .tm{font-size:18px;font-weight:700}
+.pc-t .st{font-size:12px;font-weight:800}
+.chip{font-size:12px;font-weight:800;color:#1b2340;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.chip.r{margin-left:auto}
+.mini{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#eef1f8;color:#4a5575}
+.mini.add{background:#e0f2fe;color:#0369a1}.mini.cx{background:#e5e7eb;color:#4b5563}.mini.ns{background:#e5e7eb;color:#4b5563}.mini.tc{background:#fef3c7;color:#92400e}
+.gauge{height:6px;border-radius:999px;background:#e3e7f1;overflow:hidden}
+.gauge i{display:block;height:100%}
+.pc-b{display:flex;align-items:baseline;gap:10px;font-size:12px;color:#4a5575;min-width:0}
+.pc-b .ca{font-size:14px;font-weight:800;color:#1b2340;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pc-b .u{margin-left:auto;white-space:nowrap}
+.pc-b .u b{font-size:16px;color:#b45309}
+.pc-id{font-size:11px;color:#5f6b8a}
+.memo{font-size:11px;color:#4a5575;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* ドック */
+.floors{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.fl{flex:1;min-height:0;display:grid;gap:8px;background:#fff;border:1px solid #e1e6f0;border-radius:16px;padding:8px}
+.fl-n{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;color:#1b2340}
+.fl-n b{font-size:22px}
+.fl-n small{font-size:10px;font-weight:800}
+.bay{border-radius:12px;border:2px dashed #cfd6e6;background:#f8f9fc;padding:6px 8px;display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;overflow:hidden}
+.bay.on{border-style:solid;border-color:#b9c3da;background:#fff}
+.bay .no{font-size:14px;font-weight:700}
+.bay .free{margin-top:auto;font-size:11px;font-weight:700;color:#5f6b8a}
+.trk{display:flex;align-items:center;gap:6px;min-width:0}
+.trk svg{flex:none}
+.trk .ca{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .id{font-size:11px;color:#5f6b8a}
+.el{display:flex;align-items:center;gap:6px}
+.el .gauge{flex:1}
+.el b{font-size:12px}
+/* 完了 */
+.dc{background:#fff;border:1px solid #e1e6f0;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.rk{width:42px;height:42px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#1b2340}
+.dc .ca{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc .sub{font-size:12px;color:#4a5575}
+.rec{background:#fff;border:1px solid #e1e6f0;border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.rec h3{margin:0;font-size:13px;color:#4a5575}
+.rec div{display:flex;justify-content:space-between;font-size:13px}
+.rec div b{font-size:16px}
+.empty{font-size:13px;color:#5f6b8a;padding:10px 4px}
+[data-id]{cursor:pointer}
+.srch{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border:1px solid #cfd6e6;border-radius:14px;background:#fff;min-width:250px}
+.srch input{border:0;outline:0;font:inherit;font-size:14px;flex:1;min-width:0;background:transparent;color:#1b2340}
+.srch .si{font-size:12px;font-weight:800;color:#5f6b8a;white-space:nowrap}.srch .si.hit{color:#15803d}.srch .si.miss{color:#dc2626}
+.srch .clr{border:0;background:#eef1f8;border-radius:8px;width:28px;height:28px;font:inherit;cursor:pointer}
+.qhit{box-shadow:inset 0 0 0 3px #facc15;border-color:#facc15 !important;background:#fefce8 !important}
+.qhit.now{box-shadow:inset 0 0 0 4px #eab308}
+.idx{font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;white-space:nowrap;background:#eef1f8;color:#4a5575}
+.idx.in{background:#dbeafe;color:#1d4ed8}.idx.ok{background:#dcfce7;color:#15803d}.idx.err{background:#fee2e2;color:#b91c1c}.idx.wait{background:#fef3c7;color:#92400e}
+.pc:hover,.bay.on:hover,.dc:hover{border-color:#94a3c4}
+.bmemo{font-size:11px;color:#4a5575;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* カードの詳細（見るだけ） */
+#dt{border:0;padding:0;border-radius:20px;width:min(720px,94vw);max-height:90vh;background:#fff;color:#1b2340;box-shadow:0 20px 60px rgba(27,35,64,.25)}
+#dt::backdrop{background:rgba(27,35,64,.35)}
+.dt-h{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid #e1e6f0;flex-wrap:wrap}
+.dt-h h3{margin:0;font-size:18px}
+.dt-h .x{margin-left:auto;width:44px;height:44px;border:0;border-radius:12px;background:#eef1f8;font:inherit;font-size:20px;cursor:pointer}
+.dt-b{padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow:auto;max-height:calc(90vh - 80px)}
+.dt-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.dt-st div{background:#f3f5fb;border-radius:12px;padding:8px 10px}
+.dt-st small{display:block;font-size:11px;color:#5f6b8a}
+.dt-st b{font-size:17px}
+.dt-memo{background:#fff8e6;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;white-space:pre-line}
+.dt-memo h4,.dt-f h4{margin:0 0 6px;font-size:12px;color:#5f6b8a}
+.dt-f table{width:100%;border-collapse:collapse;font-size:13px}
+.dt-f td{padding:6px 8px;border-bottom:1px solid #eef1f8;vertical-align:top}
+.dt-f td:first-child{color:#5f6b8a;width:40%;white-space:nowrap}
+@media (max-width:1100px){.cols{grid-template-columns:1fr}.app{height:auto}.list{overflow:visible}.fl{min-height:110px}}
+/* パスワード（本番と同じ鍵） */
+html.pwlock .app{display:none}
+#pwLock[hidden]{display:none}
+#pwLock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f3f5fb}
+#pwLock form{background:#fff;border:1px solid #e1e6f0;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:10px;width:300px}
+#pwLock input{height:40px;border:1px solid #cfd6e6;border-radius:10px;padding:0 10px;font:inherit}
+#pwLock button{height:44px;border:0;border-radius:10px;background:#facc15;font:inherit;font-weight:800}
+#pwMsg{font-size:12px;color:#dc2626;min-height:1em}
+</style>
+<script>
+const PW_HASH = "4bc9c57f3b5102eb314c7c6b9cfe6fb67be619f256a4ffed42f19fb20de2d6e0";
+const PW_KEY = "chakusha_plan_unlock", PW_DAYS = 30;
+window.PW_LOCKED = (() => {
+  try { const v = JSON.parse(localStorage.getItem(PW_KEY) || "null"); if (v && v.h === PW_HASH && Date.now() - v.t < PW_DAYS * 864e5) return false; } catch (e) { /* 無視 */ }
+  return true;
+})();
+if (window.PW_LOCKED) document.documentElement.classList.add("pwlock");
+async function pwTry(ev) {
+  ev.preventDefault();
+  const i = document.getElementById("pwIn"), m = document.getElementById("pwMsg");
+  let h = "";
+  try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("chakusha-plan:" + i.value)); h = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+  catch (e) { m.textContent = "このブラウザでは確認できません（https で開いてください）"; return; }
+  if (h !== PW_HASH) { m.textContent = "パスワードが違います"; i.value = ""; i.focus(); return; }
+  try { localStorage.setItem(PW_KEY, JSON.stringify({ h, t: Date.now() })); } catch (e) { /* 無視 */ }
+  window.PW_LOCKED = false; document.documentElement.classList.remove("pwlock"); document.getElementById("pwLock").remove();
+  start();
+}
+</script>
+</head>
+<body>
+<div id="pwLock" hidden><form onsubmit="pwTry(event)"><b>ドックダッシュボード</b><label for="pwIn" style="font-size:12px;color:#5f6b8a">パスワード</label><input id="pwIn" type="password" autocomplete="current-password"><div id="pwMsg"></div><button>開く</button></form></div>
+<div class="app">
+  <header class="hud">
+    <div class="clock"><small id="hdDate">--</small><b class="num" id="hdTime">--:--</b></div>
+    <label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5f6b8a" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input id="q" type="text" placeholder="便番号・運送会社・メモ" aria-label="検索" oninput="onQ()" onkeydown="onQKey(event)"><span class="si" id="qi"></span><button class="clr" type="button" aria-label="検索を消す" onclick="clearQ()" id="qc" hidden>×</button></label>
+    <div class="mis">
+      <div class="mis-h"><b>今日の入荷ミッション</b><span><b class="num k" id="msDone">0</b> / <span class="num" id="msAll">0</span> 便クリア</span></div>
+      <div class="bar" id="msBar"></div>
+    </div>
+    <div class="stat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2M9 2h6"></path></svg><div><small style="color:#b91c1c">時間超過</small><b class="num" style="color:#dc2626" id="stLate">0</b></div></div>
+    <div class="stat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.4" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg><div><small style="color:#92400e">定時コンボ</small><b class="num" style="color:#b45309" id="stCombo">×0</b></div></div>
+    <div class="stat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.4" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V4h8v3"></path></svg><div><small style="color:#15803d">着車中</small><b class="num" style="color:#15803d" id="stArr">0</b></div></div>
+    <span class="tag-test"><span class="dot" id="conn"></span> テスト版・見るだけ</span>
+  </header>
+  <div class="cols">
+    <section class="col"><h2><span>これから来る便</span><span class="n num" id="nPlan">0</span></h2><div class="list" id="planList"></div></section>
+    <section class="col"><h2><span>ドック</span><span style="font-size:12px;color:#5f6b8a">空き <b class="num" style="color:#15803d;font-size:15px" id="nFree">0</b> / <span class="num" id="nBay">0</span></span></h2><div class="floors" id="floors"></div></section>
+    <section class="col"><h2><span>クリア</span><span class="n num" id="nDone">0</span></h2>
+      <div class="rec"><h3>今日の記録</h3>
+        <div><span>平均滞在</span><b class="num" id="rcAvg">-</b></div>
+        <div><span>定時率</span><b class="num" style="color:#15803d" id="rcOn">-</b></div>
+        <div><span>最速クリア</span><b class="num" style="color:#b45309" id="rcFast">-</b></div>
+      </div>
+      <div class="list" id="doneList"></div>
+    </section>
+  </div>
+</div>
+<dialog id="dt" aria-labelledby="dtTitle"><div class="dt-h"><h3 id="dtTitle"></h3><span id="dtTags"></span><button class="x" type="button" aria-label="閉じる" onclick="document.getElementById('dt').close()">×</button></div><div class="dt-b" id="dtBody"></div></dialog>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ============ ドックダッシュボード 新デザイン（テスト版・見るだけ） ============
+   本番（index.html）と同じ dock/ のデータを読むだけ。Firebase には何も書かない。
+   着車・完了などの操作は本番の画面で行う。表示の数え方は本番に合わせる：
+   ・ドック9999（着車していないもの）は出さない ・キャンセルは予定の数に入れず一番下
+   ・時間超過＝予定の終わりの時刻を過ぎて、まだ完了していない便（キャンセル・欠車は除く）
+   今のデータから計算して出すもの：
+   ・定時コンボ … 着車した便を着車の新しい順に見て、予定の終わりまでに着車した便が何便続いているか
+   ・ランク … 着車〜完了の時間で S（30分以内）A（60分以内）B（90分以内）C（それより長い）
+   ・今日の記録 … 平均滞在・定時率（着車した便のうち予定の終わりまでに着車した割合）・最速クリア */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD01thIqlq4VQpSe8fxU-0a_M9ynO6p0IM",
+  authDomain: "gworker-haichi.firebaseapp.com",
+  databaseURL: "https://gworker-haichi-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "gworker-haichi",
+  storageBucket: "gworker-haichi.firebasestorage.app",
+  messagingSenderId: "218653712277",
+  appId: "1:218653712277:web:af850c4143bbf88983209c"
+};
+const DOCK_ROOT = "dock", ID_FIELD = "Appointment Id";
+const FC = ["#38bdf8", "#4ade80", "#facc15", "#fb923c", "#c084fc"];   // フロアの色（6F→2F の順。本番と同じく並び順で決める）
+const FT = ["#0369a1", "#15803d", "#a16207", "#c2410c", "#7e22ce"];   // その濃い色（白の上の文字）
+const D = { master: null, placement: {}, idxAdded: null, doorState: {}, plans: {}, floors: [], idxStatus: {}, idxCmd: {} };
+/* IDX（ドックマスター）のステータス：本番と同じ見方。dock/idxStatus（IDX から届いた状態）と dock/idxCommands（ダッシュボードからの指示の結果）の新しいほう */
+function idxOf(c) {
+  let cmd = null; Object.values(D.idxCmd || {}).forEach(m => { if (m && m.id === c.id && (!cmd || (m.at || 0) > (cmd.at || 0))) cmd = m; });
+  if (cmd && cmd.state === "error") return { k: "err", t: "IDX 未反映", tip: cmd.message || "" };
+  if (cmd && (cmd.state === "pending" || cmd.state === "running")) return { k: "wait", t: cmd.target === "CLOSED" ? "クローズ中…" : "着車登録中…", tip: "" };
+  const st = D.idxStatus[c.id]; let text = "", at = 0;
+  if (st && (st.raw || st.status)) { text = String(st.raw || st.status); at = st.at || 0; }
+  if (cmd && cmd.state === "done" && (cmd.doneAt || 0) >= at) { text = cmd.target || text; at = cmd.doneAt || 0; }
+  if (!text) return null;
+  const closed = /(^|[^A-Za-z])CLOSED?([^A-Za-z]|$)/i.test(text), checked = /CHECK(ED)?[_ -]?IN/i.test(text);
+  return { k: closed ? "ok" : checked ? "in" : "info", t: text.replace(/^APPOINTMENT[_ ]/i, "").replace(/^ARRIVAL[_ ]/i, "").replace(/_/g, " "), tip: text, at };
+}
+const idxChip = c => { const x = idxOf(c); return x ? `<span class="idx ${x.k}" title="${esc("IDX " + x.tip)}">${esc(x.t)}</span>` : ""; };
+
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+const pad = n => String(n).padStart(2, "0");
+const hhmm = t => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + "分" : Math.floor(m / 60) + ":" + pad(m % 60); };
+const carrierOf = c => String(c.f["Carrier"] || "").replace(/^\[[^\]]*\]\s*/, "") || c.id;
+const isDock9999 = f => /(^|\D)9999(\D|$)/.test(String((f && f["Dock"]) || "").trim());
+function dockCode(raw) { const s = String(raw || "").split("[")[0].trim(); const m = s.match(/(^|\D)(\d{3})([12])(?!\d)/); return m ? m[2] + (m[3] === "1" ? "A" : "B") : ""; }
+const bayKey = b => String(b || "").replace(/[（(].*$/, "").replace(/\s+/g, "").toUpperCase();
+function sameBay(a, b) { const x = bayKey(a), y = bayKey(b); if (!x || !y) return false; if (x === y) return true; return (!/[A-Z]/.test(x) || !/[A-Z]/.test(y)) && x.replace(/\D/g, "") === y.replace(/\D/g, ""); }
+// 予定の始め・終わり（Schedule Date の「YYYY/MM/DD HH:MM ... - YYYY/MM/DD HH:MM」）
+function sched(c) {
+  const raw = String(c.f["Schedule Date"] || "");
+  const full = [...raw.matchAll(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})\D+?(\d{1,2}):(\d{2})/g)];
+  if (!full.length) return { s: null, e: null };
+  const mk = m => new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+  let e = mk(full[full.length - 1]);
+  const tt = [...raw.matchAll(/(\d{1,2}):(\d{2})/g)];
+  if (tt.length > full.length) { const l = tt[tt.length - 1], d = new Date(e); d.setHours(+l[1], +l[2], 0, 0); e = d.getTime(); }
+  return { s: mk(full[0]), e: full.length > 1 || tt.length > full.length ? e : null };
+}
+const floorIdxOfBay = b => D.floors.findIndex(f => (f.bays || []).some(x => sameBay(x, b)));
+
+function cards() {
+  const m = D.master; if (!m || !m.headers || !Array.isArray(m.rows)) return [];
+  return m.rows.map(r => { const f = {}; m.headers.forEach((h, i) => f[h] = r && r[i] != null ? r[i] : ""); return f; })
+    .map(f => { const id = String(f[ID_FIELD] || ""); const p = D.placement[id] || {};
+      return { id, f, st: p.status || "plan", bay: p.bay || null, at: p.arriveAt || null, done: p.doneAt || null, doneBay: p.doneBay || p.arriveBay || null, noshow: !!p.noshow, memo: p.memo || "" }; })
+    .filter(c => c.id && !(c.st !== "arrive" && isDock9999(c.f)));
+}
+const canceled = c => c.st === "plan" && !!(D.idxAdded && D.idxAdded.cancel && D.idxAdded.cancel[c.id]);
+function planTag(c) {
+  const p = D.plans[String(c.id).replace(/[.#$\[\]\/]/g, "_")];
+  if (p && p.f) { const fi = D.floors.findIndex(f => f.name === p.f); return { t: p.f + (p.b ? " " + p.b : ""), fi }; }
+  const ds = D.doorState[c.id], code = dockCode((ds && ds.door) || c.f["Dock"]);
+  if (code) return { t: code, fi: floorIdxOfBay(code) };
+  return null;
+}
+
+function render() {
+  const now = Date.now(), C = cards();
+  const d = new Date(now);
+  document.getElementById("hdDate").textContent = (d.getMonth() + 1) + "/" + d.getDate() + "（" + "日月火水木金土"[d.getDay()] + "）";
+  document.getElementById("hdTime").textContent = hhmm(now);
+  const plan = C.filter(c => c.st === "plan"), arr = C.filter(c => c.st === "arrive"), done = C.filter(c => c.st === "done");
+  const active = plan.filter(c => !canceled(c)), cx = plan.filter(canceled);
+  const late = active.filter(c => !c.noshow && sched(c).e && now > sched(c).e);
+  // 上の段：ミッション（キャンセル・欠車を除いた便のうち、完了・着車中）
+  const total = C.filter(c => !canceled(c) && !c.noshow).length;
+  document.getElementById("msDone").textContent = done.length;
+  document.getElementById("msAll").textContent = total;
+  const pc = n => total ? (n / total * 100).toFixed(1) + "%" : "0";
+  document.getElementById("msBar").innerHTML = `<i style="width:${pc(done.length)};background:#4ade80"></i><i style="width:${pc(arr.length)};background:#38bdf8"></i>`;
+  document.getElementById("stLate").textContent = late.length;
+  document.getElementById("stArr").textContent = arr.length;
+  // 定時コンボ・今日の記録
+  const came = C.filter(c => c.at).sort((a, b) => b.at - a.at);
+  const onTime = c => { const e = sched(c).e; return !e || c.at <= e; };
+  let combo = 0; for (const c of came) { if (onTime(c)) combo++; else break; }
+  document.getElementById("stCombo").textContent = "×" + combo;
+  const stays = done.filter(c => c.at && c.done).map(c => c.done - c.at);
+  document.getElementById("rcAvg").textContent = stays.length ? dur(stays.reduce((a, b) => a + b, 0) / stays.length) : "-";
+  document.getElementById("rcOn").textContent = came.length ? Math.round(came.filter(onTime).length / came.length * 100) + "%" : "-";
+  document.getElementById("rcFast").textContent = stays.length ? dur(Math.min(...stays)) : "-";
+
+  // これから来る便：予定の時刻順。欠車・キャンセルは下
+  const sKey = c => sched(c).s || Infinity;
+  const ord = active.filter(c => !c.noshow).sort((a, b) => sKey(a) - sKey(b)).concat(active.filter(c => c.noshow).sort((a, b) => sKey(a) - sKey(b)), cx);
+  document.getElementById("nPlan").textContent = active.filter(c => !c.noshow).length;
+  document.getElementById("planList").innerHTML = ord.length ? ord.map(c => {
+    const S = sched(c), isCx = canceled(c), isLate = !isCx && !c.noshow && S.e && now > S.e;
+    let st = "", col = "#0284c7", w = 0;
+    if (isLate) { st = "超過 " + dur(now - S.e); col = "#dc2626"; w = 100; }
+    else if (S.s && now < S.s) { st = "あと " + dur(S.s - now); w = Math.max(4, 100 - (S.s - now) / (180 * 60000) * 100); }
+    else if (S.s) { st = "予定の時間内"; col = "#16a34a"; w = 100; }
+    const tg = planTag(c), chg = D.idxAdded && D.idxAdded.chg && D.idxAdded.chg[c.id], add = D.idxAdded && D.idxAdded.ids && D.idxAdded.ids[c.id];
+    const memo = String(c.memo || "").trim();
+    return `<article class="pc${isLate ? " late" : ""}${isCx || c.noshow ? " off" : ""}" data-id="${esc(c.id)}" tabindex="0">
+      <div class="pc-t"><span class="tm num">${S.s ? hhmm(S.s) : "--:--"}</span>${!isCx && !c.noshow && st ? `<span class="st" style="color:${col}">${esc(st)}</span>` : ""}
+        ${isCx ? '<span class="mini cx">キャンセル</span>' : ""}${c.noshow ? '<span class="mini ns">欠車</span>' : ""}${add ? '<span class="mini add">追加</span>' : ""}${chg ? '<span class="mini tc">時刻変更</span>' : ""}${idxChip(c)}
+        ${tg ? `<span class="chip r" style="background:${tg.fi >= 0 ? FC[tg.fi % 5] : "#e5e7eb"}">${esc(tg.t)}</span>` : ""}</div>
+      ${!isCx && !c.noshow ? `<div class="gauge"><i style="width:${w}%;background:${col}"></i></div>` : ""}
+      <div class="pc-b"><span class="ca">${esc(carrierOf(c))}</span><span class="u">Units <b class="num">${esc(c.f["Units"] || "0")}</b></span></div>
+      <div class="pc-b"><span class="pc-id num">${esc(c.id)}</span><span class="u">PL <b class="num" style="font-size:13px;color:#1b2340">${esc(c.f["Pallets"] || "0")}</b>　CT <b class="num" style="font-size:13px;color:#1b2340">${esc(c.f["Cartons"] || "0")}</b></span></div>
+      ${memo ? `<div class="memo">${esc(memo)}</div>` : ""}
+    </article>`;
+  }).join("") : '<div class="empty">予定なし</div>';
+
+  // ドック：フロアごとのバース
+  let nBay = 0, nFree = 0;
+  document.getElementById("floors").innerHTML = D.floors.length ? D.floors.map((f, fi) => {
+    const bays = f.bays || [], k = fi % 5;
+    const cells = bays.map(b => {
+      nBay++;
+      const c = arr.find(x => x.bay === b);
+      if (!c) { nFree++; return `<div class="bay"><span class="no num" style="color:${FT[k]}">${esc(b)}</span><span class="free">空き</span></div>`; }
+      const el = c.at ? now - c.at : 0, m = el / 60000;
+      const ec = m < 30 ? "#16a34a" : m < 60 ? "#d97706" : m < 90 ? "#ea580c" : "#dc2626";
+      const bm = String(c.memo || "").split("\n").map(x => x.trim()).filter(Boolean)[0] || "";
+      return `<div class="bay on" data-id="${esc(c.id)}" tabindex="0"><div style="display:flex;align-items:center;gap:6px;justify-content:space-between"><span class="no num" style="color:${FT[k]}">${esc(b)}</span>${idxChip(c)}</div>
+        <div class="trk"><svg width="30" height="20" viewBox="0 0 34 22" aria-hidden="true"><rect x="1" y="3" width="20" height="13" rx="2" fill="${FC[k]}"></rect><path d="M21 7h7l4 5v4H21z" fill="#1b2340"></path><circle cx="8" cy="18" r="3" fill="#1b2340"></circle><circle cx="26" cy="18" r="3" fill="#1b2340"></circle></svg>
+          <div style="min-width:0"><div class="ca">${esc(carrierOf(c))}</div><div class="id num">${esc(c.id)}</div></div></div>
+        <div class="el"><div class="gauge"><i style="width:${Math.min(100, m / 90 * 100)}%;background:${ec}"></i></div><b class="num" style="color:${ec}">${c.at ? dur(el) : ""}</b></div>${bm ? `<div class="bmemo">${esc(bm)}</div>` : ""}</div>`;
+    }).join("");
+    const free = bays.filter(b => !arr.some(x => x.bay === b)).length;
+    return `<div class="fl" style="grid-template-columns:64px repeat(${Math.max(1, bays.length)},minmax(0,1fr))"><div class="fl-n" style="background:${FC[k]}"><b class="num">${esc(f.name)}</b><small>空き ${free}</small></div>${cells}</div>`;
+  }).join("") : '<div class="empty">バースの設定を読み込み中…</div>';
+  document.getElementById("nBay").textContent = nBay;
+  document.getElementById("nFree").textContent = nFree;
+
+  // クリア：新しく完了した順。ランクは着車〜完了の時間
+  const dd = done.slice().sort((a, b) => (b.done || 0) - (a.done || 0));
+  document.getElementById("nDone").textContent = done.length;
+  document.getElementById("doneList").innerHTML = dd.length ? dd.map(c => {
+    const st = c.at && c.done ? c.done - c.at : null, m = st == null ? null : st / 60000;
+    const rk = m == null ? ["-", "#e5e7eb"] : m <= 30 ? ["S", "#facc15"] : m <= 60 ? ["A", "#4ade80"] : m <= 90 ? ["B", "#38bdf8"] : ["C", "#e5e7eb"];
+    const fi = c.doneBay ? floorIdxOfBay(c.doneBay) : -1;
+    const dm = String(c.memo || "").split("\n").map(x => x.trim()).filter(Boolean)[0] || "";
+    return `<article class="dc" data-id="${esc(c.id)}" tabindex="0"><div class="rk num" style="background:${rk[1]}">${rk[0]}</div><div style="min-width:0;flex:1">
+      <div class="ca">${esc(carrierOf(c))}</div>
+      <div class="sub">${idxChip(c)} 完了 <b class="num">${c.done ? hhmm(c.done) : "-"}</b>${st != null ? `・滞在 <b class="num">${dur(st)}</b>` : ""}</div>
+      <div class="sub num" style="font-size:11px">${esc(c.id)}</div>${dm ? `<div class="bmemo">${esc(dm)}</div>` : ""}</div>
+      ${c.doneBay ? `<span class="chip" style="background:${fi >= 0 ? FC[fi % 5] : "#e5e7eb"}">${esc(c.doneBay)}</span>` : ""}</article>`;
+  }).join("") : '<div class="empty">完了なし</div>';
+  if (typeof applyQ === "function" && document.getElementById("q")) applyQ();   // 描き直しても検索の印を残す
+}
+
+/* カードの詳細（見るだけ）：カードを押すと開く。CSV の全項目・時刻・メモの全部 */
+function openDetail(id) {
+  const c = cards().find(x => x.id === id); if (!c) return;
+  const now = Date.now(), S = sched(c), tg = c.st === "plan" ? planTag(c) : null, isCx = canceled(c);
+  const stLabel = c.st === "arrive" ? "着車中" : c.st === "done" ? "完了" : isCx ? "キャンセル" : c.noshow ? "欠車" : (S.e && now > S.e ? "時間超過" : "予定");
+  const stCol = { "着車中": "#15803d", "完了": "#0369a1", "時間超過": "#dc2626" }[stLabel] || "#4a5575";
+  document.getElementById("dtTitle").textContent = carrierOf(c);
+  document.getElementById("dtTags").innerHTML = `<span class="chip" style="background:#eef1f8;color:${stCol}">${esc(stLabel)}</span>` + " " + idxChip(c) + (tg ? ` <span class="chip" style="background:${tg.fi >= 0 ? FC[tg.fi % 5] : "#e5e7eb"}">${esc(tg.t)}</span>` : "");
+  const box = (k, v) => v ? `<div><small>${esc(k)}</small><b class="num">${esc(v)}</b></div>` : "";
+  const stay = c.at ? (c.done || now) - c.at : null;
+  const H = (D.master && D.master.headers) || [];
+  const memo = String(c.memo || "").trim();
+  document.getElementById("dtBody").innerHTML =
+    `<div class="dt-st">${box("便番号", c.id)}${box("予定", S.s ? hhmm(S.s) + (S.e ? "〜" + hhmm(S.e) : "") : "")}${box("着車", c.at ? hhmm(c.at) : "")}${box("完了", c.done ? hhmm(c.done) : "")}${box(c.st === "done" ? "滞在" : "着車から", stay != null ? dur(stay) : "")}${box("バース", c.st === "arrive" ? c.bay : c.doneBay)}${box("Units", c.f["Units"])}${box("Cartons", c.f["Cartons"])}${box("Pallets", c.f["Pallets"])}</div>`
+    + (memo ? `<div class="dt-memo"><h4>メモ</h4>${esc(memo)}</div>` : "")
+    + `<div class="dt-f"><h4>予約の内容</h4><table>${H.filter(h => String(c.f[h] || "").trim()).map(h => `<tr><td>${esc(h)}</td><td>${esc(c.f[h])}</td></tr>`).join("")}</table></div>`;
+  const dlg = document.getElementById("dt"); if (!dlg.open) dlg.showModal();
+}
+document.addEventListener("click", e => { const el = e.target.closest("[data-id]"); if (el && !e.target.closest("dialog")) openDetail(el.dataset.id); });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-id]")) openDetail(e.target.dataset.id); });
+document.getElementById("dt").addEventListener("click", e => { if (e.target.id === "dt") e.target.close(); });
+
+/* 検索（本番と同じ）：4文字から。便番号・運送会社・メモで探し、当たったカードを黄色で囲む。Enter で次へ、Esc で消す */
+const Q_MIN = 4; let qText = "", qHits = [], qPos = -1;
+function onQ() { const v = document.getElementById("q").value.trim(); qText = v.length >= Q_MIN ? v.toLowerCase() : ""; qPos = -1; applyQ(); if (qHits.length) goHit(0); }
+function onQKey(e) { if (e.key === "Escape") { e.preventDefault(); clearQ(); } else if (e.key === "Enter") { e.preventDefault(); if (qHits.length) goHit((qPos + 1) % qHits.length); } }
+function clearQ() { const i = document.getElementById("q"); i.value = ""; qText = ""; qHits = []; qPos = -1; applyQ(); i.focus(); }
+function applyQ() {
+  const inp = document.getElementById("q"), info = document.getElementById("qi");
+  document.getElementById("qc").hidden = !inp.value;
+  qHits = qText ? cards().filter(c => [c.id, carrierOf(c), c.f["Carrier"], c.memo].some(x => String(x || "").toLowerCase().includes(qText))).map(c => c.id) : [];
+  const set = new Set(qHits);
+  document.querySelectorAll("[data-id]").forEach(el => { const on = set.has(el.dataset.id); el.classList.toggle("qhit", on); if (!on) el.classList.remove("now"); });
+  if (!qText) { info.textContent = inp.value ? "あと" + (Q_MIN - inp.value.trim().length) + "文字" : ""; info.className = "si"; return; }
+  info.textContent = qHits.length ? (qPos >= 0 && qHits.length > 1 ? (qPos + 1) + "/" : "") + qHits.length + "件" : "該当なし";
+  info.className = "si " + (qHits.length ? "hit" : "miss");
+  if (qPos >= 0) { const el = document.querySelector(`[data-id="${CSS.escape(qHits[qPos] || "")}"]`); if (el) el.classList.add("now"); }
+}
+function goHit(i) {
+  qPos = i; applyQ();
+  const el = document.querySelector(`[data-id="${CSS.escape(qHits[i])}"]`);
+  if (el) el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+}
+
+let started = false;
+function start() {
+  if (started || window.PW_LOCKED) return; started = true;
+  if (typeof firebase === "undefined") { document.getElementById("planList").innerHTML = '<div class="empty">Firebase を読み込めませんでした</div>'; return; }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  firebase.auth().signInAnonymously().catch(e => console.error(e));
+  firebase.auth().onAuthStateChanged(u => {
+    if (!u) return;
+    const db = firebase.database(), root = db.ref(DOCK_ROOT);
+    db.ref(".info/connected").on("value", s => { document.getElementById("conn").className = "dot " + (s.val() ? "on" : "off"); });
+    // 読むだけ（.on で受け取る）。set・update・transaction は使わない
+    root.child("master").on("value", s => { D.master = s.val(); render(); });
+    root.child("placement").on("value", s => { D.placement = s.val() || {}; render(); });
+    root.child("idxAdded").on("value", s => { D.idxAdded = s.val() || null; render(); });
+    root.child("doorState").on("value", s => { D.doorState = s.val() || {}; render(); });
+    root.child("idxStatus").on("value", s => { D.idxStatus = s.val() || {}; render(); });
+    root.child("idxCommands").on("value", s => { D.idxCmd = s.val() || {}; render(); });
+    root.child("floors").on("value", s => { const f = s.val(); if (Array.isArray(f)) { D.floors = f.filter(Boolean).map(x => ({ name: x.name, bays: Array.isArray(x.bays) ? x.bays.filter(Boolean) : [] })); render(); } });
+    root.child("plans").orderByKey().limitToLast(3).on("value", s => {
+      const v = s.val() || {}, m = {};
+      Object.keys(v).sort().forEach(d => { const a = (v[d] && v[d].assign) || {}, bz = (v[d] && v[d].bays) || {}; Object.keys(a).forEach(k => { if (a[k] && a[k].f) m[k] = { f: a[k].f, b: bz[k] || a[k].b || null }; }); });
+      D.plans = m; render();
+    });
+  });
+}
+setInterval(render, 30000);   // 時刻・経過時間・超過の表示を進める
+if (window.PW_LOCKED) document.getElementById("pwLock").hidden = false; else start();
+render();
+</script>
+</body>
+</html>
