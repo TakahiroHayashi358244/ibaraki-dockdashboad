@@ -2103,11 +2103,48 @@ const PLAN_MEMO_PREFIX='【品目】';
 const PLAN_MEMO_OLD=['【プラン】'];   // 前の目印（反映し直すと【品目】に入れ替わる）
 const isPlanLine=l=>l.startsWith(PLAN_MEMO_PREFIX)||PLAN_MEMO_OLD.some(x=>l.startsWith(x));
 let fbPlanMemo={};
+/* 品目の自動の反映：「メモをドックへ反映」を押していない便でも、カードが「予定」のあいだは自動で【品目】の行を入れる。
+   ・着車プランのメモ欄に書いてあれば、その内容（商品から自動で入ったものでも、手直ししたものでも）
+   ・メモ欄が無ければ、商品（FCリサーチ /dock/poInfo/<便>）から着車プランと同じ書き方で作る（夜0〜6時の自動取得で届いた時点で入る）
+   ・メモ欄を空にした便（空の t で auto:false）は入れない。押して反映した便（pubAt あり）は、押した内容を優先する（今までどおり）
+   ・着車・完了したカードは自動では触らない（作業中にメモが変わらないように） */
+const poInfoOf={}, poInfoRef={};
+function poShort(t){
+  const s=String(t||'').replace(/[(（【\[［〔][^)）】\]］〕]*[)）】\]］〕]/g,' ').replace(/[\s　]+/g,' ').trim();
+  const w=s.split(' ').filter(Boolean).map(x=>x.length>18?x.slice(0,18):x);
+  return w.slice(0,2).join('・') || String(t||'').slice(0,20);
+}
+function poMemoOf(info){   // 着車プランの pmFromPo と同じ書き方（数が0でない商品を1商品1行。12行まで）
+  if(!info || !(info.tables||[]).length) return '';
+  const out=[];
+  (info.tables||[]).forEach(tb=>{
+    const cols=tb.cols||[], f=re=>cols.findIndex(c=>re.test(c));
+    const n=f(/残数|数量|期待|Expected|Qty|Quantity|Units?/i), t=f(/タイトル|Title|商品名|品名/i);
+    (tb.rows||[]).forEach(r=>{ const q=Number(String(n>=0?r[n]:'').replace(/[^0-9.-]/g,''))||0; if(q>0) out.push(poShort(t>=0?r[t]:'')+' ×'+q.toLocaleString('ja-JP')); });
+  });
+  const L=out.slice(0,11); if(out.length>11) L.push('ほか '+(out.length-11)+'品');
+  return L.join('\n');
+}
+function watchPoInfo(id){
+  const k=String(id||'').replace(/[.#$\[\]\/]/g,''); if(!k || poInfoRef[k] || !fbDB) return;
+  poInfoRef[k]=fbDB.ref(DOCK_ROOT+'/poInfo/'+k);
+  poInfoRef[k].on('value', s=>{ poInfoOf[k]=s.val(); syncDoorMemosSoon(); });
+}
+function planMemoWant(c){
+  const m=fbPlanMemo[c.id];
+  if(m && (m.pubAt||0)>0) return String(m.pub||'');                 // 押して反映した内容
+  const st=(fbPlacement[c.id] && fbPlacement[c.id].status) || 'plan';
+  if(st!=='plan' || isIdxCanceled(c)) return null;                  // 着車・完了・キャンセルは自動では触らない
+  if(m && m.t!=null){ if(String(m.t).trim()) return String(m.t); if(m.auto===false) return null; }   // 空にした便は入れない
+  watchPoInfo(c.id);
+  const t=poMemoOf(poInfoOf[String(c.id).replace(/[.#$\[\]\/]/g,'')]);
+  return t || null;                                                   // まだ商品が届いていなければ触らない
+}
 function syncPlanMemos(){
   if(!fbReady || !fbDB || !fbMaster || !placementFresh) return;
   state.cards.forEach(c=>{
-    const m=fbPlanMemo[c.id]; if(!m || m.pub==null) return;   // まだ反映していない便は触らない
-    const want=String(m.pub||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>PLAN_MEMO_PREFIX+l).join('\n');
+    const src=planMemoWant(c); if(src==null) return;
+    const want=String(src).split('\n').map(l=>l.trim()).filter(Boolean).map(l=>PLAN_MEMO_PREFIX+l).join('\n');
     const cur=String(c.memo||'').split('\n').filter(isPlanLine).join('\n');
     if(cur===want) return;   // もう合っている
     fbDB.ref(DOCK_ROOT+'/placement/'+c.id+'/memo').transaction(m0=>{
@@ -4301,6 +4338,7 @@ function setupDB(){
         fbMaster=nm;
         rebuildFromFB();
         applyIdxStatus();   // 新しいカードにIDXのCLOSEDを反映
+        syncDoorMemosSoon();   // 新しいカードに、ドアの変更と品目のメモを入れる
         applyIdxDaily();    // 朝の予定一覧を先に受け取っていた／CSVを入れ替えた → ここで追加・キャンセルを判定
       }
       // masterが空でも何もしない（誰かがCSVを読み込むまで各PCは内蔵データを表示）
