@@ -1029,8 +1029,9 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
       <div class="sec-title">アプリの更新</div>
       <div class="row-inp">
         <button class="btn primary" onclick="forceUpdate()">最新に更新（再読込）</button>
+        <button class="btn" onclick="sendAppUpdate()">全PCを最新に更新</button>
       </div>
-      <div class="note">GitHub Pages の更新後、画面が古いままのときに押してください。キャッシュを無視して最新版を読み込み直します。各PCで個別に実行が必要です。</div>
+      <div class="note">「最新に更新」はこのPCだけ。「全PCを最新に更新」は、開いているすべてのドックダッシュボードが、操作していないときに自動で最新版を読み込み直します（GitHub Pages の更新から数分たってから押してください）。</div>
 
       <div class="sec-title">階層 / バース番号</div>
       <div id="floor-editor"></div>
@@ -3313,6 +3314,34 @@ function bumpZoom(delta){
 }
 function resetZoom(){ zoomPct=100; applyZoom(); }
 
+/* ============ 全PCを最新に更新（新しい版を出したときの合図） ============
+   設定の「全PCを最新に更新」で /dock/settings/appUpdate に {at, by} を書く。
+   開いているドックダッシュボードはこれを受け取り、この画面を開いた後の合図なら、操作していないとき
+   （小窓を開いていない・ドラッグ中でない・文字を入力中でない）に最新版を読み込み直す（forceUpdate）。
+   見に行くのは合図が来たときだけで、定期的に確かめには行かない。開いた時点より前の合図は無視する */
+const PAGE_OPENED_AT = Date.now();
+let appUpdTimer = 0;
+function sendAppUpdate(){
+  if(!fbReady||!fbDB){ toast('Firebase未接続のため送れません'); return; }
+  if(!confirm('開いているすべてのドックダッシュボードを、最新版に読み込み直します。\n（操作していないときに、それぞれ自動で読み込み直します）\nよろしいですか？')) return;
+  fbDB.ref(DOCK_ROOT+'/settings/appUpdate').set({ at:Date.now(), by:operator.trim()||'-' })
+    .then(()=>toast('全PCに最新版への更新を知らせました'))
+    .catch(e=>{ console.error(e); warn('送れませんでした'); });
+}
+function appIdle(){
+  if(dragId || (typeof touchCard!=='undefined' && touchCard)) return false;
+  if(document.querySelector('.overlay.show')) return false;
+  const a=document.activeElement; if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id!=='searchInput') return false;
+  const m=document.getElementById('moreMenu'); if(m && m.open) return false;
+  return true;
+}
+function onAppUpdate(u){
+  if(!u || !u.at || u.at<=PAGE_OPENED_AT || appUpdTimer) return;
+  toast('新しい版に更新します（操作していないときに読み込み直します）');
+  const tryNow=()=>{ if(appIdle()){ forceUpdate(); } else { appUpdTimer=setTimeout(tryNow, 5000); } };
+  appUpdTimer=setTimeout(tryNow, 3000 + Math.floor(Math.random()*7000));   // 全PCが同じ瞬間に読み込まないよう少しずらす
+}
+
 /* ============ アプリ更新（GitHub Pagesキャッシュ対策） ============ */
 async function forceUpdate(){
   toast('最新版を取得しています…');
@@ -4348,6 +4377,7 @@ function setupDB(){
     // 設定（ログ保管など）受信
     root.child('settings').on('value', s=>{
       const cfg=s.val(); if(!cfg) return;
+      onAppUpdate(cfg.appUpdate);
       if(cfg.logRetainDays) state.logRetainDays=cfg.logRetainDays;
       if(cfg.logRetainMax) state.logRetainMax=cfg.logRetainMax;
       // 逆連携の設定は全PCで共有（どこか1台で設定すれば全台に反映される）
