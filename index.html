@@ -797,8 +797,6 @@ header{background:#fff;border:1px solid var(--line);border-radius:18px;margin:12
 .celeb-rk{border:2px solid #facc15;min-width:160px;}
 .celeb-badge{width:84px;height:84px;border-radius:50%;background:#facc15;color:#1b2340;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;margin:6px auto;font-family:"Chakra Petch",monospace;}
 .celeb-rk small{font-size:12px;color:#5f6b8a;}
-.test-celeb{display:none;position:fixed;left:12px;bottom:52px;z-index:99999;border:0;border-radius:999px;background:#facc15;color:#1b2340;font:inherit;font-size:12.5px;font-weight:800;padding:7px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2);}
-html.test .test-celeb{display:block;}
 /* 予定・完了のカードの項目（表示する項目は設定のまま）は、1行ずつの表をやめて横に並べる */
 .card .c-rows{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:2px;}
 .card .c-rows .c-row{display:inline-flex;gap:5px;line-height:1.45;font-size:11.5px;}
@@ -845,7 +843,6 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
 </head>
 <body>
 <div class="test-bar">テスト版（本番のデータを読むだけ・変更は保存されません）</div>
-<button type="button" class="test-celeb" onclick="playCelebrate(true)">完了の演出を試す</button>
 <div class="celeb" id="celeb" aria-hidden="true"><canvas id="celebCv"></canvas>
   <div class="celeb-res">
     <div class="celeb-box" data-i="0">完了<b id="cbDone">-</b></div>
