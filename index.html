@@ -1026,6 +1026,12 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
       </div>
       <div class="note warn-note">⚠ リセットすると保存されている操作ログ・着車/完了の記録がすべて削除され、元に戻せません。Firebase接続時は全PCのログが消えます。CSV出力が必要な場合は先に出力してください。</div>
 
+      <div class="sec-title">品目のメモ</div>
+      <div class="row-inp">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer"><input type="checkbox" id="autoItemChk" onchange="setAutoItemMemo(this.checked)"> 着車プランの品目を、予定のカードのメモへ自動で入れる（全PC共通）</label>
+      </div>
+      <div class="note">「メモをドックへ反映」を押していない便も、着車プランのメモ欄（無ければ商品の詳細）から【品目】の行を入れます。<b>すべてのPCを新しい版にしてから入れてください</b>（前の版のPCが残っていると、入れた行を前の版が消してしまい、書き換えが繰り返されます）。</div>
+
       <div class="sec-title">アプリの更新</div>
       <div class="row-inp">
         <button class="btn primary" onclick="forceUpdate()">最新に更新（再読込）</button>
@@ -2103,6 +2109,13 @@ const PLAN_MEMO_PREFIX='【品目】';
 const PLAN_MEMO_OLD=['【プラン】'];   // 前の目印（反映し直すと【品目】に入れ替わる）
 const isPlanLine=l=>l.startsWith(PLAN_MEMO_PREFIX)||PLAN_MEMO_OLD.some(x=>l.startsWith(x));
 let fbPlanMemo={};
+let autoItemMemo=false;   // 設定（/dock/settings/autoItemMemo）。全PCを新しい版にしてから入れる
+function setAutoItemMemo(on){
+  autoItemMemo=!!on;
+  if(fbReady && fbDB) fbDB.ref(DOCK_ROOT+'/settings/autoItemMemo').set(autoItemMemo).catch(e=>console.error(e));
+  toast(autoItemMemo?'品目を予定のカードへ自動で入れます（全PC）':'品目の自動の反映を止めました（全PC）');
+  syncDoorMemosSoon();
+}
 /* 品目の自動の反映：「メモをドックへ反映」を押していない便でも、カードが「予定」のあいだは自動で【品目】の行を入れる。
    ・着車プランのメモ欄に書いてあれば、その内容（商品から自動で入ったものでも、手直ししたものでも）
    ・メモ欄が無ければ、商品（FCリサーチ /dock/poInfo/<便>）から着車プランと同じ書き方で作る（夜0〜6時の自動取得で届いた時点で入る）
@@ -2133,6 +2146,7 @@ function watchPoInfo(id){
 function planMemoWant(c){
   const m=fbPlanMemo[c.id];
   if(m && (m.pubAt||0)>0) return String(m.pub||'');                 // 押して反映した内容
+  if(!autoItemMemo) return (m && m.pub!=null) ? String(m.pub||'') : null;   // 自動が切ってあるときは前と同じ（押した内容だけ）
   const st=(fbPlacement[c.id] && fbPlacement[c.id].status) || 'plan';
   if(st!=='plan' || isIdxCanceled(c)) return null;                  // 着車・完了・キャンセルは自動では触らない
   if(m && m.t!=null){ if(String(m.t).trim()) return String(m.t); if(m.auto===false) return null; }   // 空にした便は入れない
@@ -2922,7 +2936,7 @@ function cssEsc(s){ return String(s).replace(/["\\]/g,'\\$&'); }
 
 /* ============ 設定モーダル ============ */
 const LOG_DAYS_MAX=90, LOG_MAX_MAX=2000;
-function openSettings(){buildFields();buildDetailFields();buildSortKey();buildLogRetain();buildFloorEditor();document.getElementById('idxAuto').checked=idxAuto;document.getElementById('idxRev').checked=idxRev.enabled;document.getElementById('idxRevCode').value=idxRev.code;refreshIdxInfo();document.getElementById('settings').classList.add('show');}
+function openSettings(){buildFields();buildDetailFields();buildSortKey();buildLogRetain();buildFloorEditor();document.getElementById('idxAuto').checked=idxAuto;document.getElementById('idxRev').checked=idxRev.enabled;document.getElementById('idxRevCode').value=idxRev.code;refreshIdxInfo();{const ck=document.getElementById('autoItemChk'); if(ck) ck.checked=autoItemMemo;}document.getElementById('settings').classList.add('show');}
 function closeSettings(){document.getElementById('settings').classList.remove('show');render();}
 function buildLogRetain(){
   document.getElementById('logDays').value=state.logRetainDays;
@@ -4416,6 +4430,8 @@ function setupDB(){
     root.child('settings').on('value', s=>{
       const cfg=s.val(); if(!cfg) return;
       onAppUpdate(cfg.appUpdate);
+      if(autoItemMemo !== !!cfg.autoItemMemo){ autoItemMemo=!!cfg.autoItemMemo; syncDoorMemosSoon(); }
+      { const ck=document.getElementById('autoItemChk'); if(ck) ck.checked=autoItemMemo; }
       if(cfg.logRetainDays) state.logRetainDays=cfg.logRetainDays;
       if(cfg.logRetainMax) state.logRetainMax=cfg.logRetainMax;
       // 逆連携の設定は全PCで共有（どこか1台で設定すれば全台に反映される）
