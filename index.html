@@ -2361,6 +2361,7 @@ function latestCmdFor(id){
 // カードに出すIDXの反映状況（逆連携を使わない場合は受信したステータスのみ表示）
 // IDXの現在のステータスを表示する（IDX側で変更してもダッシュボードから変更しても同じ表示）。
 function idxBadgeOf(c){
+  if(!isIdxCard(c)) return '';
   const cmd=latestCmdFor(c.id);
   if(cmd && cmd.state==='error'){
     const left=IDX_RETRY_MAX-(cmd.retry||0);
@@ -2385,7 +2386,7 @@ function idxBadgeOf(c){
 function refreshIdxTrouble(){
   const el=document.getElementById('st-idx');
   if(!el) return;
-  const bad=state.cards.filter(c=>{ const m=latestCmdFor(c.id); return m && m.state==='error'; });
+  const bad=state.cards.filter(c=>{ if(!isIdxCard(c)) return false; const m=latestCmdFor(c.id); return m && m.state==='error'; });
   document.getElementById('st-idx-n').textContent=bad.length;
   el.classList.toggle('show', bad.length>0);
   const q=document.getElementById('st-idxq');
@@ -2419,7 +2420,7 @@ function autoRetryIdx(){
 }
 setInterval(autoRetryIdx, 30000);
 function openIdxTrouble(){
-  const bad=state.cards.map(c=>({c, m:latestCmdFor(c.id)})).filter(x=>x.m && x.m.state==='error');
+  const bad=state.cards.filter(isIdxCard).map(c=>({c, m:latestCmdFor(c.id)})).filter(x=>x.m && x.m.state==='error');
   if(!bad.length){ toast('IDXへ反映できていないカードはありません'); return; }
   const list=bad.map(x=>`${x.c.id}  ${(x.c.fields["Carrier"]||'').replace(/^\[[^\]]*\]/,'')}\n  → ${x.m.target} / ${x.m.message||'理由不明'}`).join('\n\n');
   const can=bad.filter(x=>idxWant(x.c));
@@ -2432,7 +2433,7 @@ function openIdxTrouble(){
 }
 // カードの今の状態から、IDX に入れたいステータス（着車中→CHECKED_IN、完了→CLOSED。欠車・キャンセル・予定は送らない）
 function idxWant(c){
-  if(!c || c.noshow) return '';
+  if(!c || c.noshow || !isIdxCard(c)) return '';
   if(c.status==='arrive') return 'CHECKED_IN';
   if(c.status==='done') return 'CLOSED';
   return '';
@@ -3071,7 +3072,7 @@ function openDetail(id){
   // Appointment ID のバーコード（Code128）
   const apptId=String(c.fields[ID_FIELD]||c.id||'');
   let html='';
-  const bc=barcodeSVG(apptId);
+  const bc=/^\d+$/.test(apptId) ? barcodeSVG(apptId) : '';   // 手で追加したカード（ID が M…）は IDX の便ではないのでバーコードを出さない
   if(bc){
     html+=`<div class="dt-barcode"><div class="dt-bc-label">Appointment ID</div>${bc}<div class="dt-bc-num">${esc(apptId)}</div></div>`;
   }
@@ -4602,8 +4603,10 @@ function cleanupIdxWorkers(){
 }
 
 // IDXへステータス変更を指示する
+// IDX の便か（手で追加したカード＝横持ちなどは ID が M で始まり、IDX には無いので送らない）
+function isIdxCard(c){ return !!c && /^\d{6,}$/.test(String(c.id||'').trim()); }
 function sendIdxCommand(c, target, extra){
-  if(!idxRevActive()) return;
+  if(!idxRevActive() || !isIdxCard(c)) return;
   const ref=fbDB.ref(DOCK_ROOT+'/'+IDX_CMD_PATH).push();
   const cmd=Object.assign({ id:c.id, target, at:Date.now(), code:idxRev.code, site:IDX_SITE,
     from:(extra&&extra.auto ? '自動再送' : (operator.trim()||'-')), carrier:(c.fields["Carrier"]||''), state:'pending' }, extra||{});
