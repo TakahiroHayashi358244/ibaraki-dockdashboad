@@ -803,6 +803,8 @@ header{background:#fff;border:1px solid var(--line);border-radius:18px;margin:12
 .card .c-rows .c-row span:last-child{font-weight:700;}
 .card:has(.c-gline) .c-late{display:none;}
 .bay-slot .card .c-rows,.done-list .card .c-rows{display:none;}   /* バースと完了のカードは前と同じく項目を出さない（「詳細」で見る） */   /* 「超過 2:02」のゲージがあるときは「時間超過」の札は出さない */
+#detail .dt-idx{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#detail .dt-idx .btn{padding:4px 12px;font-size:12px}
 </style>
 <script>
 /* パスワードロック（着車プランと同じパスワード・同じ仕組み）
@@ -2419,8 +2421,39 @@ setInterval(autoRetryIdx, 30000);
 function openIdxTrouble(){
   const bad=state.cards.map(c=>({c, m:latestCmdFor(c.id)})).filter(x=>x.m && x.m.state==='error');
   if(!bad.length){ toast('IDXへ反映できていないカードはありません'); return; }
-  alert('IDXへ反映できていないカードです。3分後に自動でもう一度送ります（2回まで）。それでも反映できないときは、IDXの画面で直接変更してください。\n\n'
-    + bad.map(x=>`${x.c.id}  ${(x.c.fields["Carrier"]||'').replace(/^\[[^\]]*\]/,'')}\n  → ${x.m.target} / ${x.m.message||'理由不明'}`).join('\n\n'));
+  const list=bad.map(x=>`${x.c.id}  ${(x.c.fields["Carrier"]||'').replace(/^\[[^\]]*\]/,'')}\n  → ${x.m.target} / ${x.m.message||'理由不明'}`).join('\n\n');
+  const can=bad.filter(x=>idxWant(x.c));
+  if(!idxRevActive() || !can.length){
+    alert('IDXへ反映できていないカードです。3分後に自動でもう一度送ります（2回まで）。それでも反映できないときは、IDXの画面で直接変更してください。\n\n'+list);
+    return;
+  }
+  if(!confirm('IDXへ反映できていないカードです。\n\n'+list+'\n\n今の着車・完了の状態で、'+can.length+'台をまとめてIDXへ送り直しますか？')) return;
+  can.forEach(x=>sendIdxCommand(x.c, idxWant(x.c), {manual:1}));
+}
+// カードの今の状態から、IDX に入れたいステータス（着車中→CHECKED_IN、完了→CLOSED。欠車・キャンセル・予定は送らない）
+function idxWant(c){
+  if(!c || c.noshow) return '';
+  if(c.status==='arrive') return 'CHECKED_IN';
+  if(c.status==='done') return 'CLOSED';
+  return '';
+}
+const IDX_STUCK_MS = 3*60000;    // 順番待ち・実行中のままこれだけ経った指示は、送り直してよい（マスターPCを入れ替えたときなど）
+function idxDetailRow(c){
+  if(!idxRevActive()) return '';
+  const want=idxWant(c);
+  if(!want) return '';
+  const cmd=latestCmdFor(c.id);
+  const busy=cmd && (cmd.state==='pending'||cmd.state==='running') && Date.now()-(cmd.at||0) < IDX_STUCK_MS;
+  const badge=idxBadgeOf(c)||'<span class="c-idx info">－</span>';
+  return `<div class="dt-row"><div class="dt-k">IDX</div><div class="dt-v dt-idx">${badge}
+    <button class="btn" id="dtIdxBtn" ${busy?'disabled':''} onclick="resendIdx('${escAttr(c.id)}')">${busy?'送信中…':esc(want.replace('_',' '))+' を送り直す'}</button></div></div>`;
+}
+function resendIdx(id){
+  const c=state.cards.find(x=>x.id===id); if(!c) return;
+  const want=idxWant(c); if(!want) return;
+  if(!confirm(`IDX のステータスを ${want} に変更する指示を、もう一度送りますか？（${c.id}）`)) return;
+  sendIdxCommand(c, want, {manual:1});
+  const b=document.getElementById('dtIdxBtn'); if(b){ b.disabled=true; b.textContent='送信中…'; }
 }
 function esc(s){return String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
 // バース名が枠に収まらないときは、文字を少し小さくして収める（横に流れる表示はやめた）
@@ -3061,6 +3094,8 @@ function openDetail(id){
   if(bayChip && !dockShown){
     html+=`<div class="dt-row"><div class="dt-k">着車バース</div><div class="dt-v">${bayChip}</div></div>`;
   }
+  // IDX のステータス（送り直し）
+  html+=idxDetailRow(c);
   // メモ欄
   html+=`<div class="dt-memo">
     <div class="dt-k" style="margin-bottom:6px;">メモ</div>
