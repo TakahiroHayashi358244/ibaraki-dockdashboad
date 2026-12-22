@@ -2812,8 +2812,8 @@ function fitShBox(bx) {
 function viewSumHTML(R) {
   setTimeout(pmAutoFill, 0);
   shR = R;
-  const tot = { u: 0, hc: 0, lh: 0, cap: 0 };
-  S.floors.forEach(f => { const t = R.F[f.name].tot; tot.u += t.u; tot.hc += t.hc || 0; tot.lh += t.lh; tot.cap += t.cap; });
+  const tot = { u: 0, hc: 0, lh: 0, cap: 0, capR: 0, capS: 0 };
+  S.floors.forEach(f => { const t = R.F[f.name].tot; tot.u += t.u; tot.hc += t.hc || 0; tot.lh += t.lh; tot.cap += t.cap; tot.capR += t.capR || 0; tot.capS += t.capS || 0; });
   const ALL = shRows(), un = ALL.filter(a => !cellOf(a).f).length;
   if (shFl && shFl !== "-" && !S.floors.some(f => f.name === shFl)) shFl = "";
   const L = ALL.filter(shPass);
@@ -2821,11 +2821,11 @@ function viewSumHTML(R) {
   const kpi = (l, v, al) => `<div class="vs-kpi${al ? " alert" : ""}"><span>${l}</span><b>${v}</b></div>`;
   const uOf = list => list.reduce((t, a) => t + (a.units || 0), 0);
   const k = shFl === "-" ? { n: L.length, u: uOf(L), hc: null, lh: null, cap: null }
-    : shFl ? (t => ({ n: L.length, u: t.u, hc: t.hc || 0, lh: t.lh, cap: t.cap }))(R.F[shFl].tot)
-    : { n: ALL.length, u: tot.u + uOf(ALL.filter(a => !cellOf(a).f)), hc: tot.hc, lh: tot.lh, cap: tot.cap };
+    : shFl ? (t => ({ n: L.length, u: t.u, hc: t.hc || 0, lh: t.lh, cap: t.cap, capR: t.capR || 0, capS: t.capS || 0, fu: t.u }))(R.F[shFl].tot)
+    : { n: ALL.length, u: tot.u + uOf(ALL.filter(a => !cellOf(a).f)), hc: tot.hc, lh: tot.lh, cap: tot.cap, capR: tot.capR, capS: tot.capS, fu: tot.u };
   const dash = v => v == null ? "—" : v;
   const kpiH = (shFl ? `<span class="sh-kf" style="--fc:${shFl === "-" ? "#b45309" : floorColor(S.floors.findIndex(f => f.name === shFl))}">${esc(shFl === "-" ? "未割当" : shFl)}</span>` : "")
-    + kpi("予約", fmt(k.n)) + kpi("Units", fmt(k.u)) + kpi("IN HC", dash(k.hc == null ? null : fmt(k.hc))) + kpi("IN LH", dash(k.lh == null ? null : fmt1(k.lh))) + kpi("処理可能", dash(k.cap == null ? null : fmt(k.cap)));
+    + kpi("予約", fmt(k.n)) + kpi("Units", fmt(k.u)) + kpi("IN HC", dash(k.hc == null ? null : fmt(k.hc))) + kpi("IN LH", dash(k.lh == null ? null : fmt1(k.lh))) + (usePU() && k.cap != null ? kpi("Receive", fmt(Math.round(k.capR)), k.capR < k.fu) + kpi("Stow", fmt(Math.round(k.capS)), k.capS < k.fu) : kpi("処理可能", dash(k.cap == null ? null : fmt(k.cap))));
   const fi = {}; S.floors.forEach((f, i) => fi[f.name] = i);
   const head = `<tr><th class="xrn"></th>${SH_COLS.map(c => `<th data-ck="${c.k}" class="${c.c === "xid" ? "xid " : ""}${shSort.k === c.k ? "on" : ""}" onclick="setShSort('${c.k}')">${esc(c.h)}${shSort.k === c.k ? (shSort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
   const body = L.map((a, i) => `<tr><td class="xrn">${i + 1}</td>${SH_COLS.map(c => {
@@ -2855,7 +2855,7 @@ function viewSumHTML(R) {
     const hh = v => { const h = Math.floor(v % 24), m = Math.round((v % 1) * 60); return h + (m ? ":" + String(m).padStart(2, "0") : ""); };
     const pc = ps.map(p => { const cat = spCat(p); return `<span class="sp${VIEW ? "" : " dg"}"${VIEW ? "" : ` draggable="true" data-pk="${esc(p.k)}"`} title="${esc(`${p.name}\n${p.sub}　${hh(p.s)}〜${hh(p.e)}　LH ${fmt1(p.lh)}${p.uph ? `　UPH ${fmt(p.uph)}` : ""}${VIEW ? "" : "\nほかのフロアへ動かすと配置ダッシュボードの配置も変わります"}`)}"><i class="c-${cat}">${cat}</i><span class="nm">${esc(p.name)}</span><span class="tm">${hh(p.s)}-${hh(p.e)}</span></span>`; }).join("");
     return `<div class="vs-fl${shFl === f.name ? " on" : ""}" data-fl="${esc(f.name)}" style="border-left-color:${col}" onclick="setShFl('${esc(f.name)}')" title="押すとこのフロアの便だけ一覧に出します"><div class="r1 r1x"><span class="nm" style="color:${col}">${esc(f.name)}</span><span class="n">${fmt(t.n)}<small>台</small></span>
-      <span class="kv">HC <b>${fmt(t.hc)}</b></span><span class="kv">LH <b>${fmt1(t.lh)}</b></span><span class="kv">UPH <b>${fmt(t.lh > 0 ? t.cap / t.lh : 0)}</b></span><span class="kv">処理可能 <b>${fmt(t.cap)}</b></span><span class="kv" style="color:${d < 0 ? "var(--alert,#d32f2f)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span><span class="u">${fmt(t.u)}U</span></div>
+      <span class="kv">HC <b>${fmt(t.hc)}</b></span><span class="kv">LH <b>${fmt1(t.lh)}</b></span><span class="kv">UPH <b>${fmt(t.lh > 0 ? t.cap / t.lh : 0)}</b></span>${usePU() ? rsKv("Receive", t.capR, t.u) + rsKv("Stow", t.capS, t.u) : `<span class="kv">処理可能 <b>${fmt(t.cap)}</b></span><span class="kv" style="color:${d < 0 ? "var(--alert,#d32f2f)" : "var(--ok,#2e7d32)"}">過不足 <b style="color:inherit">${d >= 0 ? "+" : ""}${fmt(d)}</b></span>`}<span class="u">${fmt(t.u)}U</span></div>
       <div class="vs-bar"><i class="${lv}" style="width:${Math.min(100, ratio * 100)}%"></i></div>
       <div class="sps">${pc || `<span class="sp-e">配置なし</span>`}</div></div>`;
   }).join("") + (un ? `<div class="vs-fl vs-un${shFl === "-" ? " on" : ""}" onclick="setShFl('-')"><div class="r1"><span class="nm">未割当</span><span class="n">${un}<small>台</small></span><span class="u">${fmt(ALL.filter(a => !cellOf(a).f).reduce((s, a) => s + (a.units || 0), 0))}U</span></div></div>` : "");
@@ -2866,11 +2866,17 @@ function viewSumHTML(R) {
     ${S.floors.length ? `<div class="sh-side"><div class="sh-sbox">${side}</div></div>` : ""}</div>
     <div class="vs-ft">${VIEW ? "閲覧専用です。変更はPCの着車プランから行ってください。" : ""}見出しを押すと並べ替えます。便番号を押すと詳細を出します。${VIEW ? "" : "フロアの欄で割り当てを変えられます（バースは自動）。"}</div></div>`;
 }
+// 集計：Receive・Stow それぞれの能力と、処理予定数との過不足
+function rsKv(l, cap, u) {
+  const d = Math.round((cap || 0) - (u || 0));
+  return `<span class="kv">${l} <b>${fmt(Math.round(cap || 0))}</b> <b style="color:${d < 0 ? "var(--alert,#d32f2f)" : "var(--ok,#2e7d32)"}">${d >= 0 ? "+" : ""}${fmt(d)}</b></span>`;
+}
 function renderStats(R) {
   const tu = S.appts.reduce((s, a) => s + (a.units || 0), 0);
   const assigned = S.appts.filter(a => cellOf(a).f).length;
   const tlh = S.floors.reduce((s, f) => s + R.F[f.name].tot.lh, 0);
   const tcap = S.floors.reduce((s, f) => s + R.F[f.name].tot.cap, 0);
+  const tcapR = S.floors.reduce((s, f) => s + (R.F[f.name].tot.capR || 0), 0), tcapS = S.floors.reduce((s, f) => s + (R.F[f.name].tot.capS || 0), 0);
   const alertN = S.floors.reduce((s, f) => s + R.H.filter(h => R.F[f.name].cells[h].lvl === "alert").length, 0);
   const overN = S.floors.reduce((s, f) => s + R.BY[f.name].over, 0);
   const M = curMaster();
@@ -2880,7 +2886,7 @@ function renderStats(R) {
     <span class="stat">予約<b>${S.appts.length}</b>台 / <b>${fmt(tu)}</b>U</span>
     <span class="stat ${assigned < S.appts.length ? "warn" : ""}">割当<b>${assigned}</b>/${S.appts.length}</span>
     <span class="stat">IN LH<b>${fmt1(tlh)}</b></span>
-    <span class="stat">能力<b>${fmt(tcap)}</b>U</span>
+    ${usePU() ? `<span class="stat${S.floors.some(f => (R.F[f.name].tot.capR || 0) < R.F[f.name].tot.u) ? " warn" : ""}">Receive<b>${fmt(Math.round(tcapR))}</b>U</span><span class="stat${S.floors.some(f => (R.F[f.name].tot.capS || 0) < R.F[f.name].tot.u) ? " warn" : ""}">Stow<b>${fmt(Math.round(tcapS))}</b>U</span>` : `<span class="stat">能力<b>${fmt(tcap)}</b>U</span>`}
     <span class="stat ${noUph ? "alert" : ""}" title="フロア別に設定した場合はその加重平均。設定値は 日勤 ${fmt(uphOf("日勤"))} / 夜勤 ${fmt(uphOf("夜勤"))}">UPH<b>${fmt(Math.round(tlh > 0 ? tcap / tlh : uphOf("日勤")))}</b>${Object.keys(S.plan.uphF || {}).length ? "（フロア別）" : ""}</span>
     <span class="stat" title="配置ダッシュボードの配置サマリ（${i.shift}）のIN HC・LHと同じ数え方${i.noTime ? `\n時刻なし${i.noTime}名は標準時刻で配分` : ""}">IN人員<b>${i.inCnt}</b>名</span>`;
   if (overN) h += `<span class="stat alert">バース不足<b>${overN}</b>台</span>`;
@@ -3448,20 +3454,19 @@ function renderSummary() {
     return `<tr${nm === "合計" ? ' class="tot"' : ""}><td><span class="fnm" style="color:${color}">${esc(nm)}</span></td>
       <td>${fmt(t.n)}</td><td>${fmt(t.hc)}</td><td>${fmt1(t.lh)}</td><td>${uphCell}</td>
       ${pu ? `<td>${fmt(Math.round(t.capR || 0))}</td><td>${fmt(Math.round(t.capS || 0))}</td>` : ""}
-      <td>${fmt(t.u)}</td><td>${fmt(Math.round(t.cap))}</td>
-      <td class="${d < 0 ? "neg" : "pos"}">${d >= 0 ? "+" : ""}${fmt(Math.round(d))}</td></tr>`;
+      <td>${fmt(t.u)}</td>${pu ? [t.capR, t.capS].map(c => { const x = Math.round((c || 0) - t.u); return `<td class="${x < 0 ? "neg" : "pos"}">${x >= 0 ? "+" : ""}${fmt(x)}</td>`; }).join("") : `<td>${fmt(Math.round(t.cap))}</td>
+      <td class="${d < 0 ? "neg" : "pos"}">${d >= 0 ? "+" : ""}${fmt(Math.round(d))}</td>`}</tr>`;
   };
   document.getElementById("sumBody").innerHTML =
     `<table class="sum-tab">
-      <thead><tr><th>フロア</th><th>着車</th><th>HC</th><th>LH</th><th>UPH</th>${usePU() ? "<th>Receive</th><th>Stow</th>" : ""}<th>処理予定数</th><th>処理可能数</th><th>過不足</th></tr></thead>
+      <thead><tr><th>フロア</th><th>着車</th><th>HC</th><th>LH</th><th>UPH</th>${usePU() ? "<th>Receive</th><th>Stow</th>" : ""}<th>処理予定数</th>${usePU() ? "<th>Receive過不足</th><th>Stow過不足</th>" : "<th>処理可能数</th><th>過不足</th>"}</tr></thead>
       <tbody>${rows.map(r => line(r.name, r.color, r.t, true)).join("")}
       ${unN ? `<tr><td><span class="fnm" style="color:#9aa8b8">未割当</span></td><td>${fmt(unN)}</td><td colspan="${usePU() ? 5 : 3}"></td><td>${fmt(unU)}</td><td colspan="2"></td></tr>` : ""}
       ${line("合計", "#24506a", T)}</tbody>
     </table>
     <div class="sum-note">HC・LH＝配置ダッシュボードの配置サマリ（${esc(CFG.shift)}）のINと同じ（人数／各人のLHの合計）／${usePU()
-      ? `UPH＝処理可能数 ÷ IN の全LH／Receive・Stow＝配置した人の 過去30日UPH × LH の合計（Stow は IN の Fork を含む。実績がない人は工程の全体平均）<br>処理予定数＝割り当てた着車のUnits合計（Units不明はキャリアの平均で推定）／処理可能数＝Receive と Stow の少ない方（ボトルネック）`
-      : `UPH＝フロアごとに設定できます（空欄は設定のUPH＝${fmt(uphOf("日勤"))}）。合計は実績の加重平均<br>処理予定数＝割り当てた着車のUnits合計（Units不明はキャリアの平均で推定）／処理可能数＝LH × UPH`}<br>
-      過不足＝処理可能数 − 処理予定数（マイナスはその日のうちに処理しきれない見込み）</div>`;
+      ? `UPH＝Receive と Stow の少ない方 ÷ IN の全LH／Receive・Stow＝配置した人の 過去30日UPH × LH の合計（Stow は IN の Fork を含む。実績がない人は工程の全体平均）<br>処理予定数＝割り当てた着車のUnits合計（Units不明はキャリアの平均で推定）／過不足＝Receive・Stow それぞれの能力 − 処理予定数（マイナスはその日のうちに処理しきれない見込み）`
+      : `UPH＝フロアごとに設定できます（空欄は設定のUPH＝${fmt(uphOf("日勤"))}）。合計は実績の加重平均<br>処理予定数＝割り当てた着車のUnits合計（Units不明はキャリアの平均で推定）／処理可能数＝LH × UPH<br>過不足＝処理可能数 − 処理予定数（マイナスはその日のうちに処理しきれない見込み）`}</div>`;
 }
 function setFloorUph(name, v) {
   const n = +v;
@@ -3643,7 +3648,7 @@ function buildPdfPages() {
   const tlh = S.floors.reduce((s, f) => s + R.F[f.name].tot.lh, 0);
   const tcap = S.floors.reduce((s, f) => s + R.F[f.name].tot.cap, 0);
   const unN = S.appts.filter(a => !cellOf(a).f).length;
-  const sumHTML = `<div class="sum"><span>予約 <b>${S.appts.length}</b>台 / <b>${fmt(tu)}</b>U</span><span>IN LH <b>${fmt1(tlh)}</b></span><span>処理能力 <b>${fmt(tcap)}</b>U</span>
+  const sumHTML = `<div class="sum"><span>予約 <b>${S.appts.length}</b>台 / <b>${fmt(tu)}</b>U</span><span>IN LH <b>${fmt1(tlh)}</b></span>${usePU() ? `<span>Receive <b>${fmt(Math.round(S.floors.reduce((x, f) => x + (R.F[f.name].tot.capR || 0), 0)))}</b>U</span><span>Stow <b>${fmt(Math.round(S.floors.reduce((x, f) => x + (R.F[f.name].tot.capS || 0), 0)))}</b>U</span>` : `<span>処理能力 <b>${fmt(tcap)}</b>U</span>`}
     <span>UPH <b>${fmt(Math.round(tlh > 0 ? tcap / tlh : uphOf("日勤")))}</b>${Object.keys(S.plan.uphF || {}).length ? "（フロア別）" : ""}</span>${unN ? `<span style="background:#fde8e8">未割当 <b>${unN}</b>台</span>` : ""}</div>`;
   function newPage(sub, withSum) { const pg = document.createElement("div"); pg.className = "pg"; pg.innerHTML = pdfHeader(sub) + (withSum ? sumHTML : ""); root.appendChild(pg); pages.push(pg); return pg; }
 
