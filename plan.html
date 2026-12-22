@@ -698,6 +698,7 @@ html.view .sh-bar{flex-wrap:wrap;}
 html.view .sh-bar .vs-kpis{width:100%;} html.view .sh-bar .sh-bl{flex:1 1 100%;flex-wrap:wrap;} html.view .sh-bar .sh-br{flex:1 1 100%;}
 html.view .sh-bar .vs-kpi{flex:1 0 calc(33% - 5px);}
 #unTgl{font-size:12px;padding:4px 10px;color:#6b5a00;border-color:#e6d27a;background:#fffbe6;} #unTgl.on{background:#f5e08a;color:#3d3300;}
+#dsTgl{font-size:12px;padding:4px 10px;color:#b91c1c;border-color:#fca5a5;background:#fef2f2;font-weight:700;}
 .sh-bar{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:12px;color:var(--sub);}
 /* 上の行：左＝数値（一覧の幅）、右＝「全て」と CSV（配置の幅）。下の一覧：配置と同じ 6.5：3.5 */
 .sh-bar .sh-bl{flex:6.5 1 0;min-width:0;display:flex;align-items:center;gap:8px;}
@@ -1015,6 +1016,7 @@ html.pwlock #pwLock{display:flex;position:fixed;inset:0;align-items:center;justi
     <span class="dlbl" id="dmModeL">移動範囲</span><span class="dseg mx" id="dmMode" title="カードをドラッグしたときに動かすもの"><button type="button" data-m="bay" onclick="setDragMode('bay')">バースのみ</button><button type="button" data-m="time" onclick="setDragMode('time')">時刻も</button></span>
     <span class="stats hstats" id="stats"></span>
     <button type="button" class="btn mx o-un" id="unTgl" onclick="toggleUn()" hidden title="どのフロアにも置かれていない便（ドックマスターのドアがバースに当てはまらない便）。押すと表に出す／隠す">ドック外</button>
+    <button type="button" class="btn mx o-ds" id="dsTgl" onclick="nextDockShort()" hidden title="計画のフロアに、同じ時間に空いているドックマスターのドック番号が無い便。押すとその便を順に選ぶ">ドック不足</button>
     <span class="zoom-ctl mx o-zoom" title="表の表示サイズ"><button class="zbtn" onclick="setZoom(-1)" aria-label="縮小">−</button><span class="zval" id="zoomVal" onclick="setZoom(0)" title="クリックで100%に戻す">100%</span><button class="zbtn" onclick="setZoom(1)" aria-label="拡大">＋</button></span>
     <button class="btn mx o-pof" id="pofBtn" type="button" onclick="poJobStart()">詳細取得</button>
     <button class="btn primary mx o-imp" onclick="idxImport()" title="翌日の予約を、CSVの代わりにドックマスター（IDX）の一覧から取り込む（割当は残す）。当日分はドックダッシュボードで取り込む。毎日23時に翌日・翌々日分を自動で取り込む（IDXのマスターPCが直接入れる）">IDXから取込</button>
@@ -1923,6 +1925,11 @@ function render() {
   if (mk) setTimeout(() => { const n = document.querySelector(`.xmm textarea[data-mid="${CSS.escape(mk.id)}"]`); if (n && document.activeElement !== n) { n.value = mk.v; n.focus(); try { n.setSelectionRange(mk.s, mk.e); } catch (x) {} } }, 0);
   const wrap = document.getElementById("gridWrap");
   applyMFl();
+  { // 見出しの「ドック不足 n台」：計画のフロアに、同じ時間に空いているドックマスターのドック番号が無い便（ドック反映で入らない）
+    S.doorShort = dockShortSet();
+    const db = document.getElementById("dsTgl"), nD = S.doorShort.size;
+    if (db) { db.hidden = !nD || isSum(); db.textContent = `ドック不足 ${nD}台`; }
+  }
   { // 見出しの「ドック外 n台」：ドック外の便があるときだけ出す（押すと表に出す／隠す）
     const ub = document.getElementById("unTgl"), nU = unList().length;
     if (ub) { ub.hidden = !nU || isSum(); ub.textContent = `ドック外 ${nU}台${unShown() ? "（表示中）" : ""}`; ub.classList.toggle("on", unShown()); }
@@ -2346,8 +2353,10 @@ function dmCard(a, x, w, bp, R) {
   const ng = c.f && !isManual(a) && (!ev.allowed.includes(c.f) || misuse);
   const fixed = c.f && S.plan.assign[a.key] && S.plan.assign[a.key].bm;
   const over = bp && bp.over;
+  const dshort = isDockShort(a);   // ドックマスターのドック番号が足りない
   const moved = c.t != null;
-  const tags = (fixed ? `<span class="tg fix">固定</span>` : "")
+  const tags = (dshort ? `<span class="tg ng" title="この時間、${esc(c.f || "")}のドックマスターのドック番号が全部ふさがっています（ドック反映で入りません）">ドック不足</span>` : "")
+    + (fixed ? `<span class="tg fix">固定</span>` : "")
     + (ng ? `<span class="tg ng">${misuse ? "専用外" : "ルール外"}</span>` : "")
     + (over ? `<span class="tg ng">${bp.why === "lim" ? "同時上限超え" : bp.want ? esc(bp.want) + "使用中" : "バース不足"}</span>` : "")
     + (a.chg ? `<span class="tg mv" title="${esc("ドックマスター（IDX）で予定の時刻が変わりました（取り込んだCSVでは " + String(a.chg.from || "").slice(11, 16) + "）")}">IDX時刻 ${esc(String(a.chg.from || "").slice(11, 16))}→${esc(String(a.chg.to || "").slice(11, 16))}</span>` : "")
@@ -2359,23 +2368,24 @@ function dmCard(a, x, w, bp, R) {
     const d = Math.max(8, Math.min(allNar() ? w - 2 : Math.round(w * 0.72), DM.ROW * 2 - 2));   // 丸の直径＝30分の高さ。列が細いときは列の7割の幅
     const hgt = Math.max(d, y1 - y0 - 2);
     const lbl = "";   // 丸の中には何も書かない（詳細はカードを押して見る）
-    return `<div class="dmc dpill lv-${lvc}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}${fixed ? " fx" : ""}" data-k="${esc(a.key)}"
+    return `<div class="dmc dpill lv-${lvc}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${over || dshort ? " unf" : ""}${moved ? " mvd" : ""}${fixed ? " fx" : ""}" data-k="${esc(a.key)}"
       style="left:${x + (w - d) / 2}px;top:${y0 + 1}px;width:${d}px;height:${hgt}px;border-radius:${d / 2}px;--d:${d}px">${lbl}</div>`;
   }
   if (dmStyle() === "dm") {
     const mk = (fixed ? `<i class="mk fix" title="手動でバースを固定">固</i>` : "")
       + (ng ? `<i class="mk ng" title="${misuse ? "専用バースに対象外の便" : "ルール外"}">${misuse ? "専" : "外"}</i>` : "")
       + (over ? `<i class="mk ng" title="${bp.why === "lim" ? "同時着車の上限を超えています" : "バースが足りません"}">不足</i>` : "")
+      + (dshort ? `<i class="mk ng" title="この時間、${esc(c.f || "")}のドックマスターのドック番号が全部ふさがっています（ドック反映で入りません）">ドック不足</i>` : "")
       + (moved ? `<i class="mk mv rst" data-rst="${esc(a.key)}" title="時刻変更（予約 ${hmm(start0(a))}）。クリックで予約時刻に戻す">↺</i>` : "");
     // ドックマスター表示では、負荷（LH不足など）の枠線は出さない（ドックマスターと同じ見た目）
-    return `<div class="dmc dmx ${dmState(a)}${dockSt(a) ? " dk-" + dockSt(a) : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}" data-k="${esc(a.key)}"
+    return `<div class="dmc dmx ${dmState(a)}${dockSt(a) ? " dk-" + dockSt(a) : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over || dshort ? " unf" : ""}" data-k="${esc(a.key)}"
       style="left:${x + 1}px;top:${y0 + 1}px;width:${w - 2}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(tip)}">
       <div class="x1"><b>${esc(a.id)}</b>${dockStTag(a)}${mk ? `<span class="mks">${mk}</span>` : ""}</div>
       <div class="x2">${esc(a.code)}${a.code ? " " : ""}${esc(a.cname)}</div>
       <div class="x3">P: ${a.pallets == null ? "-" : fmt(a.pallets)}</div><div class="x3">C: ${a.cartons == null ? "-" : fmt(a.cartons)}</div><div class="x3">U: ${a.units == null ? "-" : fmt(a.units)}</div>
     </div>`;
   }
-  return `<div class="dmc${dockSt(a) ? " dk-" + dockSt(a) : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over ? " unf" : ""}${moved ? " mvd" : ""}" data-k="${esc(a.key)}"
+  return `<div class="dmc${dockSt(a) ? " dk-" + dockSt(a) : ""}${fi < 0 ? " un" : ""}${S.sel === a.key ? " sel" : ""}${ng ? " ngc" : ""}${over || dshort ? " unf" : ""}${moved ? " mvd" : ""}" data-k="${esc(a.key)}"
     style="--cc:${fi >= 0 ? floorColor(fi) : "#9aa8b8"};left:${x + 2}px;top:${y0 + 1}px;width:${w - 4}px;height:${Math.max(DM.ROW - 2, y1 - y0 - 2)}px" title="${esc(tip)}">
     <div class="d1"><b>${hmm(win.s)}</b><span class="u">${a.units == null ? "U?" : fmt(a.units) + "U"}</span></div>
     ${tags ? `<div class="d4">${tags}</div>` : ""}
@@ -3767,6 +3777,25 @@ function bayToDoor(b) {
   const s = String(b || "").trim(); if (!s) return null;
   if (/^\d{4,}$/.test(s)) return s;
   const m = s.match(/^(\d{3})([AB])$/); return m ? m[1] + (m[2] === "A" ? "1" : "2") : null;
+}
+// ドック番号が足りない便（計画のフロアに置いたのに、同じ時間に空いているドック番号が無い）。キーの集合
+function dockShortSet() {
+  const out = new Set();
+  try {
+    const dp = doorPlan();
+    S.appts.forEach(a => { const c = cellOf(a); if (c.f && floorDoors(c.f).length && !dp[a.key]) out.add(a.key); });
+  } catch (e) { /* 計算できないときは出さない */ }
+  return out;
+}
+const isDockShort = a => !!(S.doorShort && S.doorShort.has(a.key));
+// 見出しの「ドック不足 n台」を押すたびに、該当の便を早い順に1台ずつ選んで表示する
+let dsIdx = -1;
+function nextDockShort() {
+  const list = S.appts.filter(isDockShort).sort((x, y) => winOf(x).s - winOf(y).s);
+  if (!list.length) return;
+  dsIdx = (dsIdx + 1) % list.length;
+  S.sel = list[dsIdx].key; render();
+  setTimeout(() => { const n = document.querySelector(`.dmc[data-k="${CSS.escape(S.sel)}"]`); if (n) n.scrollIntoView({ block: "center", inline: "center" }); }, 50);
 }
 // 予約ごとの反映先ドア番号を決める。
 // ⓪ 計画のバースに当たる番号があり、同じ時間に重ならなければそれを使う（ドックマスターの並びを計画に近づける）
