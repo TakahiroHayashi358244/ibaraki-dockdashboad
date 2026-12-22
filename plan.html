@@ -3762,7 +3762,14 @@ function floorDoors(fname) {
   const list = String(ov || "").split(/[,\s、]+/).map(x => x.trim()).filter(Boolean);
   return list.length ? list : floorDoorsAuto(fname);
 }
+// バースに当たるドックマスターの番号（602A→6021、604B→6042。4181 のように番号そのもののバースはそのまま。605A のように番号の無いバースは null）
+function bayToDoor(b) {
+  const s = String(b || "").trim(); if (!s) return null;
+  if (/^\d{4,}$/.test(s)) return s;
+  const m = s.match(/^(\d{3})([AB])$/); return m ? m[1] + (m[2] === "A" ? "1" : "2") : null;
+}
 // 予約ごとの反映先ドア番号を決める。
+// ⓪ 計画のバースに当たる番号があり、同じ時間に重ならなければそれを使う（ドックマスターの並びを計画に近づける）
 // ① いま入っているドアが計画フロアのもので、同じ時間に重ならなければそのまま使う（無駄な変更をしない）
 // ② 残りに、空いているドアを着車の早い順に割り当てる
 // あわせて、IDX側で断られたときの「同じフロアの次の候補」も返す
@@ -3776,9 +3783,15 @@ function doorPlan() {
     const take = (a, d, w) => { (used[d] = used[d] || []).push(w); out[a.key] = { door: d, alts: [] }; };
     const list = S.appts.filter(a => cellOf(a).f === fl.name)
       .sort((x, y) => winOf(x).s - winOf(y).s || winOf(x).e - winOf(y).e);
+    // ⓪ バースに当たる番号
+    const rest0 = [];
+    list.forEach(a => {
+      const bd = bayToDoor(cellOf(a).b), w = winOf(a);
+      if (bd && doors.includes(bd) && free(bd, w)) take(a, bd, w); else rest0.push(a);
+    });
     // ① いまのドアを引き継ぐ
     const rest = [];
-    list.forEach(a => {
+    rest0.forEach(a => {
       const cur = curDoor(a), w = winOf(a);
       if (cur && doors.includes(cur) && free(cur, w)) take(a, cur, w); else rest.push(a);
     });
