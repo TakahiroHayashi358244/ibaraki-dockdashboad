@@ -2878,6 +2878,8 @@ function sysPop() {
 function sysRead() {
   const db = firebase.database();
   SYS.filter(x => x.k.includes("/")).forEach(x => db.ref(x.k).once("value").then(s => { let v = s.val(); if (v == null && x.k === "pickLiveN/at") return db.ref("pickLive/at").once("value").then(s2 => { sysV[x.k] = s2.val() || null; sysDraw(); }); sysV[x.k] = v || null; sysDraw(); }, () => { sysV[x.k] = null; sysDraw(); }));
+  // FC Eligibility：人がいない（未稼働）ときに届く確認の時刻（PC の見守りの枠と同じ表示にする）
+  db.ref("pickElig/chk").once("value").then(s => { sysV["pickElig/chk"] = s.val() || null; sysDraw(); }, () => {});
   // FCLM：進捗の API（今日の分）の FCLM 最終受信
   // 打刻監視：読めるか・一時停止・機器管理との接続と、今日いちばん新しい打刻（時刻と PC）
   fetch(PUNCH_URL + "/api/view/status", { headers: { "x-view-key": pmKey || PUNCH_VIEW_KEY }, cache: "no-store" }).then(r => r.json()).then(j => {
@@ -2903,7 +2905,11 @@ function sysDraw() {
     else if (x.k === "fb") { if (v !== undefined) { st = v ? "ok" : "ng"; tx = v ? "接続中" : "つながっていません"; } }
     else if (v !== undefined) {
       if (!v) { st = x.opt ? "" : "ng"; tx = "データなし"; }
-      else { const m = Math.max(0, Math.round((now - v) / 60000)); st = m <= x.lim ? "ok" : x.opt ? "wn" : m <= x.lim * 3 ? "wn" : "ng"; tx = `${hhmm(v)}（${m < 1 ? "今" : m + "分前"}）${st === "ok" ? "" : "・止まっています"}`; }
+      else {
+        const m = Math.max(0, Math.round((now - v) / 60000)), ck = x.k === "pickElig/at" ? sysV["pickElig/chk"] : null;
+        if (ck && ck.at && ck.at > v && now - ck.at <= 15 * 60000) { st = "ok"; tx = `対象者なし（${hhmm(ck.at)} 確認）`; }
+        else { st = m <= x.lim ? "ok" : x.opt ? "wn" : m <= x.lim * 3 ? "wn" : "ng"; const d = new Date(v); tx = `${d.toDateString() === new Date(now).toDateString() ? "" : (d.getMonth() + 1) + "/" + d.getDate() + " "}${hhmm(v)}（${m < 1 ? "今" : m + "分前"}）${st === "ok" ? "" : "・止まっています"}`; }
+      }
     }
     (G[x.g || 0] = G[x.g || 0] || []).push(`<div class="r"><i class="${st}"></i><b>${esc(x.n)}</b><span class="${st === "ok" ? "" : st}">${esc(tx)}</span><small>${esc(x.d)}</small></div>`);
   });
